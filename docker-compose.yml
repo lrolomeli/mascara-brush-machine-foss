@@ -1,0 +1,22 @@
+services:
+  hmi:
+    build: .
+    image: ma1-hmi:latest
+    network_mode: host
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+      QT_QPA_PLATFORM: "xcb"
+      XAUTHORITY: /root/.Xauthority
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${HOME}/.Xauthority:/root/.Xauthority:ro
+      - ./config:/app/config
+    restart: unless-stopped
+
+  simulator:
+    profiles: ["sim"]
+    build: .
+    image: ma1-hmi:latest
+    command: python tests/run_simulator.py 0.0.0.0 5020 generic_kinco
+    network_mode: host
+    restart: unless-stopped

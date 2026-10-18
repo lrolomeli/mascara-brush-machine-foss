@@ -1,0 +1,12 @@
+.venv/
+.git/
+.gitignore
+__pycache__/
+**/__pycache__/
+*.pyc
+*.log
+config/hmi_state.json
+config/*.bkp
+config/*.bak
+docs/
+tests/*.log

@@ -78,10 +78,36 @@ pymodbus >= 3.6
 
 ## Instalación
 
+### Nativa (recomendada para la máquina real)
+
+`install.sh` detecta la distribución (Debian/Ubuntu, Fedora/RHEL, Arch),
+instala las dependencias del sistema, crea `.venv` y verifica la instalación.
+
 ```bash
 git clone git@github.com:lrolomeli/mascara-brush-machine-foss.git
 cd mascara-brush-machine-foss
-# Crea el venv e instala dependencias (lo hace también run_hmi.sh)
+./install.sh            # ver docs/instalacion_linux.md para opciones
+./run_hmi.sh
+```
+
+Opciones útiles: `--no-system`, `--offline <dir>`, `--with-desktop`,
+`--autostart`, `--kiosk`, `--dry-run`. Ver
+[`docs/instalacion_linux.md`](docs/instalacion_linux.md).
+
+### Docker
+
+Para reproducibilidad o equipos sin entorno preparado:
+
+```bash
+./run_hmi_docker.sh          # solo HMI
+./run_hmi_docker.sh sim      # HMI + simulador Modbus
+```
+
+Ver [`docs/docker.md`](docs/docker.md) (X11, Wayland, kiosk, multi-arch).
+
+### Manual
+
+```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -236,6 +262,12 @@ Selecciona el perfil activo en la pestaña Configuración (por defecto ninguno; 
 - [`docs/maquina_referencia.md`](docs/maquina_referencia.md) — referencia de
   diseño y depuración de la máquina: I/O real, tablas de pasos (rama paralela y
   secuencia de depuración) y forzado manual de salidas.
+- [`docs/instalacion_linux.md`](docs/instalacion_linux.md) — instalación nativa
+  (`install.sh`), kiosk, offline y troubleshooting.
+- [`docs/docker.md`](docs/docker.md) — empaquetado Docker: X11, Wayland, kiosk
+  y multi-arch.
+- [`docs/ui_arquitectura.md`](docs/ui_arquitectura.md) — arquitectura de la UI y
+  guía de estilos.
 
 ---
 
