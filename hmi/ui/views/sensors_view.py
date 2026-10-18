@@ -1,14 +1,14 @@
 """Vista de Sensores en Vivo.
 
 Muestra todos los sensores de la maquina con su estado en tiempo real.
-Grid de 2 columnas con LED + nombre completo del sensor.
+Grid de 3 columnas con LED + nombre completo del sensor.
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.ui.theme import set_property
 from hmi.ui.widgets import SimpleLED
 
 SENSORS = [
@@ -37,72 +38,65 @@ SENSORS = [
     ("S23", "PRESION NEUMATICA DE MAQUINA"),
 ]
 
+COLS = 3
+
 
 class SensorsView(QWidget):
-    """Vista de sensores en vivo con grid de 2 columnas."""
+    """Vista de sensores en vivo con grid de tarjetas."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._sensor_leds: dict[str, SimpleLED] = {}
+        self._sensor_cards: dict[str, QFrame] = {}
         self._build_ui()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setSpacing(20)
-        root.setContentsMargins(24, 24, 24, 24)
-
-        title = QLabel("SENSORES EN VIVO")
-        title.setFont(QFont("Segoe UI", 24, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e94560; background: transparent; padding: 10px;")
-        root.addWidget(title)
+        root.setSpacing(16)
+        root.setContentsMargins(0, 0, 0, 0)
 
         grid = QGridLayout()
-        grid.setSpacing(15)
-        grid.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        grid.setSpacing(12)
+        grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         for idx, (tag, name) in enumerate(SENSORS):
-            row = idx // 2
-            col = idx % 2
+            card = self._build_sensor_card(tag, name)
+            grid.addWidget(card, idx // COLS, idx % COLS)
+            self._sensor_cards[tag] = card
 
-            row_container = QHBoxLayout()
-            row_container.setSpacing(10)
-            row_container.setContentsMargins(5, 5, 5, 5)
-
-            led = SimpleLED(14)
-            led.set_on(False)
-            row_container.addWidget(led)
-
-            card = QWidget()
-            card.setStyleSheet("""
-                QWidget {
-                    background-color: #1a1a2e;
-                    border: 1px solid #333333;
-                    border-radius: 8px;
-                }
-            """)
-
-            card_layout = QHBoxLayout(card)
-            card_layout.setContentsMargins(12, 8, 12, 8)
-
-            name_label = QLabel(f"{tag} - {name}")
-            name_label.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
-            name_label.setStyleSheet("color: #cccccc; background: transparent;")
-            card_layout.addWidget(name_label)
-
-            row_container.addWidget(card)
-
-            self._sensor_leds[tag] = led
-
-            if col == 0:
-                grid.addLayout(row_container, row, 0)
-            else:
-                grid.addLayout(row_container, row, 1)
+        for col in range(COLS):
+            grid.setColumnStretch(col, 1)
 
         root.addLayout(grid)
         root.addStretch()
 
+    def _build_sensor_card(self, tag: str, name: str) -> QFrame:
+        card = QFrame()
+        card.setProperty("role", "sensorTile")
+        card.setProperty("state", "off")
+        card.setMinimumHeight(72)
+
+        layout = QHBoxLayout(card)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(12)
+
+        led = SimpleLED(12)
+        self._sensor_leds[tag] = led
+        layout.addWidget(led)
+
+        tag_label = QLabel(tag)
+        tag_label.setProperty("role", "accent")
+        tag_label.setMinimumWidth(32)
+        layout.addWidget(tag_label)
+
+        name_label = QLabel(name)
+        name_label.setWordWrap(True)
+        layout.addWidget(name_label, stretch=1)
+
+        return card
+
     def update_data(self, data: dict) -> None:
         for tag, led in self._sensor_leds.items():
-            value = data.get(tag, False)
-            led.set_on(bool(value))
+            on = bool(data.get(tag, False))
+            led.set_on(on)
+            set_property(self._sensor_cards[tag], "state", "on" if on else "off")

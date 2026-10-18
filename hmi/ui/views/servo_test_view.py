@@ -14,7 +14,7 @@ Secciones navegables: Estado, Control, Parametros, Barrido.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.ui import theme
 from hmi.ui.widgets import (
     IndustrialButton,
     SectionFrame,
@@ -68,26 +69,19 @@ class ServoTestView(QWidget):
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setSpacing(10)
-        root.setContentsMargins(20, 10, 20, 10)
-
-        title = QLabel("TEST SERVO (PULSO + DIRECCION + ENABLE)")
-        title.setFont(QFont("Segoe UI", 18, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e94560; padding: 8px;")
-        root.addWidget(title)
+        root.setSpacing(16)
+        root.setContentsMargins(0, 0, 0, 0)
 
         nav_layout = QHBoxLayout()
-        nav_layout.setSpacing(20)
+        nav_layout.setSpacing(12)
 
         self._btn_up = self._nav_button("▲")
         self._btn_up.clicked.connect(self._on_nav_up)
         nav_layout.addWidget(self._btn_up)
 
         self._section_title = QLabel("ESTADO")
-        self._section_title.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+        self._section_title.setProperty("role", "itemTitle")
         self._section_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._section_title.setStyleSheet("color: #ffffff; padding: 8px;")
         nav_layout.addWidget(self._section_title, stretch=1)
 
         self._btn_down = self._nav_button("▼")
@@ -110,20 +104,9 @@ class ServoTestView(QWidget):
 
     def _nav_button(self, text: str) -> QPushButton:
         btn = QPushButton(text)
-        btn.setFixedSize(60, 40)
-        btn.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        btn.setStyleSheet("""
-            QPushButton {
-                background-color: #16213e;
-                color: #e94560;
-                border: 2px solid #e94560;
-                border-radius: 8px;
-            }
-            QPushButton:hover {
-                background-color: #e94560;
-                color: #ffffff;
-            }
-        """)
+        btn.setProperty("variant", "secondary")
+        btn.setFixedSize(64, 56)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
         return btn
 
     def _build_status_section(self) -> None:
@@ -131,6 +114,7 @@ class ServoTestView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         top_row = QHBoxLayout()
         top_row.setSpacing(15)
@@ -152,6 +136,7 @@ class ServoTestView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._build_control_frame())
         self._sections.append(section)
         self._container.addWidget(section)
@@ -161,6 +146,7 @@ class ServoTestView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._build_params_frame())
         self._sections.append(section)
         self._container.addWidget(section)
@@ -170,6 +156,7 @@ class ServoTestView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._build_sweep_frame())
         self._sections.append(section)
         self._container.addWidget(section)
@@ -301,16 +288,6 @@ class ServoTestView(QWidget):
         cfg_row.addWidget(self._label("Frecuencias (Hz, separadas por coma)"))
 
         self._sweep_freqs_edit = QLineEdit(self.FREQS_DEFAULT)
-        self._sweep_freqs_edit.setStyleSheet("""
-            QLineEdit {
-                background-color: #0d1117;
-                color: #ffffff;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 6px 8px;
-                font-size: 13px;
-            }
-        """)
         cfg_row.addWidget(self._sweep_freqs_edit, stretch=1)
         layout.addLayout(cfg_row)
 
@@ -351,27 +328,12 @@ class ServoTestView(QWidget):
         self._sweep_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch)
         self._sweep_table.setMinimumHeight(220)
-        self._sweep_table.setStyleSheet("""
-            QTableWidget {
-                background-color: #0d1117;
-                color: #ffffff;
-                gridline-color: #333333;
-                font-size: 12px;
-            }
-            QHeaderView::section {
-                background-color: #16213e;
-                color: #e94560;
-                font-weight: bold;
-                border: 1px solid #333333;
-                padding: 4px;
-            }
-        """)
         layout.addWidget(self._sweep_table)
         return frame
 
     def _label(self, text: str) -> QLabel:
         lbl = QLabel(text)
-        lbl.setStyleSheet("color: #cccccc; font-size: 13px;")
+        lbl.setProperty("role", "muted")
         return lbl
 
     def _spin(self, lo: int, hi: int, default: int) -> QSpinBox:
@@ -379,16 +341,6 @@ class ServoTestView(QWidget):
         sp.setRange(lo, hi)
         sp.setValue(default)
         sp.setMinimumWidth(120)
-        sp.setStyleSheet("""
-            QSpinBox {
-                background-color: #0d1117;
-                color: #ffffff;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 6px 8px;
-                font-size: 14px;
-            }
-        """)
         return sp
 
     def _add_param(self, grid: QGridLayout, row: int, col: int,
@@ -540,7 +492,7 @@ class ServoTestView(QWidget):
             item = QTableWidgetItem(str(val))
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if revisar:
-                item.setForeground(QBrush(QColor("#ff5252")))
+                item.setForeground(QBrush(QColor(theme.DANGER)))
             self._sweep_table.setItem(row, col, item)
         self._sweep_table.scrollToBottom()
 

@@ -20,7 +20,7 @@ Auto/Manual para forzar salidas desde el HMI.
   Perfil actual: `generic_kinco` (Kinco K5s / **K615S 16DT**).
 - **Comunicación Modbus TCP** con polling configurable (100 ms por defecto),
   reconexión automática y worker en hilo (`QThread`).
-- **5 pestañas de operación** (ver [Interfaz](#interfaz-hmi)).
+- **6 pestañas de operación** (ver [Interfaz](#interfaz-hmi)).
 - **Fuerza manual individual** de cada salida física (~19 salidas) con panel de
   sensores en vivo para depuración.
 - **Alarmas dinámicas** con timestamp en barra superior central.
@@ -121,16 +121,20 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 
 ## Interfaz HMI
 
+> Arquitectura, tokens de color, convenciones de estilo y guía de cambios:
+> [`docs/ui_arquitectura.md`](docs/ui_arquitectura.md).
+
 ### Layout Principal
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│ SIDEBAR │            ALARM BAR (cuando hay alarmas)    │ CONTROLS │
+│ SIDEBAR │ HEADER (título + estado PLC)                 │ CONTROLS │
+│ 96 px   │                                              │ 200 px   │
 │  (NAV)  │──────────────────────────────────────────────│  PANEL   │
-│         │                                               │          │
+│         │ ALARM BAR (solo cuando hay alarmas)          │          │
+│         │──────────────────────────────────────────────│          │
 │         │              PESTANA ACTIVA                  │          │
 │         │              (MAIN CONTENT)                   │          │
-│         │                                               │          │
 └─────────┴───────────────────────────────────────────────┴──────────┘
 ```
 
@@ -138,12 +142,11 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 
 | Pestaña              | Descripción                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
-| **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE                   |
-| **Servo**            | Control de velocidad, posición y modo Jog del servomotor (reservado).        |
-| **Test Servo**       | Prueba de servo (pulsos/dir/enable): Estado, Control, Parámetros y Barrido de frecuencia. |
-| **Sensores**         | Vista en vivo de todos los sensores con LEDs indicadores y nombres completos.|
-| **Actuadores**       | Forzado individual de cada salida (Y*/M*) + warning si no está en Manual.   |
-| **Depuracion**       | Lectura/escritura directa de cualquier tag + log de operaciones.             |
+| **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
+| **Actuadores**       | Forzado individual de cada salida (Y*/M*) + aviso si no está en Manual.     |
+| **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
+| **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
+| **Test Servo**       | Prueba de servo (pulsos/dir/enable): Estado, Control, Parámetros y Barrido.  |
 | **Configuracion**    | Selección de perfil de PLC, IP/puerto y test de conexión.                    |
 
 ### Panel de Controles (lado derecho)
@@ -152,11 +155,12 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 ┌─────────────────────┐
 │     CONTROLES        │
 │  ─────────────────── │
-│  [MODE: MANUAL|AUTO] │  ← Toggle selector de modo
+│  [MANUAL]            │  ← selector en dos filas
+│  [AUTOMATIC]         │
 │  ─────────────────── │
-│       RESET          │  ← 100px altura, gris
-│       PARO           │  ← 100px altura, ROJO
-│       INICIO         │  ← 100px altura, verde (solo en AUTOMATIC)
+│       INICIO         │  ← 96px altura, azul con icono (solo AUTOMATIC)
+│       PARO           │  ← 96px altura, ROJO con icono
+│       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
 │  [ ] CONTINUO        │  ← solo en AUTOMATIC
 │  [ ] DEBUG           │  ← solo en MANUAL

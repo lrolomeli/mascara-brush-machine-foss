@@ -8,18 +8,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
 
+from hmi.ui.theme import set_property
 from hmi.ui.widgets import IndustrialButton, SectionFrame, StatusLED
 
 
@@ -45,46 +44,26 @@ class SettingsView(QWidget):
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setSpacing(16)
-        root.setContentsMargins(20, 20, 20, 20)
-
-        title = QLabel("CONFIGURACION")
-        title.setFont(QFont("Segoe UI", 20, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e94560; padding: 10px;")
-        root.addWidget(title)
+        root.setContentsMargins(0, 0, 0, 0)
 
         plc_frame = SectionFrame("Seleccion de PLC")
         pl = plc_frame.content_layout
 
         profile_row = QHBoxLayout()
-        prof_lbl = QLabel("Perfil de PLC:")
-        prof_lbl.setStyleSheet("color: #cccccc; font-size: 14px;")
+        profile_row.setSpacing(12)
+        prof_lbl = QLabel("Perfil de PLC")
+        prof_lbl.setProperty("role", "muted")
         profile_row.addWidget(prof_lbl)
         self._profile_combo = QComboBox()
         self._profile_combo.setMinimumWidth(300)
-        self._profile_combo.setStyleSheet("""
-            QComboBox {
-                background-color: #0d1117;
-                color: #ffffff;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 8px 12px;
-                font-size: 14px;
-            }
-            QComboBox::drop-down { border: none; }
-            QComboBox QAbstractItemView {
-                background-color: #1a1a2e;
-                color: #ffffff;
-                selection-background-color: #e94560;
-            }
-        """)
+        self._profile_combo.setMinimumHeight(44)
         self._profile_combo.currentIndexChanged.connect(self._on_profile_changed)
         self._profile_combo.setPlaceholderText("— selecciona un perfil —")
         profile_row.addWidget(self._profile_combo, stretch=1)
         pl.addLayout(profile_row)
 
         self._profile_desc = QLabel("")
-        self._profile_desc.setStyleSheet("color: #888888; font-size: 12px; border: none;")
+        self._profile_desc.setProperty("role", "muted")
         pl.addWidget(self._profile_desc)
         root.addWidget(plc_frame)
 
@@ -92,56 +71,41 @@ class SettingsView(QWidget):
         nl = net_frame.content_layout
 
         ip_row = QHBoxLayout()
-        ip_lbl = QLabel("IP:")
-        ip_lbl.setStyleSheet("color: #cccccc; font-size: 14px;")
+        ip_row.setSpacing(12)
+        ip_lbl = QLabel("IP")
+        ip_lbl.setProperty("role", "muted")
         ip_row.addWidget(ip_lbl)
         self._ip_input = QLineEdit(self._ip_default)
-        self._ip_input.setStyleSheet("""
-            QLineEdit {
-                background-color: #0d1117;
-                color: #ffffff;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 8px 12px;
-                font-size: 14px;
-            }
-        """)
+        self._ip_input.setMinimumHeight(44)
         ip_row.addWidget(self._ip_input, stretch=1)
         nl.addLayout(ip_row)
 
         port_row = QHBoxLayout()
-        port_lbl = QLabel("Puerto:")
-        port_lbl.setStyleSheet("color: #cccccc; font-size: 14px;")
+        port_row.setSpacing(12)
+        port_lbl = QLabel("Puerto")
+        port_lbl.setProperty("role", "muted")
         port_row.addWidget(port_lbl)
         self._port_input = QLineEdit(str(self._port_default))
         self._port_input.setMaximumWidth(120)
-        self._port_input.setStyleSheet("""
-            QLineEdit {
-                background-color: #0d1117;
-                color: #ffffff;
-                border: 1px solid #555555;
-                border-radius: 4px;
-                padding: 8px 12px;
-                font-size: 14px;
-            }
-        """)
+        self._port_input.setMinimumHeight(44)
         port_row.addWidget(self._port_input)
         port_row.addStretch()
         nl.addLayout(port_row)
 
         test_row = QHBoxLayout()
-        self._btn_test = IndustrialButton("TEST CONEXION", "neutral", 200, 60)
+        test_row.setSpacing(16)
+        self._btn_test = IndustrialButton("TEST CONEXION", "neutral", 200, 64)
+        self._btn_test.setCheckable(False)
         self._btn_test.clicked.connect(self._on_test)
         test_row.addWidget(self._btn_test)
 
-        self._led_status = StatusLED("Estado", size=18,
-                                      color_on="#00e676", color_off="#f44336")
+        self._led_status = StatusLED("Estado", size=18)
         test_row.addWidget(self._led_status)
         test_row.addStretch()
         nl.addLayout(test_row)
 
         self._status_label = QLabel("Desconectado")
-        self._status_label.setStyleSheet("color: #f44336; font-size: 14px; border: none;")
+        self._status_label.setProperty("role", "danger")
         nl.addWidget(self._status_label)
         root.addWidget(net_frame)
 
@@ -188,12 +152,8 @@ class SettingsView(QWidget):
 
     def set_connection_status(self, connected: bool) -> None:
         self._led_status.set_on(connected)
-        if connected:
-            self._status_label.setText("Conectado")
-            self._status_label.setStyleSheet("color: #00e676; font-size: 14px; border: none;")
-        else:
-            self._status_label.setText("Desconectado")
-            self._status_label.setStyleSheet("color: #f44336; font-size: 14px; border: none;")
+        self._status_label.setText("Conectado" if connected else "Desconectado")
+        set_property(self._status_label, "role", "success" if connected else "danger")
 
     def get_current_profile_path(self) -> str:
         name = self._profile_combo.currentText()

@@ -12,48 +12,13 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QPalette, QColor
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
+
+from hmi.ui.theme import apply_theme
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = PROJECT_ROOT / "config"
-
-DARK_THEME = """
-QMainWindow, QWidget {
-    background-color: #0f0f23;
-    color: #e0e0e0;
-    font-family: 'Segoe UI', 'Noto Sans', sans-serif;
-}
-QLabel {
-    color: #e0e0e0;
-}
-QMessageBox {
-    background-color: #1a1a2e;
-}
-QMessageBox QLabel {
-    color: #ffffff;
-}
-QMessageBox QPushButton {
-    background-color: #e94560;
-    color: #ffffff;
-    border: none;
-    border-radius: 4px;
-    padding: 6px 16px;
-    min-width: 80px;
-}
-QScrollBar:vertical {
-    background-color: #0f0f23;
-    width: 12px;
-}
-QScrollBar::handle:vertical {
-    background-color: #333333;
-    border-radius: 6px;
-    min-height: 30px;
-}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-"""
 
 
 def load_app_config() -> dict:
@@ -83,9 +48,11 @@ def main() -> int:
     plc_cfg = config.get("plc", {})
     poll_cfg = config.get("polling", {})
 
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+
     app = QApplication(sys.argv)
-    app.setStyleSheet(DARK_THEME)
-    app.setFont(QFont("Segoe UI", 11))
+    apply_theme(app)
 
     from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile
     from hmi.comms.modbus_worker import ModbusWorker

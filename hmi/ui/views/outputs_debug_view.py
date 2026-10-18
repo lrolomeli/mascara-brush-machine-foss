@@ -9,7 +9,6 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
@@ -53,38 +52,24 @@ class OutputsDebugView(QWidget):
         super().__init__(parent)
         self._toggle_widgets: dict[str, ValveToggle] = {}
         self._hold_until = 0.0
+        self._is_manual = True
         self._build_ui()
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setSpacing(12)
-        root.setContentsMargins(20, 20, 20, 20)
-
-        title = QLabel("ACTUADORES (FORZADO MANUAL)")
-        title.setFont(QFont("Segoe UI", 18, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e94560; padding: 8px;")
-        root.addWidget(title)
+        root.setSpacing(16)
+        root.setContentsMargins(0, 0, 0, 0)
 
         self._warning_label = QLabel("Cambia a modo MANUAL para activar actuadores")
-        self._warning_label.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
+        self._warning_label.setProperty("role", "banner")
         self._warning_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._warning_label.setStyleSheet("""
-            QLabel {
-                color: #ff9800;
-                background-color: #3d2e00;
-                border: 2px solid #ff9800;
-                border-radius: 8px;
-                padding: 15px;
-            }
-        """)
         root.addWidget(self._warning_label)
 
         out_frame = SectionFrame("Salidas")
         outl = out_frame.content_layout
 
         grid = QGridLayout()
-        grid.setSpacing(10)
+        grid.setSpacing(12)
         for idx, (tag, label) in enumerate(DEBUG_OUTPUTS):
             vt = ValveToggle(idx + 1)
             vt.set_button_text(tag)
@@ -98,6 +83,8 @@ class OutputsDebugView(QWidget):
         root.addWidget(out_frame)
 
         root.addStretch()
+        self._is_manual = True
+        self._warning_label.hide()
 
     def _on_toggled(self, index: int, state: bool) -> None:
         tag = DEBUG_OUTPUTS[index - 1][0]
@@ -109,12 +96,11 @@ class OutputsDebugView(QWidget):
             vt.setEnabled(enabled)
 
     def set_mode(self, is_manual: bool) -> None:
-        if is_manual:
-            self._warning_label.hide()
-            self._set_toggles_enabled(True)
-        else:
-            self._warning_label.show()
-            self._set_toggles_enabled(False)
+        if is_manual == self._is_manual:
+            return
+        self._is_manual = is_manual
+        self._warning_label.setVisible(not is_manual)
+        self._set_toggles_enabled(is_manual)
 
     def update_data(self, data: dict) -> None:
         is_manual = data.get("MODE_MANUAL", False)

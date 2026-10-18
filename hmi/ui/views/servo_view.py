@@ -6,7 +6,6 @@ Secciones navegables: Posicion, Jog, Velocidad.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from hmi.ui.widgets import SectionFrame, ServoPositionDisplay, join_dint
+from hmi.ui.widgets import IndustrialButton, SectionFrame, ServoPositionDisplay, join_dint
 
 
 class ServoView(QWidget):
@@ -34,59 +33,23 @@ class ServoView(QWidget):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        self.setStyleSheet("background-color: #0f0f23;")
         root = QVBoxLayout(self)
-        root.setSpacing(10)
-        root.setContentsMargins(20, 10, 20, 10)
-
-        title = QLabel("CONTROL SERVOMOTOR")
-        title.setFont(QFont("Segoe UI", 18, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("color: #e94560; padding: 8px;")
-        root.addWidget(title)
+        root.setSpacing(16)
+        root.setContentsMargins(0, 0, 0, 0)
 
         nav_layout = QHBoxLayout()
-        nav_layout.setSpacing(20)
+        nav_layout.setSpacing(12)
 
-        self._btn_up = QPushButton("▲")
-        self._btn_up.setFixedSize(60, 40)
-        self._btn_up.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        self._btn_up.setStyleSheet("""
-            QPushButton {
-                background-color: #16213e;
-                color: #e94560;
-                border: 2px solid #e94560;
-                border-radius: 8px;
-            }
-            QPushButton:hover {
-                background-color: #e94560;
-                color: #ffffff;
-            }
-        """)
+        self._btn_up = self._nav_button("▲")
         self._btn_up.clicked.connect(self._on_nav_up)
         nav_layout.addWidget(self._btn_up)
 
         self._section_title = QLabel("POSICION")
-        self._section_title.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+        self._section_title.setProperty("role", "itemTitle")
         self._section_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._section_title.setStyleSheet("color: #ffffff; padding: 8px;")
         nav_layout.addWidget(self._section_title, stretch=1)
 
-        self._btn_down = QPushButton("▼")
-        self._btn_down.setFixedSize(60, 40)
-        self._btn_down.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        self._btn_down.setStyleSheet("""
-            QPushButton {
-                background-color: #16213e;
-                color: #e94560;
-                border: 2px solid #e94560;
-                border-radius: 8px;
-            }
-            QPushButton:hover {
-                background-color: #e94560;
-                color: #ffffff;
-            }
-        """)
+        self._btn_down = self._nav_button("▼")
         self._btn_down.clicked.connect(self._on_nav_down)
         nav_layout.addWidget(self._btn_down)
 
@@ -103,11 +66,19 @@ class ServoView(QWidget):
         self._show_section(0)
         root.addStretch()
 
+    def _nav_button(self, text: str) -> QPushButton:
+        btn = QPushButton(text)
+        btn.setProperty("variant", "secondary")
+        btn.setFixedSize(64, 56)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        return btn
+
     def _build_position_section(self) -> None:
         section = QWidget(self)
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         pos_frame = SectionFrame("Posicion Actual vs Objetivo", section)
         pl = pos_frame.content_layout
@@ -131,41 +102,14 @@ class ServoView(QWidget):
 
         self._pos_slider = QSlider(Qt.Orientation.Horizontal)
         self._pos_slider.setRange(0, 10000)
-        self._pos_slider.setMinimumHeight(50)
-        self._pos_slider.setStyleSheet("""
-            QSlider::groove:horizontal {
-                height: 20px;
-                background: #1a1a2e;
-                border: 2px solid #333333;
-                border-radius: 10px;
-            }
-            QSlider::handle:horizontal {
-                background: #ff9800;
-                width: 30px;
-                height: 30px;
-                margin: -5px 0;
-                border-radius: 15px;
-            }
-            QSlider::handle:horizontal:hover {
-                background: #ffa726;
-            }
-        """)
+        self._pos_slider.setMinimumHeight(48)
         self._pos_slider.valueChanged.connect(self._on_pos_changed)
         slider_row.addWidget(self._pos_slider, stretch=1)
 
         self._pos_value_label = QLabel("0")
-        self._pos_value_label.setFont(QFont("Consolas", 16, QFont.Weight.Bold))
+        self._pos_value_label.setProperty("role", "valueSmall")
         self._pos_value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._pos_value_label.setStyleSheet("""
-            QLabel {
-                color: #ff9800;
-                background-color: #1a1a2e;
-                border: 2px solid #333333;
-                border-radius: 8px;
-                padding: 8px 15px;
-                min-width: 80px;
-            }
-        """)
+        self._pos_value_label.setMinimumWidth(96)
         slider_row.addWidget(self._pos_value_label)
 
         sl.addLayout(slider_row)
@@ -179,6 +123,7 @@ class ServoView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         jog_frame = SectionFrame("Jog (Mantener Presionado)", section)
         jl = jog_frame.content_layout
@@ -186,48 +131,16 @@ class ServoView(QWidget):
         buttons_row = QHBoxLayout()
         buttons_row.setSpacing(40)
 
-        self._btn_jog_rev = QPushButton("<<< JOG")
-        self._btn_jog_rev.setMinimumHeight(80)
-        self._btn_jog_rev.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        self._btn_jog_rev.setStyleSheet("""
-            QPushButton {
-                background-color: #c62828;
-                color: #ffffff;
-                border: 3px solid #ef5350;
-                border-radius: 10px;
-                padding: 15px 30px;
-            }
-            QPushButton:hover {
-                background-color: #ef5350;
-            }
-            QPushButton:pressed {
-                background-color: #b71c1c;
-            }
-        """)
+        self._btn_jog_rev = IndustrialButton("<<< JOG", "stop", 200, 96)
+        self._btn_jog_rev.setCheckable(False)
         self._btn_jog_rev.pressed.connect(lambda: self.jog_rev.emit(True))
         self._btn_jog_rev.released.connect(lambda: self.jog_rev.emit(False))
         buttons_row.addWidget(self._btn_jog_rev)
 
         buttons_row.addStretch()
 
-        self._btn_jog_fwd = QPushButton("JOG >>>")
-        self._btn_jog_fwd.setMinimumHeight(80)
-        self._btn_jog_fwd.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        self._btn_jog_fwd.setStyleSheet("""
-            QPushButton {
-                background-color: #2e7d32;
-                color: #ffffff;
-                border: 3px solid #4caf50;
-                border-radius: 10px;
-                padding: 15px 30px;
-            }
-            QPushButton:hover {
-                background-color: #4caf50;
-            }
-            QPushButton:pressed {
-                background-color: #1b5e20;
-            }
-        """)
+        self._btn_jog_fwd = IndustrialButton("JOG >>>", "start", 200, 96)
+        self._btn_jog_fwd.setCheckable(False)
         self._btn_jog_fwd.pressed.connect(lambda: self.jog_fwd.emit(True))
         self._btn_jog_fwd.released.connect(lambda: self.jog_fwd.emit(False))
         buttons_row.addWidget(self._btn_jog_fwd)
@@ -254,6 +167,7 @@ class ServoView(QWidget):
         section.setVisible(False)
         layout = QVBoxLayout(section)
         layout.setSpacing(15)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         speed_frame = SectionFrame("Velocidad", section)
         sl = speed_frame.content_layout
@@ -264,41 +178,14 @@ class ServoView(QWidget):
         self._speed_slider = QSlider(Qt.Orientation.Horizontal)
         self._speed_slider.setRange(0, 3000)
         self._speed_slider.setValue(500)
-        self._speed_slider.setMinimumHeight(50)
-        self._speed_slider.setStyleSheet("""
-            QSlider::groove:horizontal {
-                height: 20px;
-                background: #1a1a2e;
-                border: 2px solid #333333;
-                border-radius: 10px;
-            }
-            QSlider::handle:horizontal {
-                background: #00e676;
-                width: 30px;
-                height: 30px;
-                margin: -5px 0;
-                border-radius: 15px;
-            }
-            QSlider::handle:horizontal:hover {
-                background: #69f0ae;
-            }
-        """)
+        self._speed_slider.setMinimumHeight(48)
         self._speed_slider.valueChanged.connect(self._on_speed_changed)
         speed_row.addWidget(self._speed_slider, stretch=1)
 
         self._speed_label = QLabel("500 RPM")
-        self._speed_label.setFont(QFont("Consolas", 16, QFont.Weight.Bold))
+        self._speed_label.setProperty("role", "valueSmall")
         self._speed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._speed_label.setStyleSheet("""
-            QLabel {
-                color: #00e676;
-                background-color: #1a1a2e;
-                border: 2px solid #333333;
-                border-radius: 8px;
-                padding: 8px 15px;
-                min-width: 100px;
-            }
-        """)
+        self._speed_label.setMinimumWidth(120)
         speed_row.addWidget(self._speed_label)
 
         sl.addLayout(speed_row)

@@ -10,8 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -22,13 +21,17 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QStackedWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from hmi.comms.modbus_worker import ModbusWorker
 from hmi.config_state import save_active_profile
-from hmi.ui.widgets import ModeToggle
+from hmi.ui import theme
+from hmi.ui.icons import icon, nav_icon
+from hmi.ui.theme import set_property
+from hmi.ui.widgets import IndustrialButton, ModeToggle, SimpleLED
 from hmi.ui.views.manual_view import ManualView
 from hmi.ui.views.outputs_debug_view import OutputsDebugView
 from hmi.ui.views.servo_view import ServoView
@@ -49,6 +52,17 @@ TAB_NAMES = [
     ("Configuracion", "settings"),
 ]
 
+TAB_LABELS = {key: label for label, key in TAB_NAMES}
+
+NAV_LABELS = {
+    "sensors": "Sensores",
+    "outputs": "Salidas",
+    "manual": "Pasos",
+    "servo": "Servo",
+    "servo_test": "Test",
+    "settings": "Config",
+}
+
 
 class AlarmBar(QFrame):
     """Barra de alarmas en la parte superior central."""
@@ -57,65 +71,31 @@ class AlarmBar(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._has_alarms = False
+        self._signature: tuple[str, ...] | None = None
         self._build_ui()
 
     def _build_ui(self) -> None:
-        self.setFixedHeight(50)
-        self.setStyleSheet("""
-            QFrame {
-                background-color: #1a0a0a;
-                border: 2px solid #ff1744;
-                border-radius: 6px;
-            }
-        """)
+        self.setProperty("role", "alarm")
+        self.setFixedHeight(52)
 
         layout = QHBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(15, 5, 10, 5)
+        layout.setSpacing(16)
+        layout.setContentsMargins(16, 0, 10, 0)
 
         self._title = QLabel("ALARMAS")
-        self._title.setStyleSheet("color: #ff1744; font-weight: bold; font-size: 13px;")
+        self._title.setProperty("role", "danger")
         layout.addWidget(self._title)
 
-        self._separator = QLabel("|")
-        self._separator.setStyleSheet("color: #555555;")
-        self._separator.setVisible(False)
-        layout.addWidget(self._separator)
-
-        self._scroll_area = QScrollArea()
-        self._scroll_area.setWidgetResizable(True)
-        self._scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
-        self._scroll_area.setStyleSheet("background: transparent; border: none;")
-        self._scroll_area.setVisible(False)
-
         self._alarm_container = QWidget()
+        self._alarm_container.setProperty("role", "container")
         self._alarm_container_layout = QHBoxLayout(self._alarm_container)
-        self._alarm_container_layout.setSpacing(15)
-        self._alarm_container_layout.addStretch()
-
-        self._scroll_area.setWidget(self._alarm_container)
-        layout.addWidget(self._scroll_area)
-
-        layout.addStretch()
+        self._alarm_container_layout.setContentsMargins(0, 0, 0, 0)
+        self._alarm_container_layout.setSpacing(18)
+        layout.addWidget(self._alarm_container, stretch=1)
 
         self._btn_clear = QPushButton("Limpiar")
-        self._btn_clear.setFixedWidth(80)
+        self._btn_clear.setProperty("variant", "ghost")
         self._btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_clear.setStyleSheet("""
-            QPushButton {
-                background-color: #333333;
-                color: #ffffff;
-                border: 1px solid #ff1744;
-                border-radius: 4px;
-                padding: 4px 8px;
-                font-size: 11px;
-                font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: #ff1744;
-            }
-        """)
         self._btn_clear.clicked.connect(self._on_clear_alarms)
         layout.addWidget(self._btn_clear)
 
@@ -123,32 +103,26 @@ class AlarmBar(QFrame):
 
     def _on_clear_alarms(self) -> None:
         self.alarms_cleared.emit()
-        self._has_alarms = False
         self.setVisible(False)
 
     def update_alarms(self, alarms: list[dict]) -> None:
+        signature = tuple(alarm["name"] for alarm in alarms)
+        if signature == self._signature:
+            return
+        self._signature = signature
+
         while self._alarm_container_layout.count():
             item = self._alarm_container_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
-        self._has_alarms = len(alarms) > 0
-        self._separator.setVisible(len(alarms) > 0)
-        self._scroll_area.setVisible(len(alarms) > 0)
-
         for alarm in alarms:
-            label = QLabel(f"⚠ {alarm['name']}  {alarm['timestamp']}")
-            label.setStyleSheet("color: #ff1744; font-size: 12px; font-weight: bold;")
-            self._alarm_container_layout.insertWidget(
-                self._alarm_container_layout.count() - 1, label
-            )
+            label = QLabel(f"{alarm['name']}  ·  {alarm['timestamp']}")
+            label.setProperty("role", "danger")
+            self._alarm_container_layout.addWidget(label)
 
-        self.setVisible(len(alarms) > 0)
-
-    def setVisible(self, visible: bool) -> None:
-        if visible and not self._has_alarms:
-            visible = False
-        super().setVisible(visible)
+        self._alarm_container_layout.addStretch()
+        self.setVisible(bool(alarms))
 
 
 class MainWindow(QMainWindow):
@@ -161,11 +135,13 @@ class MainWindow(QMainWindow):
         self._ip = ip
         self._port = port
         self._initial_profile = initial_profile
-        self._current_view = "auto"
+        self._current_view = "sensors"
         self._is_manual_mode = True
         self._mode_hold_until = 0.0
+        self._alarm_since: dict[str, str] = {}
+        self._nav_overflow = False
         self.setWindowTitle("HMI Industrial - Maquina Ma1")
-        self.setMinimumSize(1920, 1080)
+        self.setMinimumSize(1280, 720)
         self._build_ui()
         self._connect_signals()
         self._update_outputs_mode()
@@ -181,20 +157,17 @@ class MainWindow(QMainWindow):
         sidebar = self._build_sidebar()
         main_layout.addWidget(sidebar)
 
-        center_area = QVBoxLayout()
-        center_area.setSpacing(10)
-        center_area.setContentsMargins(10, 10, 10, 10)
+        center = QWidget()
+        center_area = QVBoxLayout(center)
+        center_area.setSpacing(16)
+        center_area.setContentsMargins(24, 20, 24, 20)
+
+        center_area.addWidget(self._build_header())
 
         self._alarm_bar = AlarmBar()
-        self._alarm_bar.setMaximumWidth(1200)
         center_area.addWidget(self._alarm_bar)
 
         self._stacked = QStackedWidget()
-        self._stacked.setStyleSheet("""
-            QStackedWidget {
-                background-color: #0f0f23;
-            }
-        """)
 
         self._manual_view = ManualView()
         self._servo_view = ServoView()
@@ -213,142 +186,192 @@ class MainWindow(QMainWindow):
 
         center_area.addWidget(self._stacked, 1)
 
-        main_layout.addLayout(center_area, 1)
+        main_layout.addWidget(center, 1)
 
         controls_panel = self._build_controls_panel()
         main_layout.addWidget(controls_panel)
 
+    def _build_header(self) -> QWidget:
+        header = QWidget()
+        header.setFixedHeight(56)
+
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        self._page_title = QLabel(TAB_LABELS[self._current_view])
+        self._page_title.setProperty("role", "title")
+        layout.addWidget(self._page_title)
+        layout.addStretch()
+
+        self._conn_led = SimpleLED(10)
+        layout.addWidget(self._conn_led)
+
+        self._conn_label = QLabel("PLC SIN CONEXION")
+        self._conn_label.setProperty("role", "danger")
+        layout.addWidget(self._conn_label)
+
+        return header
+
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
-        sidebar.setFixedWidth(200)
-        sidebar.setStyleSheet("""
-            QWidget {
-                background-color: #16213e;
-                border-right: 1px solid #333333;
-            }
-        """)
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(96)
 
         layout = QVBoxLayout(sidebar)
-        layout.setSpacing(0)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        layout.setContentsMargins(12, 20, 12, 16)
 
         title = QLabel("MA1")
-        title.setFont(QFont("Segoe UI", 24, QFont.Weight.Bold))
+        title.setProperty("role", "brandSmall")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("""
-            color: #e94560;
-            background-color: #0f0f23;
-            padding: 20px;
-            border-bottom: 2px solid #333333;
-        """)
         layout.addWidget(title)
+        layout.addSpacing(4)
+
+        self._btn_nav_up = self._nav_arrow("chevron_up", "Subir")
+        self._btn_nav_up.clicked.connect(self._scroll_nav_up)
+        layout.addWidget(self._btn_nav_up, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        self._nav_scroll = QScrollArea()
+        self._nav_scroll.setObjectName("navScroll")
+        self._nav_scroll.setWidgetResizable(True)
+        self._nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._nav_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._nav_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._nav_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        self._nav_list = QWidget()
+        self._nav_list.setProperty("role", "container")
+        nav_layout = QVBoxLayout(self._nav_list)
+        nav_layout.setContentsMargins(0, 0, 0, 0)
+        nav_layout.setSpacing(8)
+        nav_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self._nav_buttons = {}
         for label_text, view_key in TAB_NAMES:
-            btn = QPushButton(label_text)
-            btn.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
+            btn = QToolButton()
+            btn.setProperty("variant", "nav")
+            btn.setText(NAV_LABELS[view_key])
+            btn.setToolTip(label_text)
+            btn.setIcon(nav_icon(view_key))
+            btn.setIconSize(QSize(22, 22))
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setCheckable(True)
-            btn.setFlat(True)
+            btn.setAutoExclusive(True)
+            btn.setFixedSize(72, 72)
             btn.setObjectName(view_key)
             btn.toggled.connect(lambda checked, v=view_key: self._on_nav_toggled(checked, v))
             self._nav_buttons[view_key] = btn
-            layout.addWidget(btn)
+            nav_layout.addWidget(btn, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        layout.addStretch()
+        self._nav_scroll.setWidget(self._nav_list)
+        layout.addWidget(self._nav_scroll, 1)
 
-        layout.addWidget(self._make_separator())
+        self._btn_nav_down = self._nav_arrow("chevron_down", "Bajar")
+        self._btn_nav_down.clicked.connect(self._scroll_nav_down)
+        layout.addWidget(self._btn_nav_down, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        self._btn_connection = QPushButton("DESCONECTADO")
-        self._btn_connection.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
-        self._btn_connection.setCursor(Qt.CursorShape.ArrowCursor)
-        self._btn_connection.setFlat(True)
-        self._btn_connection.setStyleSheet("""
-            QPushButton {
-                color: #ff1744;
-                background-color: transparent;
-                border: none;
-                padding: 12px;
-                text-align: left;
-            }
-        """)
-        layout.addWidget(self._btn_connection)
+        self._btn_nav_up.hide()
+        self._btn_nav_down.hide()
+
+        scroll_bar = self._nav_scroll.verticalScrollBar()
+        scroll_bar.valueChanged.connect(self._schedule_nav_arrows)
+        scroll_bar.rangeChanged.connect(self._schedule_nav_arrows)
+        QTimer.singleShot(0, self._update_nav_arrows)
 
         return sidebar
 
+    def _nav_arrow(self, icon_name: str, tooltip: str) -> QToolButton:
+        btn = QToolButton()
+        btn.setProperty("variant", "navArrow")
+        btn.setIcon(nav_icon(icon_name, size=18))
+        btn.setIconSize(QSize(18, 18))
+        btn.setFixedSize(72, 48)
+        btn.setToolTip(tooltip)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        return btn
+
+    def _schedule_nav_arrows(self, *_args) -> None:
+        QTimer.singleShot(0, self._update_nav_arrows)
+
+    def _update_nav_arrows(self) -> None:
+        if not hasattr(self, "_nav_scroll"):
+            return
+
+        content_height = self._nav_list.sizeHint().height()
+        viewport_height = self._nav_scroll.viewport().height()
+        overflow = content_height > viewport_height
+
+        if overflow != self._nav_overflow:
+            self._nav_overflow = overflow
+            self._btn_nav_up.setVisible(overflow)
+            self._btn_nav_down.setVisible(overflow)
+
+        if not overflow:
+            return
+
+        bar = self._nav_scroll.verticalScrollBar()
+        self._btn_nav_up.setEnabled(bar.value() > bar.minimum())
+        self._btn_nav_down.setEnabled(bar.value() < bar.maximum())
+
+    def _scroll_nav_up(self) -> None:
+        self._scroll_nav(-80)
+
+    def _scroll_nav_down(self) -> None:
+        self._scroll_nav(80)
+
+    def _scroll_nav(self, delta: int) -> None:
+        bar = self._nav_scroll.verticalScrollBar()
+        bar.setValue(bar.value() + delta)
+
     def _build_controls_panel(self) -> QWidget:
         panel = QWidget()
-        panel.setFixedWidth(220)
-        panel.setStyleSheet("""
-            QWidget {
-                background-color: #16213e;
-                border-left: 1px solid #333333;
-            }
-        """)
+        panel.setObjectName("controlsPanel")
+        panel.setFixedWidth(200)
 
         layout = QVBoxLayout(panel)
-        layout.setSpacing(20)
-        layout.setContentsMargins(15, 20, 15, 20)
+        layout.setSpacing(12)
+        layout.setContentsMargins(16, 20, 16, 20)
 
         title = QLabel("CONTROLES")
-        title.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("""
-            color: #e94560;
-            background-color: transparent;
-            padding: 10px;
-        """)
+        title.setProperty("role", "section")
         layout.addWidget(title)
-
-        layout.addWidget(self._make_separator())
 
         self._mode_toggle = ModeToggle()
         self._mode_toggle.mode_changed.connect(self._on_mode_changed)
         layout.addWidget(self._mode_toggle)
 
-        self._btn_reset = self._create_rectangular_button("RESET", "#2d2d2d", "#404040", "#606060")
-        self._btn_reset.setMinimumHeight(100)
-        self._btn_reset.clicked.connect(lambda: self._worker.enqueue_write("CMD_PAUSE", True))
-        layout.addWidget(self._btn_reset)
+        layout.addSpacing(4)
 
-        self._btn_stop = self._create_rectangular_button("PARO", "#b71c1c", "#c62828", "#ef5350")
-        self._btn_stop.setMinimumHeight(100)
-        self._btn_stop.clicked.connect(lambda: self._worker.enqueue_write("CMD_CYCLE_STOP", True))
-        layout.addWidget(self._btn_stop)
-
-        self._btn_start = self._create_rectangular_button("INICIO", "#1b5e20", "#2e7d32", "#4caf50")
-        self._btn_start.setMinimumHeight(100)
+        self._btn_start = IndustrialButton("INICIO", "start", 0, 96)
+        self._btn_start.setCheckable(False)
+        self._btn_start.setIcon(icon("play", "#ffffff"))
+        self._btn_start.setIconSize(QSize(22, 22))
         self._btn_start.clicked.connect(lambda: self._worker.enqueue_write("CMD_START", True))
         self._btn_start.hide()
         layout.addWidget(self._btn_start)
 
-        layout.addSpacing(25)
+        self._btn_stop = IndustrialButton("PARO", "stop", 0, 96)
+        self._btn_stop.setCheckable(False)
+        self._btn_stop.setIcon(icon("stop", "#ffffff"))
+        self._btn_stop.setIconSize(QSize(22, 22))
+        self._btn_stop.clicked.connect(lambda: self._worker.enqueue_write("CMD_CYCLE_STOP", True))
+        layout.addWidget(self._btn_stop)
+
+        self._btn_reset = IndustrialButton("RESET", "reset", 0, 64)
+        self._btn_reset.setCheckable(False)
+        self._btn_reset.setIcon(icon("reset", theme.TEXT))
+        self._btn_reset.setIconSize(QSize(22, 22))
+        self._btn_reset.clicked.connect(lambda: self._worker.enqueue_write("CMD_PAUSE", True))
+        layout.addWidget(self._btn_reset)
+
+        layout.addSpacing(16)
 
         self._toggle_continuous = QCheckBox("CONTINUO")
-        self._toggle_continuous.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
         self._toggle_continuous.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._toggle_continuous.setStyleSheet("""
-            QCheckBox {
-                color: #aaaaaa;
-                background-color: transparent;
-                spacing: 10px;
-                padding: 8px;
-            }
-            QCheckBox::indicator {
-                width: 24px;
-                height: 24px;
-                border: 2px solid #555555;
-                border-radius: 12px;
-                background-color: #1a1a1a;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #4caf50;
-                border-color: #4caf50;
-            }
-            QCheckBox:checked {
-                color: #4caf50;
-            }
-        """)
         self._toggle_continuous.stateChanged.connect(
             lambda s: self._worker.enqueue_write("S4_CONTINUOUS", s == Qt.CheckState.Checked.value)
         )
@@ -356,110 +379,13 @@ class MainWindow(QMainWindow):
         self._toggle_continuous.hide()
 
         self._check_debug = QCheckBox("DEBUG")
-        self._check_debug.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
         self._check_debug.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._check_debug.setStyleSheet("""
-            QCheckBox {
-                color: #aaaaaa;
-                background-color: transparent;
-                spacing: 10px;
-                padding: 8px;
-            }
-            QCheckBox::indicator {
-                width: 24px;
-                height: 24px;
-                border: 2px solid #555555;
-                border-radius: 12px;
-                background-color: #1a1a1a;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #ff9800;
-                border-color: #ff9800;
-            }
-            QCheckBox:checked {
-                color: #ff9800;
-            }
-        """)
         self._check_debug.stateChanged.connect(self._on_debug_changed)
         layout.addWidget(self._check_debug)
 
         layout.addStretch()
 
         return panel
-
-    def _create_alarm_card(self, name: str, normal_text: str, alarm_text: str,
-                           sensor_icon: str, normal_color: str, alarm_color: str) -> QWidget:
-        card = QWidget()
-        card.setMinimumHeight(100)
-        card.setStyleSheet("""
-            QWidget {
-                background-color: #1a1a2e;
-                border: 2px solid #333333;
-                border-radius: 10px;
-            }
-        """)
-
-        layout = QVBoxLayout(card)
-        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.setSpacing(6)
-        layout.setContentsMargins(12, 12, 12, 12)
-
-        top_row = QHBoxLayout()
-        top_row.setSpacing(10)
-
-        icon = AlarmIcon(sensor_icon, 36)
-        top_row.addWidget(icon)
-
-        name_label = QLabel(name)
-        name_label.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        name_label.setStyleSheet("color: #cccccc; background: transparent;")
-        top_row.addWidget(name_label)
-
-        layout.addLayout(top_row)
-
-        status_label = QLabel(normal_text)
-        status_label.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
-        status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        status_label.setStyleSheet(f"color: {normal_color}; background: transparent; font-weight: bold;")
-        layout.addWidget(status_label)
-
-        setattr(self, f"_alarm_icon_{name.lower()}", icon)
-        setattr(self, f"_alarm_label_{name.lower()}", status_label)
-        setattr(self, f"_alarm_normal_text_{name.lower()}", normal_text)
-        setattr(self, f"_alarm_alarm_text_{name.lower()}", alarm_text)
-        setattr(self, f"_alarm_normal_color_{name.lower()}", normal_color)
-        setattr(self, f"_alarm_alarm_color_{name.lower()}", alarm_color)
-
-        return card
-
-    def _create_rectangular_button(self, label: str, dark: str, mid: str, light: str) -> QPushButton:
-        btn = QPushButton(label)
-        btn.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setMinimumHeight(80)
-        btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {mid};
-                color: #ffffff;
-                border: 2px solid {light};
-                border-radius: 8px;
-                font-weight: bold;
-            }}
-            QPushButton:hover {{
-                background-color: {light};
-                border-color: #ffffff;
-            }}
-            QPushButton:pressed {{
-                background-color: {dark};
-            }}
-        """)
-        return btn
-
-    def _make_separator(self) -> QWidget:
-        sep = QWidget()
-        sep.setStyleSheet("background-color: #333333;")
-        sep.setFixedHeight(1)
-        return sep
 
     def _on_nav_toggled(self, checked: bool, view_key: str) -> None:
         if checked:
@@ -468,34 +394,15 @@ class MainWindow(QMainWindow):
                 btn.setChecked(key == view_key)
             view_index = list(self._nav_buttons.keys()).index(view_key)
             self._stacked.setCurrentIndex(view_index)
-            self._update_nav_styles()
+            self._page_title.setText(TAB_LABELS[view_key])
+            self._update_nav_icons()
 
-    def _update_nav_styles(self) -> None:
+            btn = self._nav_buttons[view_key]
+            QTimer.singleShot(0, lambda b=btn: self._nav_scroll.ensureWidgetVisible(b, 0, 8))
+
+    def _update_nav_icons(self) -> None:
         for key, btn in self._nav_buttons.items():
-            if key == self._current_view:
-                btn.setStyleSheet("""
-                    QPushButton {
-                        color: #e94560;
-                        background-color: #1a1a2e;
-                        border-left: 4px solid #e94560;
-                        padding: 12px 12px 12px 8px;
-                        text-align: left;
-                    }
-                """)
-            else:
-                btn.setStyleSheet("""
-                    QPushButton {
-                        color: #aaaaaa;
-                        background-color: transparent;
-                        border: none;
-                        padding: 12px;
-                        text-align: left;
-                    }
-                    QPushButton:hover {
-                        background-color: #1a1a2e;
-                        color: #ffffff;
-                    }
-                """)
+            btn.setIcon(nav_icon(key, key == self._current_view))
 
     def _connect_signals(self) -> None:
         self._worker.data_ready.connect(self._on_data)
@@ -522,7 +429,12 @@ class MainWindow(QMainWindow):
         self._settings_view.connection_test.connect(self._on_connection_test)
 
         self._nav_buttons["sensors"].setChecked(True)
-        self._update_nav_styles()
+        self._update_nav_icons()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "_nav_scroll"):
+            QTimer.singleShot(0, self._update_nav_arrows)
 
     @Slot(dict)
     def _on_data(self, data: dict) -> None:
@@ -532,20 +444,21 @@ class MainWindow(QMainWindow):
         self._servo_test_view.update_data(data)
         self._sensors_view.update_data(data)
 
-        h3_alarm = data.get("H3", False)
-        h8_alarm = data.get("H8", False)
+        active_alarms = []
+        if data.get("H3", False):
+            active_alarms.append("Falta Nylon Alarma")
+        if data.get("H8", False):
+            active_alarms.append("Alarma Presion Baja")
 
-        alarms = []
-        if h3_alarm:
-            alarms.append({
-                'name': 'Falta Nylon Alarma',
-                'timestamp': datetime.now().strftime("%H:%M:%S")
-            })
-        if h8_alarm:
-            alarms.append({
-                'name': 'Alarma Presion Baja',
-                'timestamp': datetime.now().strftime("%H:%M:%S")
-            })
+        now = datetime.now().strftime("%H:%M:%S")
+        for name in list(self._alarm_since):
+            if name not in active_alarms:
+                del self._alarm_since[name]
+        for name in active_alarms:
+            self._alarm_since.setdefault(name, now)
+
+        alarms = [{"name": name, "timestamp": self._alarm_since[name]}
+                  for name in active_alarms]
         self._alarm_bar.update_alarms(alarms)
 
         if self._worker._adapter._connected and time.monotonic() >= self._mode_hold_until:
@@ -569,28 +482,9 @@ class MainWindow(QMainWindow):
     @Slot(bool)
     def _on_connection(self, connected: bool) -> None:
         self._settings_view.set_connection_status(connected)
-        if connected:
-            self._btn_connection.setText("CONECTADO")
-            self._btn_connection.setStyleSheet("""
-                QPushButton {
-                    color: #00e676;
-                    background-color: transparent;
-                    border: none;
-                    padding: 12px;
-                    text-align: left;
-                }
-            """)
-        else:
-            self._btn_connection.setText("DESCONECTADO")
-            self._btn_connection.setStyleSheet("""
-                QPushButton {
-                    color: #ff1744;
-                    background-color: transparent;
-                    border: none;
-                    padding: 12px;
-                    text-align: left;
-                }
-            """)
+        self._conn_led.set_on(connected)
+        self._conn_label.setText("PLC EN LINEA" if connected else "PLC SIN CONEXION")
+        set_property(self._conn_label, "role", "success" if connected else "danger")
 
     @Slot()
     def _on_step_next(self) -> None:
@@ -624,7 +518,7 @@ class MainWindow(QMainWindow):
 
     def _update_debug_state(self, continuous_active: bool) -> None:
         self._check_debug.setEnabled(not continuous_active)
-        if continuous_active:
+        if continuous_active and self._check_debug.isChecked():
             self._check_debug.setChecked(False)
 
     def _update_outputs_mode(self) -> None:
