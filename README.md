@@ -146,7 +146,7 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 | **Actuadores**       | Forzado individual de cada salida (Y*/M*) + aviso si no está en Manual.     |
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
 | **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
-| **Test Servo**       | Prueba de servo (pulsos/dir/enable): Estado, Control, Parámetros y Barrido.  |
+| **Test Servo**       | Prueba de servo (pulsos/dir/enable): Parámetros, Control (estado + comandos) y Barrido. |
 | **Configuracion**    | Selección de perfil de PLC, IP/puerto y test de conexión.                    |
 
 ### Panel de Controles (lado derecho)

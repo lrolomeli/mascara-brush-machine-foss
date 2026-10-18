@@ -48,7 +48,7 @@ Auto/Manual** (`SEL(S_MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
 | `tests/test_io_hardware.py` | Prueba contra PLC fisico: `--hmi-to-plc`, `--plc-to-hmi`, `--scan`. |
 | `tests/test_servo_hardware.py` | Prueba de servo + descubrimiento M/V (`--scan`, `--enable`, `--move`, `--jog`). |
 | `tests/test_servo_sweep.py` | Barrido de frecuencia del servo (def. 30 kHz..40 kHz, paso 500 Hz; `--from/--to/--step` o `--freqs`) buscando el limite fiable; replica la secuencia JOG+/JOG- y reporta deltas de posicion. |
-| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos %M + parametros %V). 4 secciones navegables: Estado, Control, Parametros, **Barrido**. |
+| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos %M + parametros %V). 3 secciones navegables: Parametros, Control (estado + comandos) y **Barrido**. |
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |
@@ -104,7 +104,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 |---------|------|-------------|
 | Depuracion por pasos | `manual_view` | Displays Paso Alambre/Pinza + botón PASO SIGUIENTE |
 | Servo | `servo_view` | Posicion/Jog/Velocidad del servomotor |
-| Test Servo | `servo_test_view` | Secciones Estado/Control/Parametros/**Barrido** (prueba plc `test_servo.il`) |
+| Test Servo | `servo_test_view` | Secciones Parametros/Control (estado + comandos)/**Barrido** (prueba plc `test_servo.il`) |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
 | Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* |
 | Configuracion | `settings_view` | Perfil PLC, IP/puerto, test conexión |

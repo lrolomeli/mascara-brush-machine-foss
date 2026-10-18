@@ -8,7 +8,7 @@ Pensada para el programa `plc/test_servo.il`:
 
 Esta vista NO toca las salidas fisicas: solo escribe comandos y parametros.
 
-Secciones navegables: Estado, Control, Parametros, Barrido.
+Secciones navegables: Parametros, Control (estado + comandos), Barrido.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ class ServoTestView(QWidget):
         self._btn_up.clicked.connect(self._on_nav_up)
         nav_layout.addWidget(self._btn_up)
 
-        self._section_title = QLabel("ESTADO")
+        self._section_title = QLabel("PARAMETROS")
         self._section_title.setProperty("role", "itemTitle")
         self._section_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         nav_layout.addWidget(self._section_title, stretch=1)
@@ -94,9 +94,8 @@ class ServoTestView(QWidget):
         self._container.setSpacing(15)
         root.addLayout(self._container, stretch=1)
 
-        self._build_status_section()
-        self._build_control_section()
         self._build_params_section()
+        self._build_control_section()
         self._build_sweep_section()
 
         self._show_section(0)
@@ -109,35 +108,26 @@ class ServoTestView(QWidget):
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         return btn
 
-    def _build_status_section(self) -> None:
-        section = QWidget(self)
-        section.setVisible(False)
-        layout = QVBoxLayout(section)
-        layout.setSpacing(15)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        top_row = QHBoxLayout()
-        top_row.setSpacing(15)
-        top_row.addWidget(self._build_inputs_frame(), stretch=1)
-        top_row.addWidget(self._build_outputs_frame(), stretch=1)
-        layout.addLayout(top_row)
-
-        pos_row = QHBoxLayout()
-        self._display_pos = ServoPositionDisplay("Posicion actual (pulsos)")
-        pos_row.addWidget(self._display_pos)
-        pos_row.addStretch()
-        layout.addLayout(pos_row)
-
-        self._sections.append(section)
-        self._container.addWidget(section)
-
     def _build_control_section(self) -> None:
         section = QWidget(self)
         section.setVisible(False)
-        layout = QVBoxLayout(section)
-        layout.setSpacing(15)
+        layout = QHBoxLayout(section)
+        layout.setSpacing(16)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(self._build_control_frame())
+
+        status_column = QVBoxLayout()
+        status_column.setSpacing(15)
+        status_column.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        self._display_pos = ServoPositionDisplay("Posicion actual (pulsos)")
+        status_column.addWidget(self._display_pos)
+        status_column.addWidget(self._build_inputs_frame())
+        status_column.addWidget(self._build_outputs_frame())
+        status_column.addStretch()
+
+        layout.addLayout(status_column, 1)
+        layout.addWidget(self._build_control_frame(), 1)
+
         self._sections.append(section)
         self._container.addWidget(section)
 
@@ -169,11 +159,11 @@ class ServoTestView(QWidget):
         row.setSpacing(25)
         self._led_inpos = SimpleLED(18)
         row.addWidget(self._led_inpos)
-        row.addWidget(self._label("IN POSITION READY (I0.0)"))
+        row.addWidget(self._label("IN POSITION (I0.0)"))
 
         self._led_home = SimpleLED(18)
         row.addWidget(self._led_home)
-        row.addWidget(self._label("HOME / PROXIMIDAD (I0.1)"))
+        row.addWidget(self._label("HOME (I0.1)"))
         row.addStretch()
         layout.addLayout(row)
         return frame
@@ -196,55 +186,51 @@ class ServoTestView(QWidget):
         return frame
 
     def _build_control_frame(self) -> SectionFrame:
-        frame = SectionFrame("Control")
+        frame = SectionFrame("Comandos")
         layout = frame.content_layout
         layout.setSpacing(20)
 
-        row = QHBoxLayout()
-        row.setSpacing(12)
+        grid = QGridLayout()
+        grid.setSpacing(12)
 
-        self._btn_enable = IndustrialButton("ENABLE", "start", 180, 90)
+        self._btn_enable = IndustrialButton("ENABLE", "start", 200, 80)
         self._btn_enable.toggled.connect(
             lambda checked: self.write_tag.emit("CMD_ENABLE", checked))
-        row.addWidget(self._btn_enable)
+        grid.addWidget(self._btn_enable, 0, 0)
 
-        self._btn_home = IndustrialButton("HOME", "neutral", 180, 90)
+        self._btn_home = IndustrialButton("HOME", "neutral", 200, 80)
         self._btn_home.setCheckable(False)
         self._btn_home.clicked.connect(lambda: self._pulse("CMD_HOME"))
-        row.addWidget(self._btn_home)
+        grid.addWidget(self._btn_home, 0, 1)
 
-        self._btn_move = IndustrialButton("MOVER", "neutral", 180, 90)
+        self._btn_move = IndustrialButton("MOVER", "neutral", 200, 80)
         self._btn_move.setCheckable(False)
         self._btn_move.clicked.connect(lambda: self._pulse("CMD_MOVE"))
-        row.addWidget(self._btn_move)
+        grid.addWidget(self._btn_move, 1, 0)
 
-        layout.addLayout(row)
+        self._btn_stop = IndustrialButton("STOP", "red_stop", 200, 80)
+        self._btn_stop.setCheckable(False)
+        self._btn_stop.clicked.connect(lambda: self._pulse("CMD_STOP"))
+        grid.addWidget(self._btn_stop, 1, 1)
 
-        row2 = QHBoxLayout()
-        row2.setSpacing(12)
-
-        self._btn_jog_fwd = IndustrialButton("JOG +", "start", 180, 90)
-        self._btn_jog_fwd.setCheckable(False)
-        self._btn_jog_fwd.pressed.connect(
-            lambda: self.write_tag.emit("CMD_JOG_FWD", True))
-        self._btn_jog_fwd.released.connect(
-            lambda: self.write_tag.emit("CMD_JOG_FWD", False))
-        row2.addWidget(self._btn_jog_fwd)
-
-        self._btn_jog_rev = IndustrialButton("JOG -", "pause", 180, 90)
+        self._btn_jog_rev = IndustrialButton("JOG -", "pause", 200, 80)
         self._btn_jog_rev.setCheckable(False)
         self._btn_jog_rev.pressed.connect(
             lambda: self.write_tag.emit("CMD_JOG_REV", True))
         self._btn_jog_rev.released.connect(
             lambda: self.write_tag.emit("CMD_JOG_REV", False))
-        row2.addWidget(self._btn_jog_rev)
+        grid.addWidget(self._btn_jog_rev, 2, 0)
 
-        self._btn_stop = IndustrialButton("STOP", "red_stop", 180, 90)
-        self._btn_stop.setCheckable(False)
-        self._btn_stop.clicked.connect(lambda: self._pulse("CMD_STOP"))
-        row2.addWidget(self._btn_stop)
+        self._btn_jog_fwd = IndustrialButton("JOG +", "start", 200, 80)
+        self._btn_jog_fwd.setCheckable(False)
+        self._btn_jog_fwd.pressed.connect(
+            lambda: self.write_tag.emit("CMD_JOG_FWD", True))
+        self._btn_jog_fwd.released.connect(
+            lambda: self.write_tag.emit("CMD_JOG_FWD", False))
+        grid.addWidget(self._btn_jog_fwd, 2, 1)
 
-        layout.addLayout(row2)
+        layout.addLayout(grid)
+        layout.addStretch()
         return frame
 
     def _build_params_frame(self) -> SectionFrame:
@@ -357,7 +343,7 @@ class ServoTestView(QWidget):
         for i, section in enumerate(self._sections):
             section.setVisible(i == index)
 
-        titles = ["ESTADO", "CONTROL", "PARAMETROS", "BARRIDO"]
+        titles = ["PARAMETROS", "CONTROL", "BARRIDO"]
         self._section_title.setText(titles[index])
         self._current_section = index
 

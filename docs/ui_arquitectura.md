@@ -53,7 +53,7 @@ se agrega un token o una propiedad en `theme.py`.
 | `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | Lista `DEBUG_OUTPUTS` (21), grid de `ValveToggle`, `set_mode()` (98), `update_data()` (105). |
 | `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `_build_ui()` (27), `update_data()` (52). |
 | `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, sliders, `update_data()` (232). |
-| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | Secciones Estado/Control/Parametros/Barrido, tabla de barrido, `update_data()` (509). |
+| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones: Parametros, Control (estado+comandos en 2 columnas) y Barrido; `update_data()` (495). |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, test de conexion. | `_build_ui()` (44), descubrimiento de perfiles, `set_connection_status()` (153). |
 | `hmi/ui/icons.py` | Iconos SVG de linea para navegacion y acciones. | `_ICONS`, `icon(name, color)` y `nav_icon(name, active)`. Incluye `play`, `stop` y `reset`. Sin dependencias externas (usa `PySide6.QtSvg`). |
 | `hmi/ui/views/auto_view.py` | **Legacy**: no esta en `TAB_NAMES`. | Pendiente de migrar o eliminar. |
