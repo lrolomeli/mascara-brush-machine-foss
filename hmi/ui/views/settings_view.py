@@ -150,7 +150,7 @@ class SettingsView(QWidget):
             port = 502
         self.connection_test.emit(ip, port)
 
-    def set_connection_status(self, connected: bool) -> None:
+    def render(self, connected: bool) -> None:
         self._led_status.set_on(connected)
         self._status_label.setText("Conectado" if connected else "Desconectado")
         set_property(self._status_label, "role", "success" if connected else "danger")

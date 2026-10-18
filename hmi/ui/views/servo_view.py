@@ -15,7 +15,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from hmi.ui.widgets import IndustrialButton, SectionFrame, ServoPositionDisplay, join_dint
+from hmi.logic.view_models import ServoStatus
+from hmi.ui.widgets import IndustrialButton, SectionFrame, ServoPositionDisplay
 
 
 class ServoView(QWidget):
@@ -229,19 +230,8 @@ class ServoView(QWidget):
         self._pos_value_label.setText(str(value))
         self.position_changed.emit(value)
 
-    def update_data(self, data: dict) -> None:
-        self._display_actual.set_value(self._read_dint(data, "SERVO_POSACT",
-                                                      "SERVO_POS_ACTUAL"))
-        self._display_target.set_value(self._read_dint(data, "SERVO_POS",
-                                                       "SERVO_POS_TARGET"))
-        self._display_speed.set_value(data.get("SERVO_ACTUAL_SPEED", 0))
-        self._display_torque.set_value(data.get("SERVO_TORQUE", 0))
-
-    @staticmethod
-    def _read_dint(data: dict, pair_prefix: str, fallback_tag: str) -> int:
-        """Lee un DINT de dos words (LO/HI); si no existe, usa el tag simple."""
-        lo = data.get(f"{pair_prefix}_LO")
-        hi = data.get(f"{pair_prefix}_HI")
-        if lo is not None and hi is not None:
-            return join_dint(int(lo), int(hi))
-        return data.get(fallback_tag, 0)
+    def render(self, status: ServoStatus) -> None:
+        self._display_actual.set_value(status.position)
+        self._display_target.set_value(status.target)
+        self._display_speed.set_value(status.speed)
+        self._display_torque.set_value(status.torque)

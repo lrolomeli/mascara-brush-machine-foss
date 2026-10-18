@@ -1,7 +1,7 @@
 """Vista de Actuadores (Modo Manual).
 
-Permite probar cada salida fisica una a una (forzado manual).
-Requiere modo MANUAL para funcionar.
+Solo presentacion: recibe descriptores y estado del presentador. Emite la
+intencion `output_command(tag, state)` al router de comandos.
 """
 
 from __future__ import annotations
@@ -16,29 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.logic.view_models import OutputItem
 from hmi.ui.widgets import SectionFrame, ValveToggle
-
-DEBUG_OUTPUTS = [
-    ("CMD_Y1", "Y1 Orientadores"),
-    ("CMD_Y3", "Y3 Chucks"),
-    ("CMD_Y5", "Y5 Sale Pinza"),
-    ("CMD_Y6", "Y6 Sube Pinza"),
-    ("CMD_Y7", "Y7 Sube Tijera"),
-    ("CMD_Y8", "Y8 Cierra Tijera"),
-    ("CMD_Y9", "Y9 Pinza"),
-    ("CMD_Y10", "Y10 Abre Pinza"),
-    ("CMD_Y11", "Y11 Orienta"),
-    ("CMD_Y12", "Y12 Cachador"),
-    ("CMD_Y14", "Y14 Baja Pinza"),
-    ("CMD_Y15", "Y15 P/Dobladora"),
-    ("CMD_Y16", "Y16 Lengueta"),
-    ("CMD_Y17", "Y17 Cizalla"),
-    ("CMD_Y18", "Y18 Empuja Alambre"),
-    ("CMD_Y24", "Y24 Cachador"),
-    ("CMD_M1", "M1 Retorcido"),
-    ("CMD_M2", "M2 Rasurado"),
-    ("CMD_M3", "M3 Aspirado"),
-]
 
 COLS = 5
 
@@ -48,14 +27,14 @@ class OutputsDebugView(QWidget):
 
     output_command = Signal(str, bool)
 
-    def __init__(self, parent=None):
+    def __init__(self, items: list[tuple[str, str]], parent=None):
         super().__init__(parent)
         self._toggle_widgets: dict[str, ValveToggle] = {}
         self._hold_until = 0.0
         self._is_manual = True
-        self._build_ui()
+        self._build_ui(items)
 
-    def _build_ui(self) -> None:
+    def _build_ui(self, items: list[tuple[str, str]]) -> None:
         root = QVBoxLayout(self)
         root.setSpacing(16)
         root.setContentsMargins(0, 0, 0, 0)
@@ -70,24 +49,21 @@ class OutputsDebugView(QWidget):
 
         grid = QGridLayout()
         grid.setSpacing(12)
-        for idx, (tag, label) in enumerate(DEBUG_OUTPUTS):
+        for idx, (tag, label) in enumerate(items):
             vt = ValveToggle(idx + 1)
             vt.set_button_text(tag)
             vt.set_label_text(label)
             vt.toggled_signal.connect(self._on_toggled)
             self._toggle_widgets[tag] = vt
-            row = idx // COLS
-            col = idx % COLS
-            grid.addWidget(vt, row, col)
+            grid.addWidget(vt, idx // COLS, idx % COLS)
         outl.addLayout(grid)
         root.addWidget(out_frame)
 
         root.addStretch()
-        self._is_manual = True
         self._warning_label.hide()
 
     def _on_toggled(self, index: int, state: bool) -> None:
-        tag = DEBUG_OUTPUTS[index - 1][0]
+        tag = list(self._toggle_widgets.keys())[index - 1]
         self._hold_until = time.monotonic() + 0.35
         self.output_command.emit(tag, state)
 
@@ -102,14 +78,10 @@ class OutputsDebugView(QWidget):
         self._warning_label.setVisible(not is_manual)
         self._set_toggles_enabled(is_manual)
 
-    def update_data(self, data: dict) -> None:
-        is_manual = data.get("MODE_MANUAL", False)
-        self.set_mode(is_manual)
-
+    def render(self, items: list[OutputItem]) -> None:
         if time.monotonic() < self._hold_until:
             return
-
-        for tag, _ in DEBUG_OUTPUTS:
-            v = data.get(tag)
-            if v is not None:
-                self._toggle_widgets[tag].set_state(v)
+        for item in items:
+            widget = self._toggle_widgets.get(item.tag)
+            if widget is not None:
+                widget.set_state(item.on)

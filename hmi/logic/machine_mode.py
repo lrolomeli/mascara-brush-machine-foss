@@ -1,0 +1,64 @@
+"""Controlador del modo de maquina (MANUAL/AUTOMATIC) y su debounce."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from PySide6.QtCore import QObject, Signal
+
+from hmi.logic import tags
+from hmi.logic.commands import CommandRouter
+from hmi.logic.view_models import MachineMode
+
+HOLD_SECONDS = 0.35
+
+
+class MachineModeController(QObject):
+    """Sincroniza el modo MANUAL/AUTOMATIC entre UI y PLC."""
+
+    mode_changed = Signal(str)
+    state_changed = Signal(object)
+
+    def __init__(self, commands: CommandRouter,
+                 now: Callable[[], float] = time.monotonic, parent=None):
+        super().__init__(parent)
+        self._commands = commands
+        self._now = now
+        self._manual = True
+        self._hold_until = 0.0
+        self._connected = False
+
+    def set_connected(self, connected: bool) -> None:
+        self._connected = connected
+
+    def request_mode(self, mode: str) -> None:
+        """El usuario cambio de modo: escribe al PLC y evita rebote."""
+        self._hold_until = self._now() + HOLD_SECONDS
+        self._manual = mode != "AUTOMATIC"
+        self._commands.set_mode(self._manual)
+        self.mode_changed.emit("MANUAL" if self._manual else "AUTOMATIC")
+        self._emit_state(in_reset=True, continuous=False)
+
+    def update_data(self, data: dict) -> None:
+        if not self._connected or self._now() < self._hold_until:
+            self._emit_state(in_reset=True, continuous=False)
+            return
+
+        manual = bool(data.get(tags.MODE_MANUAL, False))
+        if manual != self._manual:
+            self._manual = manual
+            self.mode_changed.emit("MANUAL" if manual else "AUTOMATIC")
+
+        in_reset = (int(data.get(tags.PASO_ALAMBRE, 0)) == 0 and
+                    int(data.get(tags.PASO_PINZA, 0)) == 0)
+        continuous = bool(data.get(tags.S4_CONTINUOUS, False))
+        self._emit_state(in_reset, continuous)
+
+    def _emit_state(self, in_reset: bool, continuous: bool) -> None:
+        self.state_changed.emit(MachineMode(
+            is_manual=self._manual,
+            in_reset=in_reset,
+            continuous=continuous,
+            debug_enabled=not continuous,
+        ))

@@ -1,0 +1,106 @@
+"""Enrutado de intenciones de la UI hacia tags del PLC.
+
+`CommandRouter` es la unica capa que conoce la correspondencia
+intencion -> tag. Las vistas emiten intenciones semanticas; el router
+las traduce a escrituras y las delega en un callable (`write`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from hmi.logic import tags
+from hmi.logic.encoding import split_dint
+
+
+class CommandRouter:
+    """Traduce acciones de UI a escrituras de tags."""
+
+    def __init__(self, write: Callable[[str, Any], None]):
+        self._write = write
+
+    # --- Maquina ---
+    def start(self) -> None:
+        self._write(tags.CMD_START, True)
+
+    def cycle_stop(self) -> None:
+        self._write(tags.CMD_CYCLE_STOP, True)
+
+    def reset(self) -> None:
+        self._write(tags.CMD_PAUSE, True)
+
+    def step(self) -> None:
+        self._write(tags.BTN_STEP, True)
+        self._write(tags.BTN_STEP, False)
+
+    def set_mode(self, manual: bool) -> None:
+        self._write(tags.MODE_AUTO, not manual)
+        self._write(tags.MODE_MANUAL, manual)
+
+    def set_continuous(self, active: bool) -> None:
+        self._write(tags.S4_CONTINUOUS, active)
+
+    def set_debug(self, active: bool) -> None:
+        self._write(tags.MODE_DEBUG, active)
+
+    # --- Salidas forzadas (modo manual) ---
+    def set_output(self, tag: str, state: bool) -> None:
+        self._write(tag, state)
+
+    # --- Servo (control general) ---
+    def servo_jog(self, direction: str, active: bool) -> None:
+        tag = tags.SERVO_JOG_FWD if direction == "fwd" else tags.SERVO_JOG_REV
+        self._write(tag, active)
+
+    def servo_speed(self, value: int) -> None:
+        self._write(tags.SERVO_SPEED, value)
+
+    def servo_target(self, value: int) -> None:
+        self._write(tags.SERVO_POS_TARGET, value)
+
+    # --- Servo test (pulsos/dir/enable) ---
+    def servo_enable(self, active: bool) -> None:
+        self._write(tags.CMD_ENABLE, active)
+
+    def servo_home(self) -> None:
+        self._pulse(tags.CMD_HOME)
+
+    def servo_move(self) -> None:
+        self._pulse(tags.CMD_MOVE)
+
+    def servo_stop(self) -> None:
+        self._pulse(tags.CMD_STOP)
+
+    def servo_jog_test(self, direction: str, active: bool) -> None:
+        tag = tags.CMD_JOG_FWD if direction == "fwd" else tags.CMD_JOG_REV
+        self._write(tag, active)
+
+    def apply_servo_params(self, minf: int, time_ms: int, maxf: int,
+                           pos: int, dirc: int, mode: int) -> None:
+        self._write(tags.SERVO_MINF, minf)
+        self._write(tags.SERVO_TIME, time_ms)
+        lo, hi = split_dint(maxf)
+        self._write(tags.SERVO_MAXF_LO, lo)
+        self._write(tags.SERVO_MAXF_HI, hi)
+        lo, hi = split_dint(pos)
+        self._write(tags.SERVO_POS_LO, lo)
+        self._write(tags.SERVO_POS_HI, hi)
+        self._write(tags.SERVO_DIRC, dirc)
+        self._write(tags.SERVO_MODE, mode)
+
+    # --- Barrido de frecuencia ---
+    def set_servo_maxf(self, value: int) -> None:
+        lo, hi = split_dint(value)
+        self._write(tags.SERVO_MAXF_LO, lo)
+        self._write(tags.SERVO_MAXF_HI, hi)
+
+    def set_servo_mode(self, value: int) -> None:
+        self._write(tags.SERVO_MODE, value)
+
+    def set_servo_dirc(self, value: int) -> None:
+        self._write(tags.SERVO_DIRC, value)
+
+    def _pulse(self, tag: str) -> None:
+        self._write(tag, True)
+        self._write(tag, False)

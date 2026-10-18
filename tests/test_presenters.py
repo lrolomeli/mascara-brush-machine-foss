@@ -1,0 +1,57 @@
+"""Test de los presentadores (dict crudo -> view models)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from hmi.logic import presenters, tags  # noqa: E402
+from hmi.logic.encoding import split_dint  # noqa: E402
+
+
+def main() -> int:
+    lo, hi = split_dint(123456)
+    data = {
+        "S8": True,
+        "CMD_Y1": True,
+        tags.PASO_ALAMBRE: 20,
+        tags.PASO_PINZA: 30,
+        tags.SERVO_POSACT_LO: lo,
+        tags.SERVO_POSACT_HI: hi,
+        tags.SERVO_POS_LO: 50,
+        tags.SERVO_POS_HI: 0,
+        tags.SERVO_ACTUAL_SPEED: 500,
+        tags.SERVO_TORQUE: 12,
+        tags.IN_POSITION: True,
+        tags.SERVO_ENABLE: True,
+    }
+
+    alambre, pinza = presenters.steps_state(data)
+    assert (alambre, pinza) == (20, 30)
+
+    sensors = presenters.sensors_state(data)
+    by_tag = {item.tag: item for item in sensors}
+    assert by_tag["S8"].on is True
+    assert by_tag["S9"].on is False
+
+    outputs = presenters.outputs_state(data)
+    assert {o.tag: o.on for o in outputs}["CMD_Y1"] is True
+
+    status = presenters.servo_status(data)
+    assert status.position == 123456
+    assert status.target == 50
+    assert status.speed == 500 and status.torque == 12
+
+    test_status = presenters.servo_test_status(data)
+    assert test_status.position == 123456
+    assert test_status.in_position is True and test_status.enable is True
+
+    print("[OK] presentadores dict -> view models")
+    print("TEST PRESENTERS PASADO CORRECTAMENTE")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

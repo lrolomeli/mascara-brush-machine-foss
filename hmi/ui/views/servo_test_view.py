@@ -6,14 +6,15 @@ Pensada para el programa `plc/test_servo.il`:
   - Comandos: CMD_ENABLE/HOME/MOVE/JOG_FWD/JOG_REV/STOP (memorias %M / %V).
   - Parametros: SERVO_MINF/MAXF/TIME/POS/DIRC/MODE (holding registers).
 
-Esta vista NO toca las salidas fisicas: solo escribe comandos y parametros.
+Solo presentacion: emite intenciones semanticas y renderiza el estado
+recibido. La maquina de estados del barrido vive en `ServoSweepController`.
 
 Secciones navegables: Parametros, Control (estado + comandos), Barrido.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -29,21 +30,27 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.logic.view_models import ServoTestStatus, SweepRow
 from hmi.ui import theme
 from hmi.ui.widgets import (
     IndustrialButton,
     SectionFrame,
     ServoPositionDisplay,
     SimpleLED,
-    join_dint,
-    split_dint,
 )
 
 
 class ServoTestView(QWidget):
     """Vista de prueba de servo (comandos + parametros + estado + barrido)."""
 
-    write_tag = Signal(str, object)
+    enable_requested = Signal(bool)
+    home_requested = Signal()
+    move_requested = Signal()
+    stop_requested = Signal()
+    jog_requested = Signal(str, bool)
+    apply_params_requested = Signal(int, int, int, int, int, int)
+    sweep_start_requested = Signal(list, int, int)
+    sweep_cancel_requested = Signal()
 
     FREQS_DEFAULT = ("5000, 7500, 10000, 15000, 20000, 30000, 40000, "
                      "50000, 70000, 100000, 150000, 200000")
@@ -52,16 +59,6 @@ class ServoTestView(QWidget):
         super().__init__(parent)
         self._current_section = 0
         self._sections: list[QWidget] = []
-        self._latest_pos = 0
-        self._sweep_timer = QTimer(self)
-        self._sweep_timer.setSingleShot(True)
-        self._sweep_timer.timeout.connect(self._sweep_step)
-        self._sweep_freqs: list[int] = []
-        self._sweep_idx = 0
-        self._sweep_state = ""
-        self._sweep_pos0 = 0
-        self._sweep_pos1 = 0
-        self._sweep_running = False
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -113,13 +110,12 @@ class ServoTestView(QWidget):
         section.setVisible(False)
         layout = QHBoxLayout(section)
         layout.setSpacing(16)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         status_column = QVBoxLayout()
         status_column.setSpacing(15)
-        status_column.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self._display_pos = ServoPositionDisplay("Posicion actual (pulsos)")
+        status_column.addStretch()
         status_column.addWidget(self._display_pos)
         status_column.addWidget(self._build_inputs_frame())
         status_column.addWidget(self._build_outputs_frame())
@@ -194,43 +190,41 @@ class ServoTestView(QWidget):
         grid.setSpacing(12)
 
         self._btn_enable = IndustrialButton("ENABLE", "start", 200, 80)
-        self._btn_enable.toggled.connect(
-            lambda checked: self.write_tag.emit("CMD_ENABLE", checked))
+        self._btn_enable.toggled.connect(self.enable_requested.emit)
         grid.addWidget(self._btn_enable, 0, 0)
 
         self._btn_home = IndustrialButton("HOME", "neutral", 200, 80)
         self._btn_home.setCheckable(False)
-        self._btn_home.clicked.connect(lambda: self._pulse("CMD_HOME"))
+        self._btn_home.clicked.connect(self.home_requested.emit)
         grid.addWidget(self._btn_home, 0, 1)
 
         self._btn_move = IndustrialButton("MOVER", "neutral", 200, 80)
         self._btn_move.setCheckable(False)
-        self._btn_move.clicked.connect(lambda: self._pulse("CMD_MOVE"))
+        self._btn_move.clicked.connect(self.move_requested.emit)
         grid.addWidget(self._btn_move, 1, 0)
 
         self._btn_stop = IndustrialButton("STOP", "red_stop", 200, 80)
         self._btn_stop.setCheckable(False)
-        self._btn_stop.clicked.connect(lambda: self._pulse("CMD_STOP"))
+        self._btn_stop.clicked.connect(self.stop_requested.emit)
         grid.addWidget(self._btn_stop, 1, 1)
 
         self._btn_jog_rev = IndustrialButton("JOG -", "pause", 200, 80)
         self._btn_jog_rev.setCheckable(False)
         self._btn_jog_rev.pressed.connect(
-            lambda: self.write_tag.emit("CMD_JOG_REV", True))
+            lambda: self.jog_requested.emit("rev", True))
         self._btn_jog_rev.released.connect(
-            lambda: self.write_tag.emit("CMD_JOG_REV", False))
+            lambda: self.jog_requested.emit("rev", False))
         grid.addWidget(self._btn_jog_rev, 2, 0)
 
         self._btn_jog_fwd = IndustrialButton("JOG +", "start", 200, 80)
         self._btn_jog_fwd.setCheckable(False)
         self._btn_jog_fwd.pressed.connect(
-            lambda: self.write_tag.emit("CMD_JOG_FWD", True))
+            lambda: self.jog_requested.emit("fwd", True))
         self._btn_jog_fwd.released.connect(
-            lambda: self.write_tag.emit("CMD_JOG_FWD", False))
+            lambda: self.jog_requested.emit("fwd", False))
         grid.addWidget(self._btn_jog_fwd, 2, 1)
 
         layout.addLayout(grid)
-        layout.addStretch()
         return frame
 
     def _build_params_frame(self) -> SectionFrame:
@@ -298,7 +292,7 @@ class ServoTestView(QWidget):
         self._btn_sweep_cancel = IndustrialButton("CANCELAR", "red_stop", 200, 70)
         self._btn_sweep_cancel.setCheckable(False)
         self._btn_sweep_cancel.setEnabled(False)
-        self._btn_sweep_cancel.clicked.connect(self._on_sweep_cancel)
+        self._btn_sweep_cancel.clicked.connect(self.sweep_cancel_requested.emit)
         btn_row.addWidget(self._btn_sweep_cancel)
 
         self._sweep_status = self._label("Listo.")
@@ -358,25 +352,16 @@ class ServoTestView(QWidget):
     # ------------------------------------------------------------------
     # Acciones
     # ------------------------------------------------------------------
-    def _pulse(self, tag: str) -> None:
-        self.write_tag.emit(tag, True)
-        self.write_tag.emit(tag, False)
-
     def _on_apply_params(self) -> None:
-        self.write_tag.emit("SERVO_MINF", self._sp_minf.value())
-        self.write_tag.emit("SERVO_TIME", self._sp_time.value())
-        lo, hi = split_dint(self._sp_maxf.value())
-        self.write_tag.emit("SERVO_MAXF_LO", lo)
-        self.write_tag.emit("SERVO_MAXF_HI", hi)
-        lo, hi = split_dint(self._sp_pos.value())
-        self.write_tag.emit("SERVO_POS_LO", lo)
-        self.write_tag.emit("SERVO_POS_HI", hi)
-        self.write_tag.emit("SERVO_DIRC", self._sp_dirc.value())
-        self.write_tag.emit("SERVO_MODE", self._sp_mode.value())
+        self.apply_params_requested.emit(
+            self._sp_minf.value(),
+            self._sp_time.value(),
+            self._sp_maxf.value(),
+            self._sp_pos.value(),
+            self._sp_dirc.value(),
+            self._sp_mode.value(),
+        )
 
-    # ------------------------------------------------------------------
-    # Barrido de frecuencia (maquina de estados con QTimer)
-    # ------------------------------------------------------------------
     def _on_sweep_start(self) -> None:
         try:
             freqs = [int(x) for x in self._sweep_freqs_edit.text().split(",")
@@ -388,120 +373,36 @@ class ServoTestView(QWidget):
             self._sweep_status.setText("Introduce al menos una frecuencia.")
             return
 
-        self._sweep_freqs = freqs
-        self._sweep_idx = 0
         self._sweep_table.setRowCount(0)
-        self._sweep_running = True
-        self._btn_sweep_start.setEnabled(False)
-        self._btn_sweep_cancel.setEnabled(True)
-        self._sweep_status.setText("Configurando...")
-        self._sweep_advance("CONFIG", 0)
+        self.sweep_start_requested.emit(
+            freqs, self._sweep_jog_ms.value(), self._sweep_settle_ms.value())
 
-    def _on_sweep_cancel(self) -> None:
-        self._sweep_timer.stop()
-        self._sweep_running = False
-        self._safe_stop()
-        self._btn_sweep_start.setEnabled(True)
-        self._btn_sweep_cancel.setEnabled(False)
-        self._sweep_status.setText("Cancelado.")
+    # ------------------------------------------------------------------
+    # Render (llamado por el presentador / controladores)
+    # ------------------------------------------------------------------
+    def render(self, status: ServoTestStatus) -> None:
+        self._led_inpos.set_on(status.in_position)
+        self._led_home.set_on(status.home)
+        self._led_dir.set_on(status.direction)
+        self._led_enable.set_on(status.enable)
+        self._display_pos.set_value(status.position)
 
-    def _safe_stop(self) -> None:
-        self.write_tag.emit("CMD_JOG_FWD", False)
-        self.write_tag.emit("CMD_JOG_REV", False)
-        self.write_tag.emit("CMD_STOP", True)
-        self.write_tag.emit("CMD_STOP", False)
+    def set_sweep_status(self, text: str) -> None:
+        self._sweep_status.setText(text)
 
-    def _sweep_advance(self, state: str, delay_ms: int) -> None:
-        self._sweep_state = state
-        self._sweep_timer.start(delay_ms)
+    def set_sweep_running(self, running: bool) -> None:
+        self._btn_sweep_start.setEnabled(not running)
+        self._btn_sweep_cancel.setEnabled(running)
 
-    def _sweep_step(self) -> None:
-        if not self._sweep_running:
-            return
-        state = self._sweep_state
-        jog_ms = self._sweep_jog_ms.value()
-        settle_ms = self._sweep_settle_ms.value()
-
-        if state == "CONFIG":
-            self.write_tag.emit("CMD_ENABLE", True)
-            self.write_tag.emit("SERVO_MODE", 1)
-            self.write_tag.emit("SERVO_DIRC", 0)
-            self._sweep_advance("SET_FREQ", 400)
-        elif state == "SET_FREQ":
-            f = self._sweep_freqs[self._sweep_idx]
-            lo, hi = split_dint(f)
-            self.write_tag.emit("SERVO_MAXF_LO", lo)
-            self.write_tag.emit("SERVO_MAXF_HI", hi)
-            self._sweep_status.setText(
-                f"MAXF={f} Hz  (paso {self._sweep_idx + 1}/{len(self._sweep_freqs)})")
-            self._sweep_advance("READ0", 300)
-        elif state == "READ0":
-            self._sweep_pos0 = self._latest_pos
-            self.write_tag.emit("CMD_JOG_FWD", True)
-            self._sweep_advance("FWD_OFF", jog_ms)
-        elif state == "FWD_OFF":
-            self.write_tag.emit("CMD_JOG_FWD", False)
-            self._sweep_advance("READ1", settle_ms)
-        elif state == "READ1":
-            self._sweep_pos1 = self._latest_pos
-            self.write_tag.emit("CMD_JOG_REV", True)
-            self._sweep_advance("REV_OFF", jog_ms)
-        elif state == "REV_OFF":
-            self.write_tag.emit("CMD_JOG_REV", False)
-            self._sweep_advance("READ2", settle_ms)
-        elif state == "READ2":
-            self._record_sweep_row(self._latest_pos)
-            self._sweep_idx += 1
-            if self._sweep_idx < len(self._sweep_freqs):
-                self._sweep_advance("SET_FREQ", 0)
-            else:
-                self._sweep_advance("DONE", 0)
-        elif state == "DONE":
-            self._sweep_finish("Barrido finalizado.")
-
-    def _record_sweep_row(self, pos2: int) -> None:
-        f = self._sweep_freqs[self._sweep_idx]
-        jog_s = self._sweep_jog_ms.value() / 1000.0
-        d_fwd = self._sweep_pos1 - self._sweep_pos0
-        d_rev = pos2 - self._sweep_pos1
-        retorno = abs(pos2 - self._sweep_pos0)
-        esperado = f * jog_s
-        ratio = abs(d_fwd) / esperado if esperado else 0.0
-        revisar = ratio < 0.85
-        estado = "REVISAR" if revisar else "OK"
-
-        row = self._sweep_table.rowCount()
-        self._sweep_table.insertRow(row)
-        valores = [f, self._sweep_pos0, d_fwd, d_rev, retorno,
-                   f"{ratio:.2f}", estado]
-        for col, val in enumerate(valores):
+    def add_sweep_row(self, row: SweepRow) -> None:
+        index = self._sweep_table.rowCount()
+        self._sweep_table.insertRow(index)
+        values = [row.maxf, row.pos_ini, row.d_fwd, row.d_rev, row.retorno,
+                  f"{row.ratio:.2f}", row.estado]
+        for col, val in enumerate(values):
             item = QTableWidgetItem(str(val))
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            if revisar:
+            if row.revisar:
                 item.setForeground(QBrush(QColor(theme.DANGER)))
-            self._sweep_table.setItem(row, col, item)
+            self._sweep_table.setItem(index, col, item)
         self._sweep_table.scrollToBottom()
-
-    def _sweep_finish(self, msg: str) -> None:
-        self._sweep_running = False
-        self._safe_stop()
-        self._btn_sweep_start.setEnabled(True)
-        self._btn_sweep_cancel.setEnabled(False)
-        self._sweep_status.setText(msg)
-
-    # ------------------------------------------------------------------
-    # Actualizacion de estado (datos del PLC)
-    # ------------------------------------------------------------------
-    def update_data(self, data: dict) -> None:
-        self._led_inpos.set_on(bool(data.get("IN_POSITION", False)))
-        self._led_home.set_on(bool(data.get("HOME_SENSOR", False)))
-        self._led_dir.set_on(bool(data.get("SERVO_DIR", False)))
-        self._led_enable.set_on(bool(data.get("SERVO_ENABLE", False)))
-
-        lo = data.get("SERVO_POSACT_LO")
-        hi = data.get("SERVO_POSACT_HI")
-        if lo is not None and hi is not None:
-            self._latest_pos = join_dint(int(lo), int(hi))
-        else:
-            self._latest_pos = int(data.get("SERVO_POS_ACTUAL", 0))
-        self._display_pos.set_value(self._latest_pos)

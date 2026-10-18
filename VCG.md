@@ -33,10 +33,11 @@ Auto/Manual** (`SEL(S_MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
 | `hmi/comms/plc_adapter.py` | Capa Modbus. Clases: `TagInfo` (tipo+dirección), `PLCProfile` (lee JSON, método `from_json`), `PLCAdapter` (ABC), `ModbusTCPAdapter` (lectura en batch con `_merge_ranges`, escritura por tag). **NO tocar salvo cambio de protocolo.** |
 | `hmi/comms/modbus_worker.py` | `QThread` de polling (100 ms). Señales: `data_ready(dict)`, `connection_status(bool)`, `error_occurred(str)`. Métodos: `enqueue_write(tag, value)`, `configure(...)`, `load_new_profile(path)`, `stop()`. |
 | `hmi/ui/theme.py` | **Fuente unica de verdad visual**: tokens de color (`BG`, `SURFACE`, `ACCENT`...), QSS global (`APP_QSS`) y helpers `set_property`/`repolish`. No se escriben colores literales en vistas. |
-| `hmi/ui/main_window.py` | Ventana principal. Contiene `AlarmBar`, header, sidebar, panel de controles y 6 pestañas. Conecta señales de cada view al worker y llama `update_data(data)` en `_on_data`. |
+| `hmi/logic/*.py` | **Dominio y mapeo**: `tags.py` (constantes), `commands.py` (`CommandRouter`), `presenters.py` (dict→view model), `machine_mode.py`, `alarms.py`, `servo_sweep.py`, `view_models.py`, `encoding.py`. Las vistas no conocen tags. |
+| `hmi/ui/main_window.py` | Ventana principal (shell + composition root). Crea `CommandRouter` y controladores, hace el wiring de señales y renderiza cada vista con presentadores. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets.py` | Componentes reutilizables: `ModeToggle`, `ValveToggle`, `StatusLED`, `SectionFrame`, `IndustrialButton`, `ServoPositionDisplay`, `SimpleLED`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `theme.py`. |
-| `hmi/ui/views/*.py` | Una clase por pestaña: `manual_view` (Depuracion por pasos), `servo_view` (reservada), `sensors_view`, `outputs_debug_view` (Actuadores), `debug_view` (Depuracion), `settings_view` (Configuracion). |
+| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
 | `config/app_config.json` | IP/puerto/`unit_id`/`timeout_ms` + polling + tamaño de pantalla. |
 | `config/hmi_state.json` | (runtime, gitignored) Último perfil seleccionado; si no existe, el HMI arranca sin perfil. |
 | `config/plc_profiles/generic_kinco.json` | **Perfil ACTIVO** (95 tags): mapeo simbólico→Modbus real. Tags clave: `MODE_AUTO`(4), `MODE_MANUAL`(5), `MODE_STEP`(6), `MODE_DEBUG`(7). |
@@ -190,8 +191,8 @@ Hay que tocar archivos en este orden:
 2. **Si es salida física forzable manualmente**: añade también su memoria de
    forzado, p. ej. `"CMD_Y25": { "type": "coil", "address": <libre>, "description": "Forzado manual Y25" }`.
 
-3. **Si debe verse en Actuadores**: añade la entrada a `DEBUG_OUTPUTS` en
-   `hmi/ui/views/outputs_debug_view.py` (formato `("CMD_Yx", "Yx Etiqueta")`).
+3. **Si debe verse en Actuadores**: añade la entrada a `OUTPUTS` en
+   `hmi/logic/tags.py` (formato `("CMD_Yx", "Yx Etiqueta")`).
 
 4. **Documenta**: añade la fila en `docs/modbus_generic_map.md` (tabla de salidas
    o sensores).
@@ -210,9 +211,11 @@ Hay que tocar archivos en este orden:
 
 Pasos exactos (modelo: `outputs_debug_view.py`):
 
-1. Crea `hmi/ui/views/<nombre>_view.py` con una clase `QWidget` de estilo
-   consistente (usa `SectionFrame`, `ValveToggle`, `StatusLED` de `widgets.py`).
-   - Define señales propias para acciones del usuario (p. ej. `Signal(str, bool)`).
+1. Crea `hmi/ui/views/<nombre>_view.py` con una clase `QWidget` de solo
+   presentacion (usa `SectionFrame`, `ValveToggle`, `StatusLED` de `widgets.py`).
+   - Expone `render(view_model)`; NO lee tags ni escribe al worker.
+   - Emite intenciones semanticas (p. ej. `Signal(str, bool)`) y el
+     `CommandRouter` de `hmi/logic/commands.py` las traduce a tags.
    - Implementa `update_data(self, data: dict)`.
 
 2. En `hmi/ui/main_window.py`:

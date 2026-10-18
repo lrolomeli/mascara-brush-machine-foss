@@ -36,8 +36,9 @@ Auto/Manual para forzar salidas desde el HMI.
 ┌────────────────────────────  HMI (Python/Qt)  ────────────────────────────┐
 │  hmi/main.py        → entrada, carga config, arranca QApplication          │
 │  hmi/ui/main_window.py → ventana principal + AlarmBar + pestañas            │
+│  hmi/logic/*        → tags, commands, presenters, controladores              │
 │  hmi/ui/views/*     → ManualView, ServoView, OutputsDebugView,             │
-│                       SensorsView, DebugView, SettingsView                   │
+│                       SensorsView, ServoTestView, SettingsView               │
 │  hmi/ui/widgets.py  → ModeToggle, ValveToggle, IndustrialButton,            │
 │                       ServoPositionDisplay, AlarmCard, SimpleLED             │
 │  hmi/comms/plc_adapter.py → capa Modbus TCP + PLCProfile (lee perfil JSON) │

@@ -1,7 +1,7 @@
 """Vista de Sensores en Vivo.
 
-Muestra todos los sensores de la maquina con su estado en tiempo real.
-Grid de 3 columnas con LED + nombre completo del sensor.
+Solo presentacion: recibe descriptores (tag, etiqueta) y renderiza el
+estado ya interpretado por el presentador. No conoce tags del PLC.
 """
 
 from __future__ import annotations
@@ -16,27 +16,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.logic.view_models import SensorItem
 from hmi.ui.theme import set_property
 from hmi.ui.widgets import SimpleLED
-
-SENSORS = [
-    ("S8", "FALTA CERDA"),
-    ("S9", "ORIENTADOR LISTO"),
-    ("S10", "CAMINO LIBRE RASURADORA"),
-    ("S11", "RASURADORA BAJANDO"),
-    ("S12", "TIJERA ARRIBA LISTO"),
-    ("S13", "CEPILLO CORTADO FIN DE CICLO"),
-    ("S14", "PINZA ABAJO"),
-    ("S15", "CENTRADO DE PINZA"),
-    ("S16", "PINZA ARRIBA"),
-    ("S17", "PINZA ADELANTE"),
-    ("S18", "ENTRA CIZALLA"),
-    ("S19", "REGRESA CUCHILLA DOBLADORA"),
-    ("S20", "ALAMBRE EN POS. FINAL LENGÜETA"),
-    ("S21", "PEINE CARGADO DE NYLON"),
-    ("S22", "ALAMBRE EN POS. INICIAL LENGÜETA"),
-    ("S23", "PRESION NEUMATICA DE MAQUINA"),
-]
 
 COLS = 3
 
@@ -44,13 +26,13 @@ COLS = 3
 class SensorsView(QWidget):
     """Vista de sensores en vivo con grid de tarjetas."""
 
-    def __init__(self, parent=None):
+    def __init__(self, items: list[tuple[str, str]], parent=None):
         super().__init__(parent)
         self._sensor_leds: dict[str, SimpleLED] = {}
         self._sensor_cards: dict[str, QFrame] = {}
-        self._build_ui()
+        self._build_ui(items)
 
-    def _build_ui(self) -> None:
+    def _build_ui(self, items: list[tuple[str, str]]) -> None:
         root = QVBoxLayout(self)
         root.setSpacing(16)
         root.setContentsMargins(0, 0, 0, 0)
@@ -59,7 +41,7 @@ class SensorsView(QWidget):
         grid.setSpacing(12)
         grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        for idx, (tag, name) in enumerate(SENSORS):
+        for idx, (tag, name) in enumerate(items):
             card = self._build_sensor_card(tag, name)
             grid.addWidget(card, idx // COLS, idx % COLS)
             self._sensor_cards[tag] = card
@@ -95,8 +77,11 @@ class SensorsView(QWidget):
 
         return card
 
-    def update_data(self, data: dict) -> None:
-        for tag, led in self._sensor_leds.items():
-            on = bool(data.get(tag, False))
-            led.set_on(on)
-            set_property(self._sensor_cards[tag], "state", "on" if on else "off")
+    def render(self, items: list[SensorItem]) -> None:
+        for item in items:
+            led = self._sensor_leds.get(item.tag)
+            card = self._sensor_cards.get(item.tag)
+            if led is None or card is None:
+                continue
+            led.set_on(item.on)
+            set_property(card, "state", "on" if item.on else "off")

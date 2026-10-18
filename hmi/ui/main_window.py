@@ -6,8 +6,6 @@ QMainWindow con sidebar vertical izquierdo (navegacion) y derecho (controles).
 from __future__ import annotations
 
 import logging
-import time
-from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal, Slot
@@ -28,6 +26,11 @@ from PySide6.QtWidgets import (
 
 from hmi.comms.modbus_worker import ModbusWorker
 from hmi.config_state import save_active_profile
+from hmi.logic import presenters, tags
+from hmi.logic.alarms import AlarmController
+from hmi.logic.commands import CommandRouter
+from hmi.logic.machine_mode import MachineModeController
+from hmi.logic.servo_sweep import ServoSweepController
 from hmi.ui import theme
 from hmi.ui.icons import icon, nav_icon
 from hmi.ui.theme import set_property
@@ -132,13 +135,15 @@ class MainWindow(QMainWindow):
                  port: int = 502, initial_profile: str | None = None):
         super().__init__()
         self._worker = worker
+        self._commands = CommandRouter(worker.enqueue_write)
+        self._mode_ctrl = MachineModeController(self._commands)
+        self._alarm_ctrl = AlarmController()
+        self._sweep_ctrl = ServoSweepController(self._commands)
         self._ip = ip
         self._port = port
         self._initial_profile = initial_profile
         self._current_view = "sensors"
-        self._is_manual_mode = True
-        self._mode_hold_until = 0.0
-        self._alarm_since: dict[str, str] = {}
+        self._is_manual = True
         self._nav_overflow = False
         self.setWindowTitle("HMI Industrial - Maquina Ma1")
         self.setMinimumSize(1280, 720)
@@ -172,8 +177,8 @@ class MainWindow(QMainWindow):
         self._manual_view = ManualView()
         self._servo_view = ServoView()
         self._servo_test_view = ServoTestView()
-        self._sensors_view = SensorsView()
-        self._outputs_debug_view = OutputsDebugView()
+        self._sensors_view = SensorsView(tags.SENSORS)
+        self._outputs_debug_view = OutputsDebugView(tags.OUTPUTS)
         self._settings_view = SettingsView(ip=self._ip, port=self._port,
                                            initial_profile=self._initial_profile)
 
@@ -341,7 +346,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
 
         self._mode_toggle = ModeToggle()
-        self._mode_toggle.mode_changed.connect(self._on_mode_changed)
+        self._mode_toggle.mode_changed.connect(self._mode_ctrl.request_mode)
         layout.addWidget(self._mode_toggle)
 
         layout.addSpacing(4)
@@ -350,7 +355,7 @@ class MainWindow(QMainWindow):
         self._btn_start.setCheckable(False)
         self._btn_start.setIcon(icon("play", "#ffffff"))
         self._btn_start.setIconSize(QSize(22, 22))
-        self._btn_start.clicked.connect(lambda: self._worker.enqueue_write("CMD_START", True))
+        self._btn_start.clicked.connect(self._commands.start)
         self._btn_start.hide()
         layout.addWidget(self._btn_start)
 
@@ -358,14 +363,14 @@ class MainWindow(QMainWindow):
         self._btn_stop.setCheckable(False)
         self._btn_stop.setIcon(icon("stop", "#ffffff"))
         self._btn_stop.setIconSize(QSize(22, 22))
-        self._btn_stop.clicked.connect(lambda: self._worker.enqueue_write("CMD_CYCLE_STOP", True))
+        self._btn_stop.clicked.connect(self._commands.cycle_stop)
         layout.addWidget(self._btn_stop)
 
         self._btn_reset = IndustrialButton("RESET", "reset", 0, 64)
         self._btn_reset.setCheckable(False)
         self._btn_reset.setIcon(icon("reset", theme.TEXT))
         self._btn_reset.setIconSize(QSize(22, 22))
-        self._btn_reset.clicked.connect(lambda: self._worker.enqueue_write("CMD_PAUSE", True))
+        self._btn_reset.clicked.connect(self._commands.reset)
         layout.addWidget(self._btn_reset)
 
         layout.addSpacing(16)
@@ -373,7 +378,7 @@ class MainWindow(QMainWindow):
         self._toggle_continuous = QCheckBox("CONTINUO")
         self._toggle_continuous.setCursor(Qt.CursorShape.PointingHandCursor)
         self._toggle_continuous.stateChanged.connect(
-            lambda s: self._worker.enqueue_write("S4_CONTINUOUS", s == Qt.CheckState.Checked.value)
+            lambda s: self._commands.set_continuous(s == Qt.CheckState.Checked.value)
         )
         layout.addWidget(self._toggle_continuous)
         self._toggle_continuous.hide()
@@ -406,24 +411,39 @@ class MainWindow(QMainWindow):
 
     def _connect_signals(self) -> None:
         self._worker.data_ready.connect(self._on_data)
+        self._worker.data_ready.connect(self._mode_ctrl.update_data)
+        self._worker.data_ready.connect(self._alarm_ctrl.update_data)
         self._worker.connection_status.connect(self._on_connection)
+        self._worker.connection_status.connect(self._mode_ctrl.set_connected)
+
+        self._mode_ctrl.mode_changed.connect(self._mode_toggle.set_mode)
+        self._mode_ctrl.state_changed.connect(self._on_machine_mode)
+        self._alarm_ctrl.alarms_changed.connect(self._alarm_bar.update_alarms)
 
         self._manual_view.step_next.connect(self._on_step_next)
 
-        self._outputs_debug_view.output_command.connect(
-            lambda tag, v: self._worker.enqueue_write(tag, v))
+        self._outputs_debug_view.output_command.connect(self._commands.set_output)
 
-        self._servo_test_view.write_tag.connect(
-            lambda tag, v: self._worker.enqueue_write(tag, v))
+        self._servo_test_view.enable_requested.connect(self._commands.servo_enable)
+        self._servo_test_view.home_requested.connect(self._commands.servo_home)
+        self._servo_test_view.move_requested.connect(self._commands.servo_move)
+        self._servo_test_view.stop_requested.connect(self._commands.servo_stop)
+        self._servo_test_view.jog_requested.connect(self._commands.servo_jog_test)
+        self._servo_test_view.apply_params_requested.connect(
+            self._commands.apply_servo_params)
+        self._servo_test_view.sweep_start_requested.connect(self._sweep_ctrl.start)
+        self._servo_test_view.sweep_cancel_requested.connect(self._sweep_ctrl.cancel)
+        self._sweep_ctrl.status_changed.connect(self._servo_test_view.set_sweep_status)
+        self._sweep_ctrl.row_recorded.connect(self._servo_test_view.add_sweep_row)
+        self._sweep_ctrl.running_changed.connect(
+            self._servo_test_view.set_sweep_running)
 
         self._servo_view.jog_fwd.connect(
-            lambda v: self._worker.enqueue_write("SERVO_JOG_FWD", v))
+            lambda v: self._commands.servo_jog("fwd", v))
         self._servo_view.jog_rev.connect(
-            lambda v: self._worker.enqueue_write("SERVO_JOG_REV", v))
-        self._servo_view.speed_changed.connect(
-            lambda v: self._worker.enqueue_write("SERVO_SPEED", v))
-        self._servo_view.position_changed.connect(
-            lambda v: self._worker.enqueue_write("SERVO_POS_TARGET", v))
+            lambda v: self._commands.servo_jog("rev", v))
+        self._servo_view.speed_changed.connect(self._commands.servo_speed)
+        self._servo_view.position_changed.connect(self._commands.servo_target)
 
         self._settings_view.profile_changed.connect(self._on_profile_changed)
         self._settings_view.connection_test.connect(self._on_connection_test)
@@ -438,91 +458,43 @@ class MainWindow(QMainWindow):
 
     @Slot(dict)
     def _on_data(self, data: dict) -> None:
-        self._manual_view.update_data(data)
-        self._outputs_debug_view.update_data(data)
-        self._servo_view.update_data(data)
-        self._servo_test_view.update_data(data)
-        self._sensors_view.update_data(data)
-
-        active_alarms = []
-        if data.get("H3", False):
-            active_alarms.append("Falta Nylon Alarma")
-        if data.get("H8", False):
-            active_alarms.append("Alarma Presion Baja")
-
-        now = datetime.now().strftime("%H:%M:%S")
-        for name in list(self._alarm_since):
-            if name not in active_alarms:
-                del self._alarm_since[name]
-        for name in active_alarms:
-            self._alarm_since.setdefault(name, now)
-
-        alarms = [{"name": name, "timestamp": self._alarm_since[name]}
-                  for name in active_alarms]
-        self._alarm_bar.update_alarms(alarms)
-
-        if self._worker._adapter._connected and time.monotonic() >= self._mode_hold_until:
-            is_manual_from_plc = data.get("MODE_MANUAL", False)
-            if is_manual_from_plc != self._is_manual_mode:
-                self._is_manual_mode = is_manual_from_plc
-                self._mode_toggle.set_mode("MANUAL" if is_manual_from_plc else "AUTOMATIC")
-
-            paso_alambre = data.get("Paso_Alambre", 0)
-            paso_pinza = data.get("Paso_Pinza", 0)
-            in_reset = (paso_alambre == 0) and (paso_pinza == 0)
-            self._update_mode_toggle_state(in_reset)
-
-            continuous_active = data.get("S4_CONTINUOUS", False)
-            self._update_debug_state(continuous_active)
-        else:
-            self._update_mode_toggle_state(True)
-
-        self._update_outputs_mode()
+        alambre, pinza = presenters.steps_state(data)
+        self._manual_view.render(alambre, pinza)
+        self._outputs_debug_view.render(presenters.outputs_state(data))
+        self._servo_view.render(presenters.servo_status(data))
+        servo_test = presenters.servo_test_status(data)
+        self._servo_test_view.render(servo_test)
+        self._sweep_ctrl.update_position(servo_test.position)
+        self._sensors_view.render(presenters.sensors_state(data))
 
     @Slot(bool)
     def _on_connection(self, connected: bool) -> None:
-        self._settings_view.set_connection_status(connected)
+        self._settings_view.render(connected)
         self._conn_led.set_on(connected)
         self._conn_label.setText("PLC EN LINEA" if connected else "PLC SIN CONEXION")
         set_property(self._conn_label, "role", "success" if connected else "danger")
 
     @Slot()
     def _on_step_next(self) -> None:
-        self._worker.enqueue_write("BTN_STEP", True)
-        self._worker.enqueue_write("BTN_STEP", False)
+        self._commands.step()
 
-    def _on_mode_changed(self, mode: str) -> None:
-        self._mode_hold_until = time.monotonic() + 0.35
-        if mode == "AUTOMATIC":
-            self._worker.enqueue_write("MODE_AUTO", True)
-            self._worker.enqueue_write("MODE_MANUAL", False)
-            self._is_manual_mode = False
-            self._btn_start.show()
-            self._toggle_continuous.show()
-            self._check_debug.hide()
-        else:
-            self._worker.enqueue_write("MODE_AUTO", False)
-            self._worker.enqueue_write("MODE_MANUAL", True)
-            self._is_manual_mode = True
-            self._btn_start.hide()
-            self._toggle_continuous.hide()
-            self._check_debug.show()
-
+    @Slot(object)
+    def _on_machine_mode(self, mode) -> None:
+        self._is_manual = mode.is_manual
+        self._mode_toggle.setEnabled(mode.in_reset)
+        self._btn_start.setVisible(not mode.is_manual)
+        self._toggle_continuous.setVisible(not mode.is_manual)
+        self._check_debug.setVisible(mode.is_manual)
+        self._check_debug.setEnabled(mode.debug_enabled)
+        if mode.continuous and self._check_debug.isChecked():
+            self._check_debug.setChecked(False)
         self._update_outputs_mode()
 
     def _on_debug_changed(self, state: int) -> None:
-        self._worker.enqueue_write("MODE_DEBUG", state == Qt.CheckState.Checked.value)
-
-    def _update_mode_toggle_state(self, in_reset: bool) -> None:
-        self._mode_toggle.setEnabled(in_reset)
-
-    def _update_debug_state(self, continuous_active: bool) -> None:
-        self._check_debug.setEnabled(not continuous_active)
-        if continuous_active and self._check_debug.isChecked():
-            self._check_debug.setChecked(False)
+        self._commands.set_debug(state == Qt.CheckState.Checked.value)
 
     def _update_outputs_mode(self) -> None:
-        self._outputs_debug_view.set_mode(self._is_manual_mode)
+        self._outputs_debug_view.set_mode(self._is_manual)
 
     @staticmethod
     def _parse_value(raw: str) -> bool | int:

@@ -49,6 +49,6 @@ class ManualView(QWidget):
 
         root.addStretch()
 
-    def update_data(self, data: dict) -> None:
-        self._step_alambre.set_value(data.get("Paso_Alambre", 0))
-        self._step_pinza.set_value(data.get("Paso_Pinza", 0))
+    def render(self, paso_alambre: int, paso_pinza: int) -> None:
+        self._step_alambre.set_value(paso_alambre)
+        self._step_pinza.set_value(paso_pinza)

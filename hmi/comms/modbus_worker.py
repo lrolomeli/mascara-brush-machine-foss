@@ -35,6 +35,10 @@ class ModbusWorker(QThread):
     def adapter(self) -> ModbusTCPAdapter:
         return self._adapter
 
+    def is_connected(self) -> bool:
+        """API publica: evita que la UI acceda a internals del adapter."""
+        return self._adapter.is_connected()
+
     def configure(self, host: str, port: int, unit_id: int,
                   poll_interval_ms: int = 100) -> None:
         self._adapter.set_connection(host, port, unit_id)

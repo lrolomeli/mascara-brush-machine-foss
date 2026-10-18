@@ -9,32 +9,37 @@ lugar (`theme.py`)**; las vistas solo describen estructura y semantica.
 ## 1. Orden de capas
 
 ```
-hmi/main.py
-   │  arranca QApplication, HiDPI, aplica el tema
-   ▼
-hmi/ui/theme.py
-   │  tokens de color + QSS global + helpers (set_property, repolish)
-   ▼
-hmi/ui/widgets.py
-   │  componentes reutilizables (botones, LEDs, tarjetas, displays)
-   ▼
-hmi/ui/main_window.py
-   │  "shell": header, sidebar, panel de controles, alarmas, QStackedWidget
-   ▼
-hmi/ui/views/*.py
-   │  una vista por pantalla; solo layout + update_data()
-   ▼
-hmi/comms/*.py
-      datos Modbus; no conoce Qt ni la UI
+hmi/main.py ................ arranque (HiDPI + tema + composition root)
+        │
+        ▼
+hmi/ui/ ................... Presentacion
+   theme.py, icons.py, widgets.py   primitivos visuales
+   views/*.py                        vistas delgadas (render(state))
+   main_window.py                    shell + navegacion + wiring
+        │
+        ▼
+hmi/logic/ ................ Dominio y mapeo (NUEVO)
+   tags.py          constantes de tags
+   commands.py      CommandRouter: intencion -> escritura
+   view_models.py   dataclasses de estado
+   presenters.py    dict crudo -> view models
+   machine_mode.py  MachineModeController
+   alarms.py        AlarmController
+   servo_sweep.py   ServoSweepController
+   encoding.py      join_dint / split_dint
+        │
+        ▼
+hmi/comms/ ................ Modelo / transporte (sin Qt widgets)
+   plc_adapter.py, modbus_worker.py
 ```
 
-Dependencias permitidas:
+Reglas de dependencia:
 
-- `views` puede importar `widgets` y `theme`.
-- `widgets` puede importar `theme`.
-- `main_window` puede importar `widgets`, `views` y `theme`.
-- `theme` no importa ninguna vista ni widget.
-- `comms` no debe importar nada de `ui`.
+- `ui → logic → comms` (nunca al reves).
+- Las **vistas no conocen tags**: reciben view models y emiten intenciones semanticas.
+- Solo `logic` conoce los nombres de tags (`tags.py`) y su traduccion (`commands.py`).
+- `logic` no importa `hmi.ui.*` (no widgets).
+- `theme` no importa vistas ni controladores.
 
 Si una vista necesita un color nuevo, **no se escribe el color en la vista**:
 se agrega un token o una propiedad en `theme.py`.
@@ -48,16 +53,21 @@ se agrega un token o una propiedad en `theme.py`.
 | `hmi/main.py` | Arranque: carga config, HiDPI, tema, worker y `MainWindow`. | Politica HiDPI (`main.py:51`), `apply_theme()` (`main.py:55`), config de PLC/polling, tamano de arranque. |
 | `hmi/ui/theme.py` | Fuente unica de verdad visual. | Tokens (`theme.py:13-38`), QSS global (`APP_QSS`, `theme.py:41`), helpers (`theme.py:536-545`). |
 | `hmi/ui/widgets.py` | Componentes reutilizables entre vistas. | `StatusLED` (40), `SimpleLED` (78), `IndustrialButton` (105), `ModeToggle` (148), `ValveToggle` (215), `ServoPositionDisplay` (270), `SectionFrame` (298), `AlarmIcon` (319), `AlarmCard` (429), `MachineStateDisplay` (488). |
-| `hmi/ui/main_window.py` | Contenedor principal y navegacion. | `AlarmBar` (54), `_build_ui` (149), header (194), sidebar (216), flechas/scroll (287-324), panel de controles (330), navegacion (390), datos/alarmas (440), conexion (483). |
-| `hmi/ui/views/sensors_view.py` | Sensores en vivo. | Lista `SENSORS` (22), grid de 3 columnas, `update_data()` (98). |
-| `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | Lista `DEBUG_OUTPUTS` (21), grid de `ValveToggle`, `set_mode()` (98), `update_data()` (105). |
-| `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `_build_ui()` (27), `update_data()` (52). |
-| `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, sliders, `update_data()` (232). |
-| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones: Parametros, Control (estado+comandos en 2 columnas) y Barrido; `update_data()` (495). |
-| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, test de conexion. | `_build_ui()` (44), descubrimiento de perfiles, `set_connection_status()` (153). |
+| `hmi/ui/main_window.py` | Shell, navegacion y **composition root** (crea router y controladores). | `AlarmBar`, `_build_ui`, header, sidebar, flechas, panel de controles, `_connect_signals` (wiring de controladores y vistas). |
+| `hmi/logic/tags.py` | Constantes de tags + listas `SENSORS`/`OUTPUTS`/`ALARMS`. | Al agregar un tag nuevo del PLC. |
+| `hmi/logic/commands.py` | `CommandRouter`: traduce intenciones a escrituras. | Al agregar un comando nuevo. |
+| `hmi/logic/presenters.py` | Funciones puras `dict -> view model`. | Al agregar/renombrar tags de lectura. |
+| `hmi/logic/machine_mode.py` | Modo MANUAL/AUTOMATIC, hold y gating de DEBUG. | Logica de modo. |
+| `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
+| `hmi/logic/servo_sweep.py` | Maquina de estados del barrido de frecuencia. | Logica del barrido. |
+| `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `SweepRow`, `MachineMode`. | Al cambiar el estado que consume una vista. |
+| `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
+| `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
+| `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
+| `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, `render(ServoStatus)` (233). |
+| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones; emite intenciones y `render(ServoTestStatus)` (383); `add_sweep_row`. |
+| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, test de conexion. | `_build_ui()`, `render(connected)` (153). |
 | `hmi/ui/icons.py` | Iconos SVG de linea para navegacion y acciones. | `_ICONS`, `icon(name, color)` y `nav_icon(name, active)`. Incluye `play`, `stop` y `reset`. Sin dependencias externas (usa `PySide6.QtSvg`). |
-| `hmi/ui/views/auto_view.py` | **Legacy**: no esta en `TAB_NAMES`. | Pendiente de migrar o eliminar. |
-| `hmi/ui/views/debug_view.py` | **Legacy**: no esta en `TAB_NAMES`. | Pendiente de migrar o eliminar. |
 
 ---
 
@@ -95,28 +105,28 @@ se agrega un token o una propiedad en `theme.py`.
 
 ```
 ModbusWorker.data_ready(dict)
-        │
-        ▼
-MainWindow._on_data(data)              main_window.py:440
-        ├── manual_view.update_data(data)
-        ├── outputs_debug_view.update_data(data)
-        ├── servo_view.update_data(data)
-        ├── servo_test_view.update_data(data)
-        ├── sensors_view.update_data(data)
-        └── alarmas -> AlarmBar.update_alarms(alarms)
+        ├── MachineModeController.update_data -> state_changed -> MainWindow
+        ├── AlarmController.update_data       -> alarms_changed -> AlarmBar
+        └── MainWindow._on_data
+                 └── presenters.<x>_state(data) -> view.render(view_model)
+
+ModbusWorker.connection_status(bool)
+        ├── MainWindow._on_connection
+        └── MachineModeController.set_connected
 ```
 
 Reglas para no perder fluidez:
 
-1. **No reconstruir widgets en cada poll.** `AlarmBar.update_alarms()` compara
-   la firma de alarmas y solo reconstruye cuando cambia (`main_window.py:95`).
+1. **No reconstruir widgets en cada poll.** `AlarmController` y
+   `AlarmBar.update_alarms()` comparan la firma y solo actuan cuando cambia.
 2. **No reaplicar estilos en cada poll.** Usar guardas de estado:
    - `ValveToggle.set_state()` y `setEnabled()` salen si no cambia nada.
    - `ModeToggle.setEnabled()` sale si no cambia nada.
    - `OutputsDebugView.set_mode()` sale si el modo es el mismo.
 3. **Cambios visuales con `set_property()`**, no con `setStyleSheet()`.
    `set_property()` solo hace `unpolish/polish` cuando el valor cambia.
-4. Cada vista expone `update_data(data: dict)` y lee tags con `data.get(...)`.
+4. Las vistas exponen `render(view_model)`; **no leen tags**. El mapeo
+   `dict -> view model` vive en `hmi/logic/presenters.py`.
 
 ---
 
@@ -216,16 +226,17 @@ Hecho en esta iteracion:
 - Eliminacion de reconstruccion de alarmas y reaplicacion de QSS en cada poll.
 - Corregidos tamanos verticales de `SectionFrame`/`ServoPositionDisplay`
   (`Maximum`) y alineacion superior de las secciones.
+- Refactor por capas: `hmi/logic/` (tags, commands, presenters, controladores)
+  y vistas delgadas con `render(view_model)`; se eliminaron `auto_view.py` y
+  `debug_view.py` (codigo muerto).
 
 Pendientes sugeridos:
 
-1. Migrar o eliminar `auto_view.py` y `debug_view.py` (aun tienen estilos
-   antiguos y no estan en `TAB_NAMES`).
-2. Revisar el layout vertical de Servo/Test Servo en 1280x720 (hoy pensado
+1. Revisar el layout vertical de Servo/Test Servo en 1280x720 (hoy pensado
    para 1920x1080).
-3. Revisar contraste de `ACCENT` sobre texto blanco en botones primarios.
-4. Evaluar un modo claro usando los mismos tokens (no implementado).
-5. Anadir capturas de referencia en `docs/ui/` para comparar cambios visuales.
+2. Revisar contraste de `ACCENT` sobre texto blanco en botones primarios.
+3. Evaluar un modo claro usando los mismos tokens (no implementado).
+4. Anadir capturas de referencia en `docs/ui/` para comparar cambios visuales.
 
 ---
 
