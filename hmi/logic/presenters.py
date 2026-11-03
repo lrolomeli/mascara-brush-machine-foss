@@ -34,10 +34,17 @@ def sensors_state(data: dict) -> list[SensorItem]:
 
 
 def outputs_state(data: dict) -> list[OutputItem]:
-    return [
-        OutputItem(tag=tag, label=label, on=bool(data.get(tag, False)))
-        for tag, label in tags.OUTPUTS
-    ]
+    items = []
+    for tag, label in tags.OUTPUTS:
+        actual_tag = tag[4:] if tag.startswith("CMD_") else ""
+        items.append(OutputItem(
+            tag=tag,
+            label=label,
+            on=bool(data.get(tag, False)),
+            actual=bool(data.get(actual_tag, False)) if actual_tag else False,
+            actual_tag=actual_tag,
+        ))
+    return items
 
 
 def servo_status(data: dict) -> ServoStatus:

@@ -10,19 +10,25 @@ from __future__ import annotations
 CMD_START = "CMD_START"
 CMD_CYCLE_STOP = "CMD_CYCLE_STOP"
 CMD_PAUSE = "CMD_PAUSE"
+ACK_ALARMS = "ACK_ALARMS"
 BTN_STEP = "BTN_STEP"
 
 MODE_AUTO = "MODE_AUTO"
 MODE_MANUAL = "MODE_MANUAL"
+MODE_STEP = "MODE_STEP"
 MODE_DEBUG = "MODE_DEBUG"
 S4_CONTINUOUS = "S4_CONTINUOUS"
 
 PASO_ALAMBRE = "Paso_Alambre"
 PASO_PINZA = "Paso_Pinza"
+MACHINE_STATE = "MACHINE_STATE"
 
 # --- Alarmas ---
 H3 = "H3"
 H8 = "H8"
+SERVO_FAULT = "SERVO_FAULT"
+SERVO_NOT_HOMED = "SERVO_NOT_HOMED"
+STEP_TIMEOUT = "STEP_TIMEOUT"
 
 # --- Servo (general) ---
 SERVO_POSACT_LO = "SERVO_POSACT_LO"
@@ -44,6 +50,7 @@ CMD_MOVE = "CMD_MOVE"
 CMD_JOG_FWD = "CMD_JOG_FWD"
 CMD_JOG_REV = "CMD_JOG_REV"
 CMD_STOP = "CMD_STOP"
+CMD_RESET_FAULT = "CMD_RESET_FAULT"
 IN_POSITION = "IN_POSITION"
 HOME_SENSOR = "HOME_SENSOR"
 SERVO_DIR = "SERVO_DIR"
@@ -92,6 +99,7 @@ OUTPUTS = [
     ("CMD_Y17", "Y17 Cizalla"),
     ("CMD_Y18", "Y18 Empuja Alambre"),
     ("CMD_Y24", "Y24 Cachador"),
+    ("CMD_Y25", "Y25 Cachador Atras"),
     ("CMD_M1", "M1 Retorcido"),
     ("CMD_M2", "M2 Rasurado"),
     ("CMD_M3", "M3 Aspirado"),
@@ -101,4 +109,6 @@ OUTPUTS = [
 ALARMS = [
     (H3, "Falta Nylon Alarma"),
     (H8, "Alarma Presion Baja"),
+    (SERVO_FAULT, "Fallo Servomotor"),
+    (STEP_TIMEOUT, "Timeout de Paso"),
 ]

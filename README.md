@@ -8,9 +8,10 @@ y control de una cepilladora/máscara brush ("Ma1"). Se comunica con el PLC por
 **Modbus TCP** y el mapeo de variables es totalmente configurable por perfil JSON,
 de modo que **cambiar de PLC no requiere tocar el código**.
 
-El PLC ejecuta una rutina en **Structured Text** (ST) con dos máquinas de estado
+El PLC ejecuta una rutina en **IL (KincoBuilder)** con dos máquinas de estado
 paralelas (rama Alambre y rama Pinza), sincronizadas y con multiplexor
-Auto/Manual para forzar salidas desde el HMI.
+Auto/Manual para forzar salidas desde el HMI. El **servomotor** es un módulo
+independiente que se puede controlar en cualquier momento.
 
 ---
 
@@ -21,11 +22,14 @@ Auto/Manual para forzar salidas desde el HMI.
 - **Comunicación Modbus TCP** con polling configurable (100 ms por defecto),
   reconexión automática y worker en hilo (`QThread`).
 - **6 pestañas de operación** (ver [Interfaz](#interfaz-hmi)).
-- **Fuerza manual individual** de cada salida física (~19 salidas) con panel de
-  sensores en vivo para depuración.
+- **Fuerza manual individual** de cada salida física (~20 salidas) con panel de
+  sensores en vivo para depuración. Muestra comando + LED **REAL** (`Y*`/`M*`),
+  botón **APAGAR SALIDAS** y, en manual, permite forzar aunque haya alarma
+  (solo el E-stop bloquea).
 - **Alarmas dinámicas** con timestamp en barra superior central.
 - **Selector de modo** MANUAL/AUTOMATIC en panel de controles.
-- **Rutina ST** de la máquina real portada y corregida en `plc/generic_main.st`.
+- **Rutina IL** de la máquina real en `plc/ma1_main.il`; referencia legible en
+  `docs/ma1_flujo.md`.
 - Tema oscuro industrial, pantalla completa 1920×1080.
 
 ---
@@ -46,17 +50,17 @@ Auto/Manual para forzar salidas desde el HMI.
 └────────────────────────────────────────────────────────────────────────────┘
                                   │  Modbus TCP
 ┌─────────────────────────────────▼──────────────────────────────────────────┐
-│  PLC Kinco (K5s / K615S 16DT)  —  Structured Text                          │
-│  plc/generic_main.st → 2 ramas paralelas + multiplexor SEL(AUTO, CMD)      │
+│  PLC Kinco (K5s / K615S 16DT)  —  IL (KincoBuilder)                        │
+│  plc/ma1_main.il → 2 ramas paralelas + servo independiente + mux           │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **Flujo de datos:**
-1. El HMI referencia **nombres simbólicos** (`S5_START`, `CMD_Y3`, `Paso_Pinza`, …).
+1. El HMI referencia **nombres simbólicos** (`CMD_Y3`, `Paso_Pinza`, `S8`, …).
 2. El archivo de perfil (`config/plc_profiles/*.json`) define la **dirección física**
    Modbus de cada nombre.
 3. El `ModbusWorker` hace polling de las entradas y encola las escrituras.
-4. El PLC calcula cada salida como un multiplexor `SEL(S_MANUAL, Auto_Yn, CMD_Yn)`:
+4. El PLC calcula cada salida como un multiplexor `SEL(MANUAL, Auto_Yn, CMD_Yn)`:
    automático (secuencia) o forzado manual (desde el HMI).
 
 ---
@@ -65,7 +69,7 @@ Auto/Manual para forzar salidas desde el HMI.
 
 - Python **3.10+**
 - OS: Linux (se desarrolla contra pantalla táctil 1920×1080)
-- PLC con soporte Modbus TCP y Structured Text
+- PLC con soporte Modbus TCP e IL (KincoBuilder)
 
 ### Dependencias (`requirements.txt`)
 
@@ -170,7 +174,7 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 | Pestaña              | Descripción                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
 | **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
-| **Actuadores**       | Forzado individual de cada salida (Y*/M*) + aviso si no está en Manual.     |
+| **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
 | **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
 | **Test Servo**       | Prueba de servo (pulsos/dir/enable): Parámetros, Control (estado + comandos) y Barrido. |
@@ -206,7 +210,8 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 - **Oculta**: cuando no hay alarmas
 - **Botón "Limpiar"**: borra visualmente las alarmas (reaparecen si la condición física sigue activa)
 - **Formato**: `⚠ Nombre Alarma HH:MM:SS`
-- **Alarma configurable**: H3 (Falta Nylon), H8 (Presión Baja)
+- **Alarmas configurables**: H3 (Falta Nylon), H8 (Presión Baja), fallo de servo
+  y timeout de paso. Cualquier alarma para la rutina.
 
 ---
 
@@ -216,39 +221,46 @@ Cada perfil en `config/plc_profiles/` define el mapeo simbólico → dirección 
 
 ```json
 {
-  "name": "Kinco (Genérico ST)",
+  "name": "Kinco Ma1 (K615S + K621/K622)",
   "tags": {
-    "CMD_START":  { "type": "coil", "address": 0, "description": "Boton Arranque" },
+    "CMD_START":  { "type": "holding_register", "address": 100, "description": "Boton Arranque" },
     "S13":        { "type": "discrete_input", "address": 13, "description": "Sensor cepillo cortado" },
-    "CMD_Y3":     { "type": "coil", "address": 102, "description": "Forzado manual Y3 chucks" },
-    "Paso_Pinza": { "type": "holding_register", "address": 401, "description": "Estado rama pinza" }
+    "CMD_Y3":     { "type": "holding_register", "address": 113, "description": "Forzado manual Y3 chucks" },
+    "Paso_Pinza": { "type": "holding_register", "address": 301, "description": "Estado rama pinza" }
   }
 }
 ```
 
 Perfiles incluidos:
-- `generic_kinco.json` — **activo**. Kinco genérico (K5s / K615S 16DT), 95 tags.
+- `generic_kinco.json` — **activo**. Kinco Ma1 (K615S + K621/K622), mapa nuevo.
 - `generic_modbus.json` — perfil genérico de referencia.
 - `delta_dvp.json` — ejemplo Delta DVP.
+- `test_kinco.json` — solo para pruebas de servo en banco.
 
 Selecciona el perfil activo en la pestaña Configuración (por defecto ninguno; el
 último elegido se recuerda en `config/hmi_state.json`).
 
 ---
 
-## Coils de Control (Modo)
+## Comandos de Control (Modo)
 
-| Tag | Address | Descripción |
+Los comandos del HMI van en **`%V` (holding)**, porque el área `%M` no se expone
+por Modbus TCP en el K615S.
+
+| Tag | Holding | Descripción |
 |-----|---------|-------------|
-| `MODE_AUTO` | 4 | Activar modo automático |
-| `MODE_MANUAL` | 5 | Activar modo manual |
-| `MODE_STEP` | 6 | Modo paso a paso |
-| `MODE_DEBUG` | 7 | Flag de debug |
-| `S4_CONTINUOUS` | - | Ciclo continuo |
-| `CMD_PAUSE` | - | Reset/Pause |
-| `CMD_START` | - | Inicio de ciclo |
-| `CMD_CYCLE_STOP` | - | Paro de ciclo |
-| `BTN_STEP` | - | Botón paso siguiente |
+| `CMD_START` | 100 | Inicio de ciclo |
+| `CMD_CYCLE_STOP` | 101 | Paro al final del ciclo |
+| `CMD_RESET` / `CMD_PAUSE` | 102 | Reset / paro inmediato |
+| `MODE_AUTO` | 103 | Activar modo automático |
+| `MODE_MANUAL` | 104 | Activar modo manual |
+| `MODE_STEP` | 105 | Modo paso a paso |
+| `MODE_DEBUG` | 106 | Flag de debug |
+| `S4_CONTINUOUS` | 107 | Ciclo continuo |
+| `S2_SINGLE` | 108 | Ciclo único |
+| `BTN_STEP` | 109 | Botón paso siguiente |
+| `CMD_ESTOP` | 110 | Paro de emergencia HMI (1 = activo) |
+| `ACK_ALARMS` | 111 | Reconocer alarmas |
 
 ---
 
@@ -257,8 +269,10 @@ Selecciona el perfil activo en la pestaña Configuración (por defecto ninguno; 
 - [`docs/modbus_generic_map.md`](docs/modbus_generic_map.md) — mapa detallado de
   variables, direcciones y secuencia de la máquina.
 - [`docs/requirements.md`](docs/requirements.md) — requisitos de hardware y modos.
-- [`plc/generic_main.st`](plc/generic_main.st) — rutina ST de trabajo del PLC
-  (portada y corregida; 2 ramas paralelas + multiplexor Auto/Manual).
+- [`plc/ma1_main.il`](plc/ma1_main.il) — programa completo del PLC (IL, CRLF):
+  2 ramas paralelas + servo independiente + multiplexor Auto/Manual.
+- [`docs/ma1_flujo.md`](docs/ma1_flujo.md) — versión legible: diagramas Mermaid,
+  pseudocódigo y mapas de E/S.
 - [`docs/maquina_referencia.md`](docs/maquina_referencia.md) — referencia de
   diseño y depuración de la máquina: I/O real, tablas de pasos (rama paralela y
   secuencia de depuración) y forzado manual de salidas.

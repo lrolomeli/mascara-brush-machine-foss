@@ -1,9 +1,7 @@
 """Test de integracion del SimulatedPLC contra su servidor Modbus TCP real.
 
-Regresion del camino completo escritura->scan->lectura via pymodbus.
-Cubre el caso en que pymodbus 3.x invoca el action del SimDevice dos veces
-por escritura (una con values y otra con values=None): la segunda llamada
-NO debe sobrescribir el estado escrito.
+Regresion del camino completo escritura->scan->lectura via pymodbus con el
+mapa nuevo: comandos en holding, sensores en discrete, salidas en coils.
 """
 from __future__ import annotations
 
@@ -51,8 +49,8 @@ def main() -> int:
     # 1) Escritura de modo manual debe persistir (regresion del doble call)
     assert ad.write_tag("MODE_MANUAL", True), "write MODE_MANUAL fallo"
     time.sleep(0.4)
-    assert ad.read_tag("MODE_MANUAL") is True, "MODE_MANUAL no persiste (double-call)"
-    print("[OK] MODE_MANUAL=True persiste en lectura")
+    assert ad.read_tag("MODE_MANUAL") == 1, "MODE_MANUAL no persiste (double-call)"
+    print("[OK] MODE_MANUAL=1 persiste en lectura")
 
     # 2) Forzado manual de una valvula fisica y reaccion de sensores
     assert ad.read_tag("S11") is True, "S11 debe estar ON en reposo (Y6 home)"
@@ -61,27 +59,25 @@ def main() -> int:
     assert ad.read_tag("S11") is False, "S11 debe pasar OFF al forzar CMD_Y6"
     print("[OK] Forzado CMD_Y6 activa la planta y apaga S11")
 
-    # 2b) E-stop (DI 24, ultimo del rango mergado 8..24) se lee correctamente
+    # 2b) E-stop (DI 2) se lee correctamente
     data = ad.read_all_inputs()
     assert data.get("S1_EMERGENCY_STOP") is True, "E-Stop debe leerse como ON (NC libre)"
-    print("[OK] E-Stop (DI 24) se lee correctamente")
+    print("[OK] E-Stop (DI 2) se lee correctamente")
 
-    # 3) Escritura de registros persiste (p.ej. parametro de servo)
+    # 3) Escritura de registros persiste (parametro legacy de servo)
     assert ad.write_tag("SERVO_POS_TARGET", 1234), "write SERVO_POS_TARGET fallo"
     time.sleep(0.4)
     assert ad.read_tag("SERVO_POS_TARGET") == 1234, "registro no persiste (double-call)"
     print("[OK] SERVO_POS_TARGET=1234 persiste en lectura")
 
-    # 3b) Lectura de coils mas alla de la primera palabra del rango.
-    # Forzamos Y18 (fisico en 1017, fuera de la ventana de 16 bits desde 1000);
-    # el estado fisico debe leerse correctamente via el rango mergado 1000..1023.
+    # 3b) Lectura de coils: forzamos Y18 (coil 21) y lo leemos
     assert ad.write_tag("CMD_Y18", True), "write CMD_Y18 fallo"
     time.sleep(0.7)
-    assert ad.read_tag("Y18") is True, "Y18 (coil 1017) debe leerse ON forzado"
-    raw = ad._client.read_coils(1000, count=24, device_id=1)
-    assert raw.bits[17] is True, "coil 1017 (Y18) no se lee en el rango mergado"
+    assert ad.read_tag("Y18") is True, "Y18 (coil 21) debe leerse ON forzado"
+    raw = ad._client.read_coils(21, count=1, device_id=1)
+    assert raw.bits[0] is True, "coil 21 (Y18) no se lee"
     assert ad.write_tag("CMD_Y18", False), "write CMD_Y18 fallo"
-    print("[OK] Coil 1017 (Y18, fuera de la primera palabra) se lee correctamente")
+    print("[OK] Coil 21 (Y18) se lee correctamente")
 
     # 4) Ciclo AUTO arranca con INICIO via Modbus (saliendo de modo manual)
     assert ad.write_tag("MODE_MANUAL", False), "write MODE_MANUAL fallo"
@@ -92,6 +88,15 @@ def main() -> int:
     pp = ad.read_tag("Paso_Pinza")
     assert (pa, pp) != (0, 0), f"el ciclo no arranco (pasos {pa}/{pp})"
     print(f"[OK] Ciclo AUTO arrancado: Paso_Alambre={pa} Paso_Pinza={pp}")
+
+    # 5) Servo: enable + home
+    assert ad.write_tag("CMD_ENABLE", True), "write CMD_ENABLE fallo"
+    time.sleep(0.3)
+    assert ad.read_tag("SERVO_ENABLE") is True, "SERVO_ENABLE debe activarse"
+    assert ad.write_tag("CMD_HOME", True), "write CMD_HOME fallo"
+    time.sleep(0.3)
+    assert ad.read_tag("SERVO_POSACT_LO") == 0, "HOME debe llevar la posicion a 0"
+    print("[OK] Servo enable + home por Modbus")
 
     ad.disconnect()
     print("TEST SIM SERVER PASADO CORRECTAMENTE")

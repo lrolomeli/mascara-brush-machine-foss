@@ -1,39 +1,24 @@
-"""Servidor Modbus TCP simulado de la maquina Ma1, con la rutina del PLC.
+"""Servidor Modbus TCP simulado de la maquina Ma1 (mapa nuevo).
 
-Simula el PLC Kinco (rutina Structured Text de ``plc/generic_main.st``) y la
-planta fisica (actuadores -> sensores con tiempos de carrera). Permite probar el
-HMI completo contra el simulador:
+Simula el PLC Kinco con el mapa de `config/plc_profiles/generic_kinco.json`:
 
-- Ciclo AUTOMATICO real: Paso_Alambre/Paso_Pinza avanzan solos (rutina de dos
-  ramas paralelas portada del ST), con multiplexor Auto/Manual.
-- Paso a paso: con MODE_STEP activo, cada paso espera el pulso BTN_STEP.
-- Forzado manual: con MODE_MANUAL activo, las salidas fisicas siguen CMD_*.
-- Alarmas H3/H8, paro de emergencia interactivo y estado en vivo.
+- Comandos del HMI en %V (holding); el simulador los consume y limpia.
+- Sensores en discrete inputs.
+- Salidas fisicas en coils.
+- Alarmas y estado en holding.
+- Servo independiente: enable/home/move/jog/stop con posicion simulada.
 
 Uso: .venv/bin/python tests/run_simulator.py [ip] [puerto] [perfil]
 Por defecto: 0.0.0.0:5020 con el perfil generic_kinco.json
 
-Comandos interactivos (especificar la terminal del simulador):
+Comandos interactivos:
   h3 -> toggle alarma H3 (falta nylon)
   h8 -> toggle alarma H8 (baja presion)
   e  -> toggle paro de emergencia (S1)
-  s  -> mostrar estado actual (pasos, actuadores, sensores, alarmas)
+  s  -> mostrar estado actual
   q  -> salir
 
-Rutina portada de ``plc/generic_main.st`` (2 ramas paralelas):
-  Rama Alambre  (Paso_Alambre):  0 -> 10 -> 20 -> ... -> 80 -> 0
-  Rama Pinza    (Paso_Pinza):    0 -> 10 -> 20 -> ... -> 90 -> 0
-  Sincronizacion: la rama alambre espera en 50 a S16 y S20.
-  Multiplexor:  Yn = SEL(S_MANUAL, Auto_Yn, CMD_Yn).
-
-Notas sobre tiempos:
-  - Los temporizadores TON del ST conservan los PT reales (T_2T5=2.5s ...).
-  - Los tiempos de carrera de los actuadores estan ajustados para que el
-    handshake fisico produzca los sensores que la rutina espera (p. ej. S18
-    llega despues de T_2T5 y S10 despues de T_2T4).
-  - El ciclo completo dura aproximadamente 14 segundos.
-
-Documentacion: docs/simulador.md y docs/maquina_referencia.md
+La rutina portada es la de `plc/ma1_main.il` (2 ramas + servo aparte).
 """
 from __future__ import annotations
 
@@ -49,10 +34,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # =============================================================================
 # TIEMPOS DE CARRERA DE LA PLANTA (segundos por actuador)
-#   "Y15":  {"fwd": 2.6, "home": 0.8}  -> tiempo distinto por direccion
-#   Ajustados para que cada condicion de la rutina sea alcanzable:
-#     - Y15 fwd (S18/S21) llega DESPUES de T_2T5 (2.5s)  -> arranca rama pinza
-#     - Y9 down (S10) llega DESPUES de T_2T4 (2.0s)      -> M1 se apaga a tiempo
 # =============================================================================
 TRAVEL: dict[str, float | dict[str, float]] = {
     "Y1": 0.4,
@@ -69,20 +50,12 @@ TRAVEL: dict[str, float | dict[str, float]] = {
     "Y17": 0.4,
     "Y18": 0.2,
     "Y24": 0.4,
+    "Y25": 0.4,
 }
 
-# =============================================================================
-# PLANTA: sensores por posicion de cada actuador
-#   "fwd"  : sensores con su valor cuando el actuador esta extendido
-#   "home" : sensores con su valor cuando el actuador esta en reposo
-#   Los sensores que gobierna un actuador aparecen en AMBAS posiciones (el
-#   valor de la posicion contraria se aplica al cambiar de posicion).
-#   Y9 (3 posiciones: S14 abajo / S10 intermedio / S16 arriba) se gestiona
-#   aparte con su propia maquina de estados.
-# =============================================================================
 PLANT: dict[str, dict[str, dict[str, bool]]] = {
     "Y1":  {"fwd": {"S9": True},   "home": {"S9": False}},
-    "Y5":  {"fwd": {"S15": True},  "home": {}},
+    "Y5":  {"fwd": {}, "home": {}},
     "Y6":  {"fwd": {"S11": False}, "home": {"S11": True}},
     "Y7":  {"fwd": {"S12": True,  "S13": False}, "home": {"S12": False, "S13": True}},
     "Y8":  {"fwd": {}, "home": {}},
@@ -96,33 +69,30 @@ PLANT: dict[str, dict[str, dict[str, bool]]] = {
     "Y17": {"fwd": {}, "home": {}},
     "Y18": {"fwd": {"S22": True},  "home": {"S22": False}},
     "Y24": {"fwd": {}, "home": {}},
+    "Y25": {"fwd": {}, "home": {}},
     "M1":  {"fwd": {}, "home": {}},
     "M2":  {"fwd": {}, "home": {}},
     "M3":  {"fwd": {}, "home": {}},
 }
 
-# Tiempos de la pinza Y9 (3 posiciones). La bajada pasa por S10 (posicion
-# intermedia) DESPUES de T_2T4 para respetar el apagado de M1 en el ST.
 Y9_UP_MID: float = 0.5
 Y9_UP_END: float = 1.0
 Y9_DOWN_MID: float = 2.2
 Y9_DOWN_END: float = 2.8
 
-# =============================================================================
-# TEMPORIZADORES TON DE LA RUTINA (PT reales del ST) -> (PT segundos, condicion IN)
-# =============================================================================
 ST_TIMERS: dict[str, tuple[float, object]] = {
     "T_2T5": (2.5, lambda a, p: a == 10),
     "T_1T3": (1.5, lambda a, p: p == 10),
     "T_2T4": (2.0, lambda a, p: p == 30),
     "T_1T1": (3.0, lambda a, p: p == 40),
     "T_1T5": (1.5, lambda a, p: a == 70),
-    # NOTA: el ST de produccion gatea T_2T7 con Paso_Pinza=60 pero lo consume
-    # en el paso 70; al salir de 60 el TON se reinicia y Q queda FALSO -> cuelga.
-    # En el simulador se gatea en el paso que lo espera (70), como T_2T6.
     "T_2T7": (2.0, lambda a, p: p == 70),
     "T_2T6": (1.5, lambda a, p: p == 80),
 }
+
+# Servo simulado
+SERVO_RATE = 20000  # pulsos/s
+
 
 def _load_tags(profile_name: str) -> dict:
     path = PROJECT_ROOT / "config" / "plc_profiles" / f"{profile_name}.json"
@@ -133,17 +103,15 @@ def _load_tags(profile_name: str) -> dict:
 
 
 class SimulatedPLC:
-    """Planta fisica + rutina del PLC (port de plc/generic_main.st)."""
+    """Planta fisica + rutina + servo simulado."""
 
     def __init__(self, tags: dict):
         self.tags = tags
         self._lock = threading.RLock()
 
-        # Mapeos por tipo de tag
         self._sensor_addrs: dict[str, int] = {}
         self._coil_addrs: dict[str, int] = {}
         self._hr_addrs: dict[str, int] = {}
-        self._ir_addrs: dict[str, int] = {}
         for tag, info in tags.items():
             t = info.get("type")
             a = info["address"]
@@ -153,19 +121,16 @@ class SimulatedPLC:
                 self._coil_addrs[tag] = a
             elif t == "holding_register":
                 self._hr_addrs[tag] = a
-            elif t == "input_register":
-                self._ir_addrs[tag] = a
 
-        # Salidas fisicas = coils Y*/M* (excluye CMD_*, MODE_*, etc.)
+        # Salidas fisicas = coils Y*/M* (excluye servo y lamparas)
         self._phys_names: list[str] = [
             t for t in self._coil_addrs if re.fullmatch(r"(?:Y|M)\d+", t)
         ]
-        self._phys_addrs: set[int] = {self._coil_addrs[t] for t in self._phys_names}
         self._cmd_addr: dict[str, int] = {}
         for name in self._phys_names:
             cmd = f"CMD_{name}"
-            if cmd in self._coil_addrs:
-                self._cmd_addr[name] = self._coil_addrs[cmd]
+            if cmd in self._hr_addrs:
+                self._cmd_addr[name] = self._hr_addrs[cmd]
 
         # Estado de la planta
         self._discrete: dict[int, bool] = {}
@@ -190,11 +155,51 @@ class SimulatedPLC:
         self._ton: dict[str, float] = {}
         self._btn_mem: bool = False
         self._start_mem: bool = False
+        self._stop_mem: bool = False
+        self._reset_mem: bool = False
+        self._ack_mem: bool = False
         self._start_latch: bool = False
+        self._stop_req: bool = False
+        self._alarm_latch: bool = False
+
+        # Estado del servo
+        self._servo_enabled: bool = False
+        self._servo_homed: bool = False
+        self._servo_pos: int = 0
+        self._servo_target: int = 0
+        self._servo_dir: bool = False
+        self._servo_busy: bool = False
+        self._servo_jog: int = 0  # -1 atras, 0 parado, +1 adelante
 
         self._init_defaults()
         self._timer_thread: threading.Thread | None = None
         self._running: bool = False
+
+    # ------------------------------------------------------------------
+    # Helpers de tags
+    # ------------------------------------------------------------------
+    def _addr(self, name: str) -> int | None:
+        info = self.tags.get(name)
+        return info["address"] if info else None
+
+    def _cmd(self, name: str) -> bool:
+        a = self._addr(name)
+        return bool(self._reg_written.get(a, 0)) if a is not None else False
+
+    def _cmd_int(self, name: str) -> int:
+        a = self._addr(name)
+        return int(self._reg_written.get(a, 0)) if a is not None else 0
+
+    def _clear_cmd(self, name: str):
+        a = self._addr(name)
+        if a is not None:
+            self._reg_written[a] = 0
+            self._reg_values[a] = 0
+
+    def _set_hr(self, name: str, value: int):
+        a = self._addr(name)
+        if a is not None:
+            self._reg_values[a] = int(value) & 0xFFFF
 
     # ------------------------------------------------------------------
     # Inicializacion
@@ -207,22 +212,29 @@ class SimulatedPLC:
         for name in ST_TIMERS:
             self._ton[name] = 0.0
 
-        # Sensores en reposo
-        for sensor in ("S8", "S23"):
+        for sensor in ("S23",):
             a = self._sensor_addrs.get(sensor)
             if a is not None:
                 self._discrete[a] = True
-        # Y9 abajo (home), Y7 abajo, Y6 arriba, Y11/Y15 retraidos
+        # S8 (falta nylon) arranca en False: si estuviera ON, H3 pararia la
+        # rutina nada mas arrancar. Se activa con el comando interactivo h3.
+        self._set_sensor("S8", False)
         self._apply_pos_now("Y7", "home")
         self._apply_pos_now("Y6", "home")
         self._apply_pos_now("Y11", "home")
         self._apply_pos_now("Y15", "home")
-        self._set_sensor("S14", True)  # pinza abajo (Y9 en 0)
+        self._set_sensor("S14", True)
         self._set_sensor("S16", False)
-        # E-Stop fisico NC: lecturas ON = no pulsado
+
         estop = self._sensor_addrs.get("S1_EMERGENCY_STOP")
         if estop is not None:
             self._discrete[estop] = True
+
+        # Servo en reposo, sin referenciar
+        self._set_sensor("IN_POSITION", False)
+        self._set_sensor("HOME_SENSOR", True)
+        self._coil_values[self._coil_addrs.get("SERVO_ENABLE", 3)] = False
+        self._coil_values[self._coil_addrs.get("SERVO_DIR", 2)] = False
 
     def _apply_pos_now(self, actuator: str, pos: str):
         cfg = PLANT.get(actuator, {})
@@ -230,7 +242,7 @@ class SimulatedPLC:
             self._set_sensor(sensor, value)
 
     # ------------------------------------------------------------------
-    # Acceso a sensores / coils
+    # Sensores / coils
     # ------------------------------------------------------------------
     def _sensor(self, name: str) -> bool:
         a = self._sensor_addrs.get(name)
@@ -240,9 +252,6 @@ class SimulatedPLC:
         a = self._sensor_addrs.get(name)
         if a is not None:
             self._discrete[a] = value
-
-    def _coil_by_addr(self, addr: int) -> bool:
-        return self._coil_values.get(addr, False)
 
     # ------------------------------------------------------------------
     # Hilo de simulacion
@@ -266,9 +275,10 @@ class SimulatedPLC:
         with self._lock:
             self._process_timers(dt)
             self._plc_scan(dt)
+            self._servo_tick(dt)
 
     # ------------------------------------------------------------------
-    # Planta fisica: timers y movimientos
+    # Planta fisica
     # ------------------------------------------------------------------
     def _process_timers(self, dt: float):
         expired = []
@@ -306,7 +316,6 @@ class SimulatedPLC:
             self._set_sensor(sensor, value == "1")
 
     def _command_actuator(self, actuator: str, commanded: bool):
-        """Mueve la planta hacia la posicion ordenada por el multiplexor."""
         if actuator == "Y9":
             if commanded:
                 self._activate_y9()
@@ -349,38 +358,66 @@ class SimulatedPLC:
         return True
 
     # ------------------------------------------------------------------
-    # Rutina del PLC (port de plc/generic_main.st)
+    # Rutina del PLC
     # ------------------------------------------------------------------
     def _plc_scan(self, dt: float):
-        # --- Entradas (ultima escritura del HMI) ---
         estop = self._sensor("S1_EMERGENCY_STOP")
-        start = self._coil_written.get(0, False)      # CMD_START / S5_START
-        stop = self._coil_written.get(1, False)       # CMD_CYCLE_STOP / S3_STOP
-        pause = self._coil_written.get(2, False)      # CMD_PAUSE (RESET)
-        manual = self._coil_written.get(5, False)     # MODE_MANUAL / S_MANUAL
-        step_mode = self._coil_written.get(6, False)  # MODE_STEP / S_STEP_BY_STEP
-        continuous = self._coil_written.get(8, False) # S4_CONTINUOUS
-        btn = self._coil_written.get(20, False)       # BTN_STEP
+        start = self._cmd("CMD_START")
+        stop = self._cmd("CMD_CYCLE_STOP")
+        reset = self._cmd("CMD_RESET")
+        manual = self._cmd("MODE_MANUAL")
+        step_mode = self._cmd("MODE_STEP")
+        continuous = self._cmd("S4_CONTINUOUS")
+        single = self._cmd("S2_SINGLE")
+        btn = self._cmd("BTN_STEP")
+        ack = self._cmd("ACK_ALARMS")
 
-        # Flanco de avance manual
         trig = btn and not self._btn_mem
         self._btn_mem = btn
-
-        # Pulso de arranque (Boton INICIO del HMI) -> latch
-        if start and not self._start_mem and self._paso_alambre == 0 and self._paso_pinza == 0:
-            self._start_latch = True
+        start_trig = start and not self._start_mem
         self._start_mem = start
+        stop_trig = stop and not self._stop_mem
+        self._stop_mem = stop
+        reset_trig = reset and not self._reset_mem
+        self._reset_mem = reset
+        ack_trig = ack and not self._ack_mem
+        self._ack_mem = ack
 
-        # --- Reset general (ST): estop / stop / manual ---
-        if (not estop) or stop or manual or pause:
+        # Alarmas (cualquiera para la rutina)
+        h3 = self._alarm_h3_override if self._alarm_h3_override is not None else self._sensor("S8")
+        h8 = self._alarm_h8_override if self._alarm_h8_override is not None else not self._sensor("S23")
+        alarm_active = bool(h3 or h8)
+        if alarm_active:
+            self._alarm_latch = True
+        if reset_trig or ack_trig:
+            self._alarm_latch = False
+            self._clear_cmd("CMD_RESET")
+            self._clear_cmd("ACK_ALARMS")
+
+        # Reset general: E-stop / alarma / manual / reset
+        if (not estop) or self._alarm_latch or manual or reset_trig:
             self._paso_alambre = 0
             self._paso_pinza = 0
             self._start_latch = False
+            self._stop_req = False
+            for name in self._auto:
+                self._auto[name] = False
 
-        # --- Subproceso Orientador (ST: fuera del bloque automatico) ---
+        # Arranque
+        if start_trig:
+            if estop and not self._alarm_latch and not manual and self._paso_alambre == 0 and self._paso_pinza == 0 and self._sensor("S14"):
+                self._start_latch = True
+                self._stop_req = False
+            self._clear_cmd("CMD_START")
+
+        if stop_trig:
+            self._stop_req = True
+            self._clear_cmd("CMD_CYCLE_STOP")
+
+        # Subproceso orientador
         self._auto["Y1"] = self._sensor("S14") and not self._sensor("S9")
 
-        if not manual:
+        if not manual and not self._alarm_latch and estop:
             pa = self._paso_alambre
             pp = self._paso_pinza
             gate = (not step_mode) or trig
@@ -388,8 +425,6 @@ class SimulatedPLC:
             # ==================== RAMA ALAMBRE ====================
             if pa == 0:
                 if self._start_latch and self._sensor("S14"):
-                    if not continuous:
-                        self._start_latch = False
                     self._paso_alambre = 10
             elif pa == 10:
                 self._auto["Y15"] = True
@@ -427,13 +462,10 @@ class SimulatedPLC:
                     self._paso_alambre = 80
             elif pa == 80:
                 self._auto["Y12"] = False
-                # Al fin del ciclo se retrae Y9: si no, queda latcheado TRUE del
-                # paso 10 y S14 (home) nunca vuelve -> el reinicio en continuo
-                # (y la re-iniciacion en ciclo simple) se cuelga.
                 self._auto["Y9"] = False
                 self._paso_alambre = 0
-                if continuous:
-                    self._start_latch = True  # ciclo continuo
+                if continuous and not single and not self._stop_req:
+                    self._start_latch = True
 
             # ==================== RAMA PINZA ====================
             if pp == 0:
@@ -486,46 +518,137 @@ class SimulatedPLC:
                 if self._sensor("S13") and gate:
                     self._auto["Y3"] = False
                     self._auto["Y24"] = False
-                    self._paso_pinza = 0  # FIN DE CICLO
+                    self._paso_pinza = 0
 
-        # --- TON de la rutina ---
+            # Fin de ciclo
+            if self._paso_alambre == 0 and self._paso_pinza == 0 and self._start_latch:
+                if self._stop_req or single or not continuous:
+                    self._start_latch = False
+                    self._stop_req = False
+
+        # TON de la rutina
         for name, (pt, cond) in ST_TIMERS.items():
             if cond(self._paso_alambre, self._paso_pinza):
                 self._ton[name] += dt
             else:
                 self._ton[name] = 0.0
 
-        # --- Multiplexor SEL(S_MANUAL, Auto_*, CMD_*) ---
+        # Multiplexor Auto/Manual (E-stop bloquea siempre; alarma no bloquea en manual)
         for name in self._phys_names:
-            if manual:
+            if not estop:
+                value = False
+            elif manual:
                 addr = self._cmd_addr.get(name)
-                value = self._coil_written.get(addr, False) if addr is not None else False
+                value = bool(self._reg_written.get(addr, 0)) if addr is not None else False
             else:
                 value = bool(self._auto.get(name, False))
             self._phys[name] = value
             self._command_actuator(name, value)
 
-        # Botones momentaneos (INICIO/STOP/RESET/STEP): se consumen
-        for addr in (0, 1, 2, 20):
-            self._coil_written.pop(addr, None)
-
-        # --- Overlay para lecturas Modbus ---
-        self._coil_values = dict(self._coil_written)
-        self._coil_values[0] = self._start_latch
-        self._coil_values[20] = False
+        # Salidas fisicas y estado
+        self._coil_values = {}
         for name in self._phys_names:
-            self._coil_values[self._coil_addrs[name]] = self._phys.get(name, False)
+            a = self._coil_addrs.get(name)
+            if a is not None:
+                self._coil_values[a] = bool(self._phys.get(name, False))
+        self._coil_values[self._coil_addrs.get("H8_LAMP", 27)] = bool(h8)
+        self._coil_values[self._coil_addrs.get("H3_LAMP", 28)] = bool(h3)
+        self._coil_values[self._coil_addrs.get("SERVO_PULSE", 0)] = False
 
-        self._reg_values = dict(self._reg_written)
-        pa_addr = self._hr_addrs.get("Paso_Alambre")
-        pp_addr = self._hr_addrs.get("Paso_Pinza")
-        ms_addr = self._hr_addrs.get("MACHINE_STATE")
-        if pa_addr is not None:
-            self._reg_values[pa_addr] = self._paso_alambre
-        if pp_addr is not None:
-            self._reg_values[pp_addr] = self._paso_pinza
-        if ms_addr is not None:
-            self._reg_values[ms_addr] = 1 if (self._paso_alambre or self._paso_pinza) else 0
+        # Regenerar registros de lectura
+        for name, info in self.tags.items():
+            if info.get("type") == "holding_register":
+                a = info["address"]
+                self._reg_values[a] = int(self._reg_written.get(a, 0)) & 0xFFFF
+
+        self._set_hr("Paso_Alambre", self._paso_alambre)
+        self._set_hr("Paso_Pinza", self._paso_pinza)
+        self._set_hr("STEP_NUMBER", self._paso_pinza)
+        if not estop:
+            state = 5
+        elif self._alarm_latch:
+            state = 6
+        elif manual:
+            state = 4
+        elif step_mode and self._start_latch:
+            state = 3
+        elif self._start_latch:
+            state = 2
+        else:
+            state = 1
+        self._set_hr("MACHINE_STATE", state)
+        self._set_hr("H8", int(h8))
+        self._set_hr("H3", int(h3))
+        self._set_hr("SERVO_FAULT", 0)
+        self._set_hr("SERVO_NOT_HOMED", 0 if self._servo_homed else 1)
+        self._set_hr("STEP_TIMEOUT", 0)
+
+    # ------------------------------------------------------------------
+    # Servo simulado
+    # ------------------------------------------------------------------
+    def _servo_tick(self, dt: float):
+        enable = self._cmd("CMD_ENABLE")
+        if not enable:
+            self._servo_enabled = False
+            self._servo_busy = False
+            self._servo_jog = 0
+        else:
+            self._servo_enabled = True
+
+        if self._servo_enabled:
+            if self._cmd("CMD_HOME"):
+                self._servo_pos = 0
+                self._servo_target = 0
+                self._servo_homed = True
+                self._servo_busy = False
+                self._servo_jog = 0
+                self._clear_cmd("CMD_HOME")
+            if self._cmd("CMD_MOVE"):
+                lo = self._cmd_int("SERVO_POS_LO")
+                hi = self._cmd_int("SERVO_POS_HI")
+                self._servo_target = (hi << 16) | lo
+                self._servo_busy = True
+                self._servo_jog = 0
+                self._clear_cmd("CMD_MOVE")
+            if self._cmd("CMD_STOP"):
+                self._servo_busy = False
+                self._servo_jog = 0
+                self._clear_cmd("CMD_STOP")
+            if self._cmd("CMD_JOG_FWD"):
+                self._servo_jog = 1
+            elif self._cmd("CMD_JOG_REV"):
+                self._servo_jog = -1
+            elif not self._servo_busy:
+                self._servo_jog = 0
+
+        step = SERVO_RATE * dt
+        if self._servo_busy:
+            delta = self._servo_target - self._servo_pos
+            if abs(delta) <= step:
+                self._servo_pos = self._servo_target
+                self._servo_busy = False
+            else:
+                self._servo_pos += int(step) if delta > 0 else -int(step)
+                self._servo_dir = delta < 0
+        elif self._servo_jog:
+            self._servo_pos += int(step) * self._servo_jog
+            self._servo_dir = self._servo_jog < 0
+
+        self._set_sensor("IN_POSITION", self._servo_enabled and not self._servo_busy and not self._servo_jog)
+        self._set_sensor("HOME_SENSOR", self._servo_homed and self._servo_pos == 0)
+        self._coil_values[self._coil_addrs.get("SERVO_ENABLE", 3)] = self._servo_enabled
+        self._coil_values[self._coil_addrs.get("SERVO_DIR", 2)] = self._servo_dir
+        self._set_hr("SERVO_POSACT_LO", self._servo_pos & 0xFFFF)
+        self._set_hr("SERVO_POSACT_HI", (self._servo_pos >> 16) & 0xFFFF)
+        if not self._servo_enabled:
+            st = 0
+        elif self._servo_busy:
+            st = 3
+        elif self._servo_jog:
+            st = 4
+        else:
+            st = 1
+        self._set_hr("SERVO_STATUS", st)
 
     # ------------------------------------------------------------------
     # Alarmas y estado
@@ -557,34 +680,33 @@ class SimulatedPLC:
             )
             return "\n".join([
                 f"  Pasos: Alambre={self._paso_alambre} Pinza={self._paso_pinza}",
-                f"  Modo: {'MANUAL' if self._coil_by_addr(5) else 'AUTO'}"
-                f"{' + PASO' if self._coil_by_addr(6) else ''}"
-                f"{' + CONTINUO' if self._coil_by_addr(8) else ''}",
+                f"  Modo: {'MANUAL' if self._cmd('MODE_MANUAL') else 'AUTO'}"
+                f"{' + PASO' if self._cmd('MODE_STEP') else ''}"
+                f"{' + CONTINUO' if self._cmd('S4_CONTINUOUS') else ''}",
                 f"  E-Stop: {'LIBRE' if self._sensor('S1_EMERGENCY_STOP') else 'PULSADO'}",
-                f"  Activos: {', '.join(activos) if activos else 'ninguno'}",
-                f"  Timers: {', '.join(f'{k}:{v:.1f}s' for k, v in self._active_timers.items()) or 'ninguno'}",
-                f"  Y9 pos: {self._y9_position} (0=abajo, 1=int, 2=arriba)",
-                f"  Sensores ON: {sensores or 'ninguno'}",
                 f"  Alarmas: H3={'ON' if self._alarm_h3_override else 'AUTO'} H8={'ON' if self._alarm_h8_override else 'AUTO'}",
+                f"  Activos: {', '.join(activos) if activos else 'ninguno'}",
+                f"  Servo: {'ON' if self._servo_enabled else 'OFF'} pos={self._servo_pos} homed={self._servo_homed}",
+                f"  Sensores ON: {sensores or 'ninguno'}",
             ])
 
     # ------------------------------------------------------------------
-    # Callback de Modbus (lecturas y escrituras de la HMI)
+    # Callback de Modbus
     # ------------------------------------------------------------------
     async def plc_action_callback(self, fc: int, start_addr: int, addr: int,
                                   count: int, registers: list, set_values):
-        if fc == 2:  # Read Discrete Inputs
+        if fc == 2:
             with self._lock:
                 self._update_di(start_addr, addr, count, registers)
-        elif fc == 1:  # Read Coils
+        elif fc == 1:
             with self._lock:
                 self._update_coils(start_addr, addr, count, registers)
-        elif fc == 3:  # Read Holding Registers
+        elif fc == 3:
             with self._lock:
                 self._update_hr(start_addr, addr, count, registers)
-        elif fc in (5, 15):  # Write single/multiple coils
+        elif fc in (5, 15):
             with self._lock:
-                if set_values is None:  # confirmacion de pymodbus (no escribir)
+                if set_values is None:
                     return None
                 values = set_values if isinstance(set_values, list) else [set_values]
                 if fc == 5:
@@ -592,16 +714,16 @@ class SimulatedPLC:
                 else:
                     for i, v in enumerate(values):
                         self._coil_written[addr + i] = bool(v)
-        elif fc in (6, 16):  # Write single/multiple registers
+        elif fc in (6, 16):
             with self._lock:
-                if set_values is None:  # confirmacion de pymodbus (no escribir)
+                if set_values is None:
                     return None
                 values = set_values if isinstance(set_values, list) else [set_values]
                 if fc == 6:
-                    self._reg_written[addr] = values[0]
+                    self._reg_written[addr] = int(values[0])
                 else:
                     for i, v in enumerate(values):
-                        self._reg_written[addr + i] = v
+                        self._reg_written[addr + i] = int(v)
         return None
 
     @staticmethod
@@ -615,27 +737,8 @@ class SimulatedPLC:
                 registers[reg_idx] &= ~(1 << bit_idx)
 
     def _update_di(self, start_addr: int, addr: int, count: int, registers: list):
-        s8_addr = self._sensor_addrs.get("S8")
-        s23_addr = self._sensor_addrs.get("S23")
-        h3_addr = self._sensor_addrs.get("H3")
-        h8_addr = self._sensor_addrs.get("H8")
-
         for sensor_addr, value in self._discrete.items():
             self._set_bit(registers, sensor_addr, start_addr, value)
-
-        if h3_addr is not None:
-            if self._alarm_h3_override is not None:
-                value = self._alarm_h3_override
-            else:
-                value = bool(s8_addr and self._discrete.get(s8_addr, False))
-            self._set_bit(registers, h3_addr, start_addr, value)
-
-        if h8_addr is not None:
-            if self._alarm_h8_override is not None:
-                value = self._alarm_h8_override
-            else:
-                value = bool(s23_addr and not self._discrete.get(s23_addr, False))
-            self._set_bit(registers, h8_addr, start_addr, value)
 
     def _update_coils(self, start_addr: int, addr: int, count: int, registers: list):
         for coil_addr, value in self._coil_values.items():
@@ -706,7 +809,7 @@ def main() -> int:
     thread.start()
 
     print(f"Servidor Modbus TCP simulado en {ip}:{port} (perfil: {profile_name})")
-    print("Simula la rutina de plc/generic_main.st (AUTO, paso a paso, manual).")
+    print("Simula plc/ma1_main.il (2 ramas + servo independiente).")
     print("Ejecuta el HMI en otra terminal. Presiona Ctrl+C o 'q' para detener.")
     print("Comandos: e=estop, h3=toggle H3, h8=toggle H8, s=status, q=quit")
 

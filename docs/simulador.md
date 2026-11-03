@@ -2,8 +2,8 @@
 
 Servidor Modbus TCP que simula la **planta física** (actuadores → sensores con
 tiempos de carrera) y la **rutina del PLC** (dos máquinas de estado paralelas
-portadas de `plc/generic_main.st`). Permite probar el HMI completo — ciclo
-AUTO, paso a paso y forzado manual — sin PLC físico.
+portadas de `plc/ma1_main.il`, más el servo independiente). Permite probar el
+HMI completo — ciclo AUTO, paso a paso, forzado manual y servo — sin PLC físico.
 
 ---
 
@@ -68,15 +68,17 @@ Sección 7) y pulsa `BTN_STEP` para avanzar de paso en paso.
 │  SimulatedPLC (tests/run_simulator.py)                     │
 │                                                             │
 │  Rutina PLC (scan cada 100ms):                             │
-│    - Paso_Alambre / Paso_Pinza  (CASE del ST)             │
-│    - TON del ST (T_2T5, T_1T3, ... con PT reales)         │
-│    - Multiplexor  Yn = SEL(S_MANUAL, Auto_Yn, CMD_Yn)     │
+│    - Paso_Alambre / Paso_Pinza  (CASE del IL)              │
+│    - TON del IL (T_2T5, T_1T3, ... con PT reales)         │
+│    - Multiplexor  Yn = SEL(MANUAL, Auto_Yn, CMD_Yn)       │
+│    - Servo independiente (enable/home/move/jog/stop)      │
 │                                                             │
 │  Planta fisica:                                            │
 │    - _act_pos / _discrete / _active_timers                │
 │    - TRAVEL (tiempos), PLANT (sensores por posicion)      │
 │    - Y9 3 posiciones (S14/S10/S16)                        │
-│  _coil_written / _coil_values (escrituras del HMI)        │
+│  _reg_written / _reg_values (comandos %V del HMI)         │
+│  _coil_values (salidas fisicas)                           │
 │  plc_action_callback()  → intercepta Modbus (fc 1/2/3/4)  │
 └─────────────────────────────────────────────────────────────┘
                             ↓
@@ -99,16 +101,16 @@ Sección 7) y pulsa `BTN_STEP` para avanzar de paso en paso.
 
 ### Escrituras Interceptadas
 
-El simulador intercepta las escrituras de la HMI (fc 5, 15, 6, 16) y las
-interpreta según el tag:
+El simulador intercepta las escrituras de la HMI (fc 5, 15, 6, 16):
 
-- **Botones momentáneos** (se consumen): `CMD_START`/`S5_START` (addr 0),
-  `CMD_CYCLE_STOP`/`S3_STOP` (addr 1), `BTN_STEP` (addr 20).
-  `CMD_START` se refleja vía `_start_latch`: el botón se lee hasta que el ciclo
-  arranca.
-- **Modos**: `MODE_MANUAL` (addr 5), `MODE_STEP` (addr 6), `S4_CONTINUOUS`
-  (addr 8). Permanecen.
-- **Forzado manual**: `CMD_*` de cada actuador.
+- **Comandos de flanco** (se consumen y el PLC limpia el registro):
+  `CMD_START` (holding 100), `CMD_CYCLE_STOP` (101), `CMD_RESET` (102),
+  `BTN_STEP` (109), `ACK_ALARMS` (111), y los del servo (`CMD_HOME`, `CMD_MOVE`,
+  `CMD_STOP`, `CMD_RESET_FAULT`).
+- **Modos** (nivel): `MODE_MANUAL` (104), `MODE_STEP` (105), `S4_CONTINUOUS`
+  (107), `S2_SINGLE` (108).
+- **Forzado manual** (nivel): `CMD_Y*`/`CMD_M*` en holding 112..131.
+- **Servo** (nivel): `CMD_ENABLE` (135), `CMD_JOG_FWD/REV` (138/139).
 
 ### Flujo de Datos
 
@@ -125,10 +127,10 @@ HMI → read_discrete_inputs(14, count=1)
 
 ---
 
-## 3. Rutina del PLC (port de `generic_main.st`)
+## 3. Rutina del PLC (port de `ma1_main.il`)
 
 Son **dos máquinas de estado paralelas** dentro del mismo bloque automático
-(`IF NOT S_MANUAL THEN ...`):
+(`IF NOT MODE_MANUAL THEN ...`):
 
 ### Rama Alambre
 
@@ -253,7 +255,7 @@ Por defecto están en modo **AUTO** (calculadas desde los sensores). Cuando usas
 
 | Sensor | Valor | Descripción |
 |--------|-------|-------------|
-| S8  | ON  | Sensor de cerda/nylon |
+| S8  | OFF | Sensor de cerda/nylon (ON = alarma H3) |
 | S14 | ON  | Pinza abajo (home, Y9 en 0) |
 | S15 | ON  | Pinza retraída (home, Y11) |
 | S13 | ON  | Tijera abajo / cepillado cortado (home, Y7) |
@@ -270,12 +272,12 @@ Por defecto están en modo **AUTO** (calculadas desde los sensores). Cuando usas
 | Modo | Tag / Coil | Cómo se activa |
 |------|-----------|----------------|
 | Automático | `MODE_MANUAL` = False | Toggle de Modo en el HMI |
-| Manual (forzado) | `MODE_MANUAL` = True | Toggle de Modo; las salidas siguen `CMD_*` |
+| Manual (forzado) | `MODE_MANUAL` = 1 | Toggle de Modo; las salidas siguen `CMD_*` |
 | Paso a paso | `MODE_STEP` = True | Pestaña **Depuración** del HMI (no hay botón directo); avanzar con `BTN_STEP` |
 | Continuo | `S4_CONTINUOUS` = True | Pestaña Depuración; el ciclo se reinicia solo |
 
 Reset general: el ST resetea ambas ramas si `NOT S1_EMERGENCY_STOP` (E-Stop)
-o pulsan PARO, o `MODE_MANUAL` = True, o RESET (`CMD_PAUSE`).
+o pulsan PARO, o `MODE_MANUAL` = 1, o RESET (`CMD_RESET`).
 
 ---
 
@@ -324,7 +326,7 @@ Deberías ver `TEST RUTINA SIMULADOR PASADO CORRECTAMENTE`.
 |---------|-------------|
 | `tests/run_simulator.py` | Simulador completo (planta + rutina del PLC) |
 | `tests/test_routine_sim.py` | Pruebas de la rutina simulada |
-| `plc/generic_main.st` | Rutina Structured Text fuente (autoritativa) |
+| `plc/ma1_main.il` | Programa IL fuente (autoritativo) |
 | `docs/maquina_referencia.md` | Documentación de la máquina y actuadores |
 | `config/plc_profiles/generic_kinco.json` | Perfil con mapeo de tags Modbus |
 

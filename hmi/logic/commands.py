@@ -32,7 +32,9 @@ class CommandRouter:
 
     def step(self) -> None:
         self._write(tags.BTN_STEP, True)
-        self._write(tags.BTN_STEP, False)
+
+    def ack_alarms(self) -> None:
+        self._write(tags.ACK_ALARMS, True)
 
     def set_mode(self, manual: bool) -> None:
         self._write(tags.MODE_AUTO, not manual)
@@ -41,12 +43,20 @@ class CommandRouter:
     def set_continuous(self, active: bool) -> None:
         self._write(tags.S4_CONTINUOUS, active)
 
+    def set_step(self, active: bool) -> None:
+        self._write(tags.MODE_STEP, active)
+
     def set_debug(self, active: bool) -> None:
         self._write(tags.MODE_DEBUG, active)
 
     # --- Salidas forzadas (modo manual) ---
     def set_output(self, tag: str, state: bool) -> None:
         self._write(tag, state)
+
+    def clear_outputs(self) -> None:
+        """Apaga todos los CMD_* de las salidas de maquina."""
+        for tag, _ in tags.OUTPUTS:
+            self._write(tag, False)
 
     # --- Servo (control general) ---
     def servo_jog(self, direction: str, active: bool) -> None:
@@ -71,6 +81,9 @@ class CommandRouter:
 
     def servo_stop(self) -> None:
         self._pulse(tags.CMD_STOP)
+
+    def servo_reset_fault(self) -> None:
+        self._pulse(tags.CMD_RESET_FAULT)
 
     def servo_jog_test(self, direction: str, active: bool) -> None:
         tag = tags.CMD_JOG_FWD if direction == "fwd" else tags.CMD_JOG_REV
@@ -102,5 +115,5 @@ class CommandRouter:
         self._write(tags.SERVO_DIRC, value)
 
     def _pulse(self, tag: str) -> None:
+        """Escribe un 1; el PLC limpia el registro al aceptar el comando."""
         self._write(tag, True)
-        self._write(tag, False)

@@ -28,6 +28,8 @@ def main() -> int:
     ctrl.mode_changed.connect(modes.append)
 
     ctrl.set_connected(True)
+    assert (tags.MODE_MANUAL, True) in writes, "al conectar debe sincronizar MANUAL"
+    assert (tags.MODE_AUTO, False) in writes
 
     ctrl.update_data({tags.MODE_MANUAL: True, tags.PASO_ALAMBRE: 0,
                       tags.PASO_PINZA: 0})

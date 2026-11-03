@@ -13,11 +13,14 @@ de una **cepilladora / máscara brush ("Ma1")**. Se comunica con el PLC por
 **Modbus TCP**; el mapeo de variables es **configurable por perfil JSON**, así
 que cambiar de PLC no requiere tocar código.
 
-El PLC ejecuta una rutina en **Structured Text (ST)** con 2 máquinas de estado
+El PLC ejecuta una rutina en **IL (KincoBuilder)** con 2 máquinas de estado
 paralelas (rama Alambre y rama Pinza), sincronizadas, y un **multiplexor
-Auto/Manual** (`SEL(S_MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
+Auto/Manual** (`SEL(MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
+El servomotor es un **módulo independiente** que se puede controlar en cualquier
+momento, incluso con la rutina en marcha.
 
-- PLC objetivo: **Kinco K5s / K615S 16DT** (soportan ST + Modbus TCP).
+- PLC objetivo: **Kinco K615S-16DT + 3x K621-16DX + 3x K622S-16DT** (IL +
+  Modbus TCP).
 - Perfil activo: `generic_kinco`.
 - Idioma del código/comentarios: **español** (mantener esa convención).
 - Python 3.10+, `PySide6>=6.6`, `pymodbus>=3.6` (ver `requirements.txt`).
@@ -40,8 +43,10 @@ Auto/Manual** (`SEL(S_MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
 | `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
 | `config/app_config.json` | IP/puerto/`unit_id`/`timeout_ms` + polling + tamaño de pantalla. |
 | `config/hmi_state.json` | (runtime, gitignored) Último perfil seleccionado; si no existe, el HMI arranca sin perfil. |
-| `config/plc_profiles/generic_kinco.json` | **Perfil ACTIVO** (95 tags): mapeo simbólico→Modbus real. Tags clave: `MODE_AUTO`(4), `MODE_MANUAL`(5), `MODE_STEP`(6), `MODE_DEBUG`(7). |
-| `plc/generic_main.st` | Rutina ST de producción (2 ramas + mux Auto/Manual + alarmas). |
+| `config/plc_profiles/generic_kinco.json` | **Perfil ACTIVO** (118 tags): mapeo simbólico→Modbus real. Comandos HMI en holding; servo en `135..161`; pasos en `300/301`. |
+| `plc/ma1_main.il` | **Programa completo de producción** (IL, CRLF): 2 ramas + servo independiente + mux + alarmas. |
+| `docs/ma1_flujo.md` | **Referencia humana**: diagramas Mermaid, pseudocódigo, mapas I/O y `%V`. |
+| `plc/generic_main.st` / `plc/generic_main.il` | Versiones **legacy** (sin servo y con mapa viejo). No mantener. |
 | `tests/run_simulator.py` + `run_simulator.sh` | Simulador Modbus TCP con datos de demo (para probar sin PLC físico). |
 | `tests/test_adapter.py` | Test de escritura/lectura del adapter contra un simulador interno. |
 | `plc/test_io.il` | Programa PLC **minimo de prueba** (HMI<->PLC<->I/O fisica). CRLF. |
@@ -49,7 +54,7 @@ Auto/Manual** (`SEL(S_MANUAL, Auto_*, CMD_*)`) para forzar salidas desde el HMI.
 | `tests/test_io_hardware.py` | Prueba contra PLC fisico: `--hmi-to-plc`, `--plc-to-hmi`, `--scan`. |
 | `tests/test_servo_hardware.py` | Prueba de servo + descubrimiento M/V (`--scan`, `--enable`, `--move`, `--jog`). |
 | `tests/test_servo_sweep.py` | Barrido de frecuencia del servo (def. 30 kHz..40 kHz, paso 500 Hz; `--from/--to/--step` o `--freqs`) buscando el limite fiable; replica la secuencia JOG+/JOG- y reporta deltas de posicion. |
-| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos %M + parametros %V). 3 secciones navegables: Parametros, Control (estado + comandos) y **Barrido**. |
+| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos y parametros en `%V`). 3 secciones navegables: Parametros, Control (estado + comandos + reset fallo) y **Barrido**. |
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |
@@ -95,6 +100,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 │       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
 │  [ ] CONTINUO        │  ← solo AUTOMATIC
+│  [ ] PASO A PASO     │  ← solo AUTOMATIC
 │  [ ] DEBUG           │  ← solo MANUAL
 └─────────────────────┘
 ```
@@ -105,9 +111,9 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 |---------|------|-------------|
 | Depuracion por pasos | `manual_view` | Displays Paso Alambre/Pinza + botón PASO SIGUIENTE |
 | Servo | `servo_view` | Posicion/Jog/Velocidad del servomotor |
-| Test Servo | `servo_test_view` | Secciones Parametros/Control (estado + comandos)/**Barrido** (prueba plc `test_servo.il`) |
+| Test Servo | `servo_test_view` | Secciones Parametros/Control (estado + comandos)/**Barrido** (servo de `ma1_main.il`) |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
-| Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* |
+| Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |
 | Configuracion | `settings_view` | Perfil PLC, IP/puerto, test conexión |
 
 ---
@@ -135,19 +141,29 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 
 ---
 
-## 5. Coils de Control (Modos)
+## 5. Comandos de Control (Modos)
 
-| Tag | Address | Descripción |
+Los comandos del HMI van en **`%V` (holding)**, no en coils: en el K615S el
+área `%M` no se expone por Modbus TCP.
+
+| Tag | Holding | Descripción |
 |-----|---------|-------------|
-| `MODE_AUTO` | 4 | Activar modo automático |
-| `MODE_MANUAL` | 5 | Activar modo manual |
-| `MODE_STEP` | 6 | Modo paso a paso |
-| `MODE_DEBUG` | 7 | Flag de debug |
-| `S4_CONTINUOUS` | coil | Ciclo continuo |
-| `CMD_PAUSE` | coil | Reset/Pause |
-| `CMD_START` | coil | Inicio de ciclo |
-| `CMD_CYCLE_STOP` | coil | Paro de ciclo |
-| `BTN_STEP` | coil | Botón paso siguiente |
+| `CMD_START` | 100 | Inicio de ciclo |
+| `CMD_CYCLE_STOP` | 101 | Paro al final del ciclo |
+| `CMD_RESET` / `CMD_PAUSE` | 102 | Reset / paro inmediato |
+| `MODE_AUTO` | 103 | Activar modo automático |
+| `MODE_MANUAL` | 104 | Activar modo manual |
+| `MODE_STEP` | 105 | Modo paso a paso |
+| `MODE_DEBUG` | 106 | Flag de debug |
+| `S4_CONTINUOUS` | 107 | Ciclo continuo |
+| `S2_SINGLE` | 108 | Ciclo único |
+| `BTN_STEP` | 109 | Botón paso siguiente |
+| `CMD_ESTOP` | 110 | Paro de emergencia HMI (1 = activo) |
+| `ACK_ALARMS` | 111 | Reconocer alarmas |
+
+> Los comandos de flanco (START, STOP, RESET, BTN_STEP, HOME, MOVE, STOP,
+> RESET_FAULT, ACK) los limpia el PLC después de aceptarlos. El HMI solo
+> escribe `1`.
 
 ### Lógica del ModeToggle
 
@@ -171,8 +187,13 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 
 | Sensor | Tag | Descripción |
 |--------|-----|-------------|
-| H3 | `H3` (discrete_input, addr 1200) | Falta Nylon Alarma |
-| H8 | `H8` (discrete_input, addr 1201) | Alarma Presion Baja |
+| H3 | `H3` (holding, addr 311) | Falta Nylon Alarma (`S8`) |
+| H8 | `H8` (holding, addr 310) | Alarma Presion Baja (`NOT S23`) |
+| Servo | `SERVO_FAULT` (holding, addr 312) | Fallo del servomotor |
+| Paso | `STEP_TIMEOUT` (holding, addr 314) | Paso bloqueado > 10 s |
+
+> Cualquier alarma para la rutina y enclava hasta RESET/ACK. El botón
+> "Limpiar" de la barra envía `ACK_ALARMS` al PLC.
 
 ---
 
@@ -183,27 +204,29 @@ Hay que tocar archivos en este orden:
 
 1. **`config/plc_profiles/generic_kinco.json`** — dentro de `"tags"` añade:
    ```json
-   "Y25": { "type": "coil", "address": <libre>, "description": "Cachador atras" }
+   "Y26": { "type": "coil", "address": <libre>, "description": "Salida nueva" }
    ```
-   Tipos válidos: `coil` (salidas/forzados/botones), `discrete_input` (sensores),
-   `holding_register` (estados como `Paso_Alambre`), `input_register` (solo lectura).
+   Tipos válidos: `coil` (salidas físicas), `discrete_input` (sensores),
+   `holding_register` (comandos HMI, parámetros y estado).
+   Recuerda: **los comandos del HMI van en holding**, no en coils.
 
-2. **Si es salida física forzable manualmente**: añade también su memoria de
-   forzado, p. ej. `"CMD_Y25": { "type": "coil", "address": <libre>, "description": "Forzado manual Y25" }`.
+2. **Si es salida física forzable manualmente**: añade su comando en `%V`
+   (holding), p. ej. `"CMD_Y26": { "type": "holding_register", "address": <libre> }`.
+   El PLC debe copiarlo a `%M` y meterlo en el multiplexor.
 
 3. **Si debe verse en Actuadores**: añade la entrada a `OUTPUTS` en
    `hmi/logic/tags.py` (formato `("CMD_Yx", "Yx Etiqueta")`).
 
-4. **Documenta**: añade la fila en `docs/modbus_generic_map.md` (tabla de salidas
-   o sensores).
+4. **Documenta**: añade la fila en `docs/modbus_generic_map.md` y
+   `docs/IO-PLC.csv`.
 
-5. **Si aplica al PLC**: declara la variable en `plc/generic_main.st` (bloque
-   `VAR`) y, si es salida forzable, agrega al multiplexor:
-   `Yx := SEL(S_MANUAL, Auto_Yx, CMD_Yx);`
+5. **Si aplica al PLC**: añade la lógica en `plc/ma1_main.il` (bloque de
+   auto, mux y copia a `%Q`). Actualiza `docs/ma1_flujo.md`.
 
-> **Regla de direcciones**: usa direcciones libres. Los `CMD_Y*` están ~100–123
-> (memorias de forzado), las salidas físicas `Y*` ~1000–1023, motores `M*` ~200/1100,
-> alarmas `H*` ~1200. Verifica en el JSON qué direcciones ya están ocupadas.
+> **Regla de direcciones**: usa direcciones libres. Comandos HMI en holding
+> `100+`; servo en `135..161`; pasos/estado en `300+`; alarmas en `310+`.
+> Salidas físicas en coils `%Q` (0..55); sensores en discrete `%I` (0..55).
+> Verifica en el JSON qué direcciones ya están ocupadas.
 
 ---
 
@@ -233,18 +256,20 @@ Pasos exactos (modelo: `outputs_debug_view.py`):
 ## 9. Convenciones importantes
 
 - **Nombres simbólicos, nunca direcciones hardcodeadas.**
-- Salidas se fuerzan escribiendo coils `CMD_*`; el PLC combina con
-  `SEL(S_MANUAL, Auto_*, CMD_*)`.
-- Sensores reales: `S8`–`S23` (discrete inputs). Botonera: `S5_START`, `S3_STOP`,
-  `S1_EMERGENCY_STOP`, `S_MANUAL`, `S_STEP_BY_STEP`, `BTN_STEP`.
-- Registros de estado: `Paso_Alambre`, `Paso_Pinza` (holding registers).
-- ST: memorias automáticas `Auto_*`, forzado manual `CMD_*`, salidas físicas `Y*`/`M*`,
-  alarmas `H8`, `H3`.
+- Los comandos del HMI van en **`%V` (holding)**; el PLC los decodifica a `%M`.
+  El forzado manual se escribe en `CMD_*` (holding) y el PLC combina con
+  `SEL(MANUAL, Auto_*, CMD_*)`.
+- Sensores reales: `S8`–`S23` (discrete inputs). E-stop físico: `I0.2`.
+  Botonera/modos: comandos `%V` (`CMD_START`, `MODE_MANUAL`, `BTN_STEP`, ...).
+- Registros de estado: `Paso_Alambre` (holding 300), `Paso_Pinza` (301),
+  `MACHINE_STATE` (302).
+- IL: memorias automáticas `Auto_*`, forzado manual `CMD_*`, salidas físicas
+  `Y*`/`M*`, alarmas `H8`/`H3`.
 - `CMD_Y5` (depuración, "sale pinza") y `CMD_Y9` (producción, "sube/baja pinza")
   **coexisten** en el perfil — no los confundas.
 - Comentarios en código **en español**.
-- `plc/generic_main.st` es la **fuente de producción**; `docs/maquina_referencia.md`
-  es solo referencia (contiene las tablas de pasos retiradas).
+- **`plc/ma1_main.il` es la fuente de producción**. `docs/ma1_flujo.md` es la
+  referencia legible (diagramas + pseudocódigo). No se mantiene ST.
 
 ---
 
@@ -279,7 +304,17 @@ Pasos exactos (modelo: `outputs_debug_view.py`):
 - El perfil por defecto es **ninguno** (no conecta hasta elegirlo); el último se
   guarda en `config/hmi_state.json` (gitignored).
 - No hardcodear direcciones Modbus en el HMI; todo debe pasar por el perfil JSON.
-- Al forzar salidas (modo manual) recuerda que se requiere `S_MANUAL = ON` en el PLC.
+- En el K615S **`%M` no se expone por Modbus TCP**: los comandos del HMI van
+  en `%V` (holding). No los pongas en coils.
+- Al forzar salidas (modo manual) recuerda que se requiere `MODE_MANUAL = 1`
+  (holding 104) y que el PLC debe estar en RESET.
+- En **MANUAL** las alarmas no bloquean el forzado: solo el E-stop. La rutina
+  sigue parada por alarma, pero puedes mover valvulas/motores para diagnosticar.
+- **Actuadores** muestra el comando (`CMD_*`) y un LED **REAL** con la salida
+  fisica (`Y*`/`M*`). Al entrar en manual se limpian los `CMD_*`; el boton
+  **APAGAR SALIDAS** tambien los pone a 0.
+- La fórmula de holding es `100 + %VW/2`; no uses el número de `%VW` como
+  dirección Modbus (p. ej. `VW400` es holding **300**, no 400).
 - No edites `hmi/comms/plc_adapter.py` salvo que cambies el protocolo de comunicación.
 - Al añadir tags, verifica que las direcciones no colisionen con las existentes.
 - El simulador reporta avisos de deprecación de pymodbus en el log: son inofensivos.

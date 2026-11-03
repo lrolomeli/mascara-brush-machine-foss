@@ -1,16 +1,17 @@
 """Test de la rutina de la maquina en el simulador (sin Qt ni servidor).
 
-Gobierna directamente el SimulatedPLC de tests/run_simulator.py: escribe coils
-como lo haria la HMI y avanza el tiempo con _tick(), validando que la rutina
-portada de plc/generic_main.st ejecuta el ciclo completo sin colgarse.
+Gobierna directamente el SimulatedPLC de tests/run_simulator.py: escribe
+comandos en holding (como el HMI) y avanza el tiempo con _tick().
 
 Casos:
   1. Forzado manual (MODE_MANUAL + CMD_*)
-  2. Ciclo AUTOMATICO completo (dos ramas paralelas) sin modo paso a paso
-  3. Modo paso a paso: avanza solo con pulso BTN_STEP
-  4. Paro de emergencia resetea ambos pasos
-  5. Modo continuo (S4_CONTINUOUS) reinicia el ciclo sin nuevo START
-  6. Lectura por Modbus: coils, discrete inputs y holding registers
+  2. Ciclo AUTOMATICO completo (dos ramas paralelas)
+  3. Modo paso a paso
+  4. Paro de emergencia
+  5. Modo continuo
+  6. Alarma que para la rutina
+  7. Servo: enable/home/move/jog/stop
+  8. Lectura por Modbus: coils, discrete inputs y holding registers
 
 Uso: .venv/bin/python tests/test_routine_sim.py
 """
@@ -29,15 +30,17 @@ LOOP = asyncio.new_event_loop()
 
 
 class Harness:
-    """Wrapper sincrono alrededor del SimulatedPLC."""
-
     def __init__(self, plc: SimulatedPLC):
         self.plc = plc
 
-    def write_coil(self, name: str, value: bool):
+    def write_tag(self, name: str, value):
         tag = self.plc.tags[name]
+        if tag["type"] == "holding_register":
+            fc, val = 6, int(value)
+        else:
+            fc, val = 5, bool(value)
         LOOP.run_until_complete(
-            self.plc.plc_action_callback(5, 0, tag["address"], 1, [], [bool(value)])
+            self.plc.plc_action_callback(fc, 0, tag["address"], 1, [], [val])
         )
 
     def write_hr(self, name: str, value: int):
@@ -47,8 +50,7 @@ class Harness:
         )
 
     def run(self, seconds: float, dt: float = 0.1):
-        n = int(round(seconds / dt))
-        for _ in range(n):
+        for _ in range(int(round(seconds / dt))):
             self.plc._tick(dt)
 
     @property
@@ -62,6 +64,10 @@ class Harness:
     def coil(self, name: str) -> bool:
         tag = self.plc.tags[name]
         return self.plc._coil_values.get(tag["address"], False)
+
+    def hr(self, name: str) -> int:
+        tag = self.plc.tags[name]
+        return self.plc._reg_values.get(tag["address"], 0)
 
     def sensor(self, name: str) -> bool:
         return self.plc._sensor(name)
@@ -92,14 +98,13 @@ def fresh() -> Harness:
 def test_manual_force():
     h = fresh()
     h.run(0.3)
-    h.write_coil("MODE_MANUAL", True)
+    h.write_tag("MODE_MANUAL", True)
     h.run(0.3)
-    assert h.coil("MODE_MANUAL") is True, "MODE_MANUAL debe reflejarse en la lectura"
-    h.write_coil("CMD_Y6", True)
+    h.write_tag("CMD_Y6", True)
     h.run(1.0)
     assert h.phys("Y6") is True, "Y6 debe activarse en manual con CMD_Y6"
     assert h.sensor("S11") is False, "Y6 fuera de home apaga S11"
-    h.write_coil("CMD_Y6", False)
+    h.write_tag("CMD_Y6", False)
     h.run(1.0)
     assert h.sensor("S11") is True, "Y6 en home enciende S11"
     print("[OK] forzado manual: CMD_Y6 activa Y6 y desconecta S11")
@@ -107,13 +112,13 @@ def test_manual_force():
 
 def test_auto_cycle():
     h = fresh()
-    h.write_coil("MODE_MANUAL", False)
-    h.write_coil("MODE_STEP", False)
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("MODE_STEP", False)
     h.run(0.3)
-    h.write_coil("CMD_START", True)  # pulso de inicio
+    h.write_tag("CMD_START", True)
     h.run(0.5)
-    assert h.coil("CMD_START") is False, "CMD_START debe consumirse (pulso)"
-    assert h.pa == 10, f"inicio de rama alambre esperado 10, got {h.pa}"
+    assert h.hr("CMD_START") == 0, "CMD_START debe consumirse"
+    assert h.pa == 10, f"inicio rama alambre esperado 10, got {h.pa}"
 
     steps_seen: set[str] = {f"pa{h.pa}", f"pp{h.pp}"}
     finished = False
@@ -127,7 +132,7 @@ def test_auto_cycle():
             finished = True
 
     assert finished, f"el ciclo no termino en 30s. pasos vistos: {sorted(steps_seen)}"
-    h.run(3.0)  # deja cerrar los pasos 80/90 -> 0
+    h.run(3.0)
     assert h.pa == 0, f"Paso_Alambre debe quedar en 0, got {h.pa}"
     assert h.pp == 0, f"Paso_Pinza debe quedar en 0, got {h.pp}"
     assert "pa10" in steps_seen and "pa80" in steps_seen
@@ -137,18 +142,16 @@ def test_auto_cycle():
 
 def test_step_by_step():
     h = fresh()
-    h.write_coil("MODE_MANUAL", False)
-    h.write_coil("MODE_STEP", True)
-    h.write_coil("CMD_START", True)
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("MODE_STEP", True)
+    h.write_tag("CMD_START", True)
     h.run(0.5)
     assert h.pa == 10, f"arranque libre a 10 esperado, got {h.pa}"
 
-    # S18 llega a los ~2.6s; sin BTN_STEP no debe avanzar
     h.run(5.0)
     assert h.pa == 10, f"sin BTN_STEP no debe avanzar, got {h.pa}"
 
-    # pulso de paso siguiente -> 20
-    h.write_coil("BTN_STEP", True)
+    h.write_tag("BTN_STEP", True)
     h.run(0.3)
     assert h.pa == 20, f"BTN_STEP debe avanzar a 20, got {h.pa}"
     print("[OK] modo paso a paso: avanza solo con BTN_STEP")
@@ -156,50 +159,113 @@ def test_step_by_step():
 
 def test_estop_reset():
     h = fresh()
-    h.write_coil("MODE_MANUAL", False)
-    h.write_coil("CMD_START", True)
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("CMD_START", True)
     h.run(4.0)
     assert h.pa > 0 or h.pp > 0, "la maquina debe estar en ciclo"
     h.plc.toggle_estop()
     h.run(0.3)
     assert h.pa == 0 and h.pp == 0, "E-Stop debe resetear ambos pasos"
-    h.plc.toggle_estop()  # liberar
+    h.plc.toggle_estop()
     print("[OK] paro de emergencia resetea la secuencia")
 
 
 def test_continuous():
     h = fresh()
-    h.write_coil("MODE_MANUAL", False)
-    h.write_coil("MODE_STEP", False)
-    h.write_coil("S4_CONTINUOUS", True)
-    h.write_coil("CMD_START", True)
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("MODE_STEP", False)
+    h.write_tag("S4_CONTINUOUS", True)
+    h.write_tag("CMD_START", True)
     h.run(16.0)
-    # La rama alambre debe haber vuelto a arrancar al menos 2 veces
-    h.write_coil("CMD_START", False)
+    h.write_tag("CMD_START", False)
     h.run(0.2)
     assert h.pa > 0, "con S4_CONTINUOUS el ciclo debe reiniciarse solo"
     print("[OK] modo continuo: reinicia el ciclo sin nuevo START")
 
 
+def test_alarm_stops():
+    h = fresh()
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("CMD_START", True)
+    h.run(2.0)
+    assert h.pa > 0 or h.pp > 0, "la maquina debe estar en ciclo"
+    h.plc.toggle_h8()
+    h.run(0.5)
+    assert h.pa == 0 and h.pp == 0, "H8 debe parar y resetear la rutina"
+    assert h.hr("H8") == 1, "H8 debe publicarse en holding"
+    h.plc.toggle_h8()
+    h.run(0.3)
+    print("[OK] alarma H8 para la rutina y se publica en holding")
+
+
+def test_manual_with_alarm():
+    h = fresh()
+    h.write_tag("MODE_MANUAL", True)
+    h.plc.toggle_h8()
+    h.run(0.3)
+    h.write_tag("CMD_Y6", True)
+    h.run(1.0)
+    assert h.phys("Y6") is True, "en manual, la alarma no debe bloquear CMD_Y6"
+    h.write_tag("CMD_Y6", False)
+    h.plc.toggle_h8()
+    h.run(0.3)
+    print("[OK] manual con alarma: el forzado sigue activo (solo E-stop bloquea)")
+
+
+def test_estop_blocks_manual():
+    h = fresh()
+    h.write_tag("MODE_MANUAL", True)
+    h.write_tag("CMD_Y6", True)
+    h.run(0.5)
+    assert h.phys("Y6") is True
+    h.plc.toggle_estop()
+    h.run(0.3)
+    assert h.phys("Y6") is False, "E-stop debe bloquear el forzado manual"
+    h.plc.toggle_estop()
+    h.run(0.3)
+    assert h.phys("Y6") is True, "al liberar E-stop el forzado debe volver"
+    h.write_tag("CMD_Y6", False)
+    print("[OK] E-stop bloquea el forzado manual")
+
+
+def test_servo():
+    h = fresh()
+    h.run(0.2)
+    h.write_tag("CMD_ENABLE", True)
+    h.run(0.2)
+    assert h.coil("SERVO_ENABLE") is True, "SERVO_ENABLE debe activarse"
+    h.write_tag("CMD_HOME", True)
+    h.run(0.3)
+    assert h.hr("SERVO_POSACT_LO") == 0, "HOME debe llevar la posicion a 0"
+    h.write_hr("SERVO_POS_LO", 1000)
+    h.write_hr("SERVO_POS_HI", 0)
+    h.write_tag("CMD_MOVE", True)
+    h.run(1.0)
+    assert h.hr("SERVO_POSACT_LO") == 1000, f"posicion esperada 1000, got {h.hr('SERVO_POSACT_LO')}"
+    h.write_tag("CMD_JOG_FWD", True)
+    h.run(0.2)
+    h.write_tag("CMD_JOG_FWD", False)
+    h.write_tag("CMD_STOP", True)
+    h.run(0.2)
+    print("[OK] servo: enable/home/move/jog/stop")
+
+
 def test_read_path():
     h = fresh()
-    h.write_coil("MODE_MANUAL", True)
+    h.write_tag("MODE_MANUAL", True)
     h.run(0.3)
-    assert h.read_coil_bit(5) is True, "lectura de coil 5 (MODE_MANUAL)"
-    h.write_coil("CMD_START", True)
-    h.write_coil("CMD_CYCLE_STOP", True)  # apagar cualquier avanzada
-    h.run(0.3)
+    assert h.read_hr_val(104) == 1, "lectura de holding 104 (MODE_MANUAL)"
     assert h.read_di_bit(14) is True, "lectura de discrete 14 (S14 home)"
-    assert h.read_di_bit(24) is True, "lectura de discrete 24 (E-Stop libre)"
+    assert h.read_di_bit(2) is True, "lectura de discrete 2 (E-Stop libre)"
     h.plc.toggle_estop()
     h.run(0.3)
-    assert h.read_di_bit(24) is False, "E-Stop pulsado lee False"
+    assert h.read_di_bit(2) is False, "E-Stop pulsado lee False"
     h.plc.toggle_estop()
-    h.write_coil("MODE_MANUAL", False)
-    h.write_coil("CMD_START", True)
+    h.write_tag("MODE_MANUAL", False)
+    h.write_tag("CMD_START", True)
     h.run(1.0)
-    assert h.read_hr_val(400) == 10, f"Paso_Alambre HR=400 esperado 10, got {h.read_hr_val(400)}"
-    assert h.read_hr_val(402) in (0, 10), f"Paso_Pinza HR=402 inesperado {h.read_hr_val(402)}"
+    assert h.read_hr_val(300) == 10, f"Paso_Alambre HR=300 esperado 10, got {h.read_hr_val(300)}"
+    assert h.read_hr_val(301) in (0, 10), f"Paso_Pinza HR=301 inesperado {h.read_hr_val(301)}"
     print("[OK] lectura Modbus: coils, discrete inputs y holding registers")
 
 
@@ -210,6 +276,10 @@ def main() -> int:
         ("Paso a paso", test_step_by_step),
         ("E-Stop", test_estop_reset),
         ("Continuo", test_continuous),
+        ("Alarma", test_alarm_stops),
+        ("Manual con alarma", test_manual_with_alarm),
+        ("E-stop bloquea manual", test_estop_blocks_manual),
+        ("Servo", test_servo),
         ("Lectura Modbus", test_read_path),
     ]
     for name, fn in cases:

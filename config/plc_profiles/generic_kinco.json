@@ -1,482 +1,597 @@
 {
-    "name": "Kinco (Genérico ST)",
-    "description": "Mapeo generico de PLC Kinco (K5s/K615S, Structured Text) de la maquina Ma1 - Cepilladora/Mascara Brush",
-    "notes": "Perfil real de la maquina, independiente del modelo de PLC Kinco (p.ej. K5s, K615S 16DT). Incluye tags abstractos del HMI (CMD_*, SERVO_*) y tags reales del PLC (S*, Y*, M*, CMD_Y*). El multiplexor SEL(S_MANUAL, Auto_*, CMD_*) selecciona automatico o forzado manual.",
+    "name": "Kinco Ma1 (K615S + K621/K622)",
+    "description": "Mapa de produccion de la maquina Ma1: servo en CPU (Q0.0/Q0.2/Q0.3), valvulas en K622S, sensores en K621, comandos del HMI en %V (holding).",
+    "notes": "Mapa confirmado en K615S-16DT: coils = %Q desde 0; discrete = %I desde 0; holding = 100 + %VW/2. El area %M NO se expone por Modbus TCP: todos los comandos del HMI van en %V. La CPU (transistores) se reserva para el servo; valvulas y motores van en los modulos de salida a rele. Confirmar en KincoBuilder el direccionamiento de los modulos 2 y 3 (Q3.x..Q6.x / I3.x..I6.x).",
     "tags": {
         "CMD_START": {
-            "type": "coil",
-            "address": 0,
-            "description": "HMI -> Boton Arranque (equivalente S5_START)"
+            "type": "holding_register",
+            "address": 100,
+            "description": "HMI -> Arranque de ciclo (%VW0)"
         },
         "CMD_CYCLE_STOP": {
-            "type": "coil",
-            "address": 1,
-            "description": "HMI -> Paro fin de ciclo (equivalente S3_STOP)"
+            "type": "holding_register",
+            "address": 101,
+            "description": "HMI -> Paro al final del ciclo (%VW2)"
+        },
+        "CMD_RESET": {
+            "type": "holding_register",
+            "address": 102,
+            "description": "HMI -> Reset / paro inmediato (%VW4)"
         },
         "CMD_PAUSE": {
-            "type": "coil",
-            "address": 2,
-            "description": "HMI -> Pausa (reservado)"
-        },
-        "CMD_ESTOP": {
-            "type": "coil",
-            "address": 3,
-            "description": "HMI -> Paro de emergencia (equivalente S1_EMERGENCY_STOP NC)"
+            "type": "holding_register",
+            "address": 102,
+            "description": "Alias de reset (compatibilidad HMI)"
         },
         "MODE_AUTO": {
-            "type": "coil",
-            "address": 4,
-            "description": "HMI -> Modo automatico"
+            "type": "holding_register",
+            "address": 103,
+            "description": "HMI -> Modo automatico (%VW6)"
         },
         "MODE_MANUAL": {
-            "type": "coil",
-            "address": 5,
-            "description": "HMI -> Modo manual (S_MANUAL)"
+            "type": "holding_register",
+            "address": 104,
+            "description": "HMI -> Modo manual (%VW8)"
         },
         "MODE_STEP": {
-            "type": "coil",
-            "address": 6,
-            "description": "HMI -> Modo paso a paso (S_STEP_BY_STEP)"
+            "type": "holding_register",
+            "address": 105,
+            "description": "HMI -> Modo paso a paso (%VW10)"
         },
         "MODE_DEBUG": {
-            "type": "coil",
-            "address": 7,
-            "description": "HMI -> Modo depuracion"
-        },
-        "S_MANUAL": {
-            "type": "coil",
-            "address": 5,
-            "description": "Selector modo manual Fisico"
-        },
-        "S_STEP_BY_STEP": {
-            "type": "coil",
-            "address": 6,
-            "description": "Selector paso a paso Fisico"
-        },
-        "BTN_STEP": {
-            "type": "coil",
-            "address": 20,
-            "description": "Boton avance de paso"
-        },
-        "S5_START": {
-            "type": "coil",
-            "address": 0,
-            "description": "Boton START fisico S5"
-        },
-        "S3_STOP": {
-            "type": "coil",
-            "address": 1,
-            "description": "Boton STOP fisico S3"
+            "type": "holding_register",
+            "address": 106,
+            "description": "HMI -> Flag de depuracion (%VW12)"
         },
         "S4_CONTINUOUS": {
-            "type": "coil",
-            "address": 8,
-            "description": "Selector ciclo continuo S4"
+            "type": "holding_register",
+            "address": 107,
+            "description": "HMI -> Ciclo continuo (%VW14)"
         },
         "S2_SINGLE": {
-            "type": "coil",
-            "address": 9,
-            "description": "Selector ciclo unico S2"
+            "type": "holding_register",
+            "address": 108,
+            "description": "HMI -> Ciclo unico (%VW16)"
         },
-        "SENSOR_1": {
-            "type": "discrete_input",
-            "address": 8,
-            "description": "HMI -> Sensor generico 1 (S8 cerda)"
+        "BTN_STEP": {
+            "type": "holding_register",
+            "address": 109,
+            "description": "HMI -> Avance de paso (%VW18)"
         },
-        "SENSOR_2": {
-            "type": "discrete_input",
-            "address": 23,
-            "description": "HMI -> Sensor generico 2 (S23 presion)"
+        "CMD_ESTOP": {
+            "type": "holding_register",
+            "address": 110,
+            "description": "HMI -> Paro de emergencia (1 = activo) (%VW20)"
+        },
+        "ACK_ALARMS": {
+            "type": "holding_register",
+            "address": 111,
+            "description": "HMI -> Reconocer alarmas (%VW22)"
+        },
+        "S5_START": {
+            "type": "holding_register",
+            "address": 100,
+            "description": "Alias de CMD_START"
+        },
+        "S3_STOP": {
+            "type": "holding_register",
+            "address": 101,
+            "description": "Alias de CMD_CYCLE_STOP"
+        },
+        "S_MANUAL": {
+            "type": "holding_register",
+            "address": 104,
+            "description": "Alias de MODE_MANUAL"
+        },
+        "S_STEP_BY_STEP": {
+            "type": "holding_register",
+            "address": 105,
+            "description": "Alias de MODE_STEP"
+        },
+        "CMD_Y1": {
+            "type": "holding_register",
+            "address": 112,
+            "description": "Forzado manual Y1 orientadores (%VW24)"
+        },
+        "CMD_Y3": {
+            "type": "holding_register",
+            "address": 113,
+            "description": "Forzado manual Y3 chucks (%VW26)"
+        },
+        "CMD_Y5": {
+            "type": "holding_register",
+            "address": 114,
+            "description": "Forzado manual Y5 sale pinza (%VW28)"
+        },
+        "CMD_Y6": {
+            "type": "holding_register",
+            "address": 115,
+            "description": "Forzado manual Y6 cabezal rasurado (%VW30)"
+        },
+        "CMD_Y7": {
+            "type": "holding_register",
+            "address": 116,
+            "description": "Forzado manual Y7 tijera (%VW32)"
+        },
+        "CMD_Y8": {
+            "type": "holding_register",
+            "address": 117,
+            "description": "Forzado manual Y8 abre/cierra tijera (%VW34)"
+        },
+        "CMD_Y9": {
+            "type": "holding_register",
+            "address": 118,
+            "description": "Forzado manual Y9 sube/baja pinza (%VW36)"
+        },
+        "CMD_Y10": {
+            "type": "holding_register",
+            "address": 119,
+            "description": "Forzado manual Y10 abre/cierra pinza (%VW38)"
+        },
+        "CMD_Y11": {
+            "type": "holding_register",
+            "address": 120,
+            "description": "Forzado manual Y11 centrar pinza (%VW40)"
+        },
+        "CMD_Y12": {
+            "type": "holding_register",
+            "address": 121,
+            "description": "Forzado manual Y12 meter/sacar pinza (%VW42)"
+        },
+        "CMD_Y14": {
+            "type": "holding_register",
+            "address": 122,
+            "description": "Forzado manual Y14 rasador (%VW44)"
+        },
+        "CMD_Y15": {
+            "type": "holding_register",
+            "address": 123,
+            "description": "Forzado manual Y15 peine/dobladora (%VW46)"
+        },
+        "CMD_Y16": {
+            "type": "holding_register",
+            "address": 124,
+            "description": "Forzado manual Y16 lengueta (%VW48)"
+        },
+        "CMD_Y17": {
+            "type": "holding_register",
+            "address": 125,
+            "description": "Forzado manual Y17 cizalla alambre (%VW50)"
+        },
+        "CMD_Y18": {
+            "type": "holding_register",
+            "address": 126,
+            "description": "Forzado manual Y18 empujar alambre (%VW52)"
+        },
+        "CMD_Y24": {
+            "type": "holding_register",
+            "address": 127,
+            "description": "Forzado manual Y24 cachador (%VW54)"
+        },
+        "CMD_Y25": {
+            "type": "holding_register",
+            "address": 128,
+            "description": "Forzado manual Y25 cachador atras (%VW56)"
+        },
+        "CMD_M1": {
+            "type": "holding_register",
+            "address": 129,
+            "description": "Forzado manual M1 retorcido (%VW58)"
+        },
+        "CMD_M2": {
+            "type": "holding_register",
+            "address": 130,
+            "description": "Forzado manual M2 rasurado (%VW60)"
+        },
+        "CMD_M3": {
+            "type": "holding_register",
+            "address": 131,
+            "description": "Forzado manual M3 aspirado (%VW62)"
         },
         "S8": {
             "type": "discrete_input",
             "address": 8,
-            "description": "Sensor de cerda/nylon"
+            "description": "Sensor de cerda/nylon (I1.0)"
         },
         "S9": {
             "type": "discrete_input",
             "address": 9,
-            "description": "Sensor orientador/fin de alambre"
+            "description": "Sensor orientador/fin de alambre (I1.1)"
         },
         "S10": {
             "type": "discrete_input",
             "address": 10,
-            "description": "Sensor pinza posicionada"
+            "description": "Sensor pinza posicionada (I1.2)"
         },
         "S11": {
             "type": "discrete_input",
             "address": 11,
-            "description": "Sensor rasurador listo"
+            "description": "Sensor rasurador listo (I1.3)"
         },
         "S12": {
             "type": "discrete_input",
             "address": 12,
-            "description": "Sensor tijera arriba"
+            "description": "Sensor tijera arriba (I1.4)"
         },
         "S13": {
             "type": "discrete_input",
             "address": 13,
-            "description": "Sensor cepillo cortado"
+            "description": "Sensor cepillo cortado (I1.5)"
         },
         "S14": {
             "type": "discrete_input",
             "address": 14,
-            "description": "Sensor pinza abajo"
+            "description": "Sensor pinza abajo (I1.6)"
         },
         "S15": {
             "type": "discrete_input",
             "address": 15,
-            "description": "Sensor pinza fuera"
+            "description": "Sensor pinza fuera (I1.7)"
         },
         "S16": {
             "type": "discrete_input",
             "address": 16,
-            "description": "Sensor pinza arriba"
+            "description": "Sensor pinza arriba (I2.0)"
         },
         "S17": {
             "type": "discrete_input",
             "address": 17,
-            "description": "Sensor pinza adentro"
+            "description": "Sensor pinza adentro (I2.1)"
         },
         "S18": {
             "type": "discrete_input",
             "address": 18,
-            "description": "Sensor cuchilla/dobla alambre"
+            "description": "Sensor cuchilla/dobla alambre (I2.2)"
         },
         "S19": {
             "type": "discrete_input",
             "address": 19,
-            "description": "Sensor regresa dobla alambre"
+            "description": "Sensor regresa dobla alambre (I2.3)"
         },
         "S20": {
             "type": "discrete_input",
             "address": 20,
-            "description": "Sensor lengueta final carrera"
+            "description": "Sensor lengueta final de carrera (I2.4)"
         },
         "S21": {
             "type": "discrete_input",
             "address": 21,
-            "description": "Sensor peine/fin alambre atras"
+            "description": "Sensor peine/fin alambre atras (I2.5)"
         },
         "S22": {
             "type": "discrete_input",
             "address": 22,
-            "description": "Sensor empuja alambre adelante"
+            "description": "Sensor empuja alambre adelante (I2.6)"
         },
         "S23": {
             "type": "discrete_input",
-            "address": 23,
-            "description": "Sensor presion neumatica I0.3"
+            "address": 3,
+            "description": "Sensor presion neumatica (I0.3)"
         },
         "S1_EMERGENCY_STOP": {
             "type": "discrete_input",
-            "address": 24,
-            "description": "Paro emergencia fisico I0.2 (NC). El IL lo usa como %M0.3 (=CMD_ESTOP coil 3); pendiente espejo %I0.2 -> %M0.3"
+            "address": 2,
+            "description": "Paro de emergencia fisico NC (I0.2; 1 = libre)"
         },
-        "CMD_Y1": {
-            "type": "coil",
-            "address": 100,
-            "description": "Forzado manual Y1 orientadores"
+        "SENSOR_1": {
+            "type": "discrete_input",
+            "address": 8,
+            "description": "Alias de S8"
         },
-        "CMD_Y3": {
-            "type": "coil",
-            "address": 102,
-            "description": "Forzado manual Y3 chucks"
+        "SENSOR_2": {
+            "type": "discrete_input",
+            "address": 3,
+            "description": "Alias de S23"
         },
-        "CMD_Y5": {
-            "type": "coil",
-            "address": 104,
-            "description": "Forzado manual Y5 sale pinza"
+        "IN_POSITION": {
+            "type": "discrete_input",
+            "address": 0,
+            "description": "Servo in-position (I0.0)"
         },
-        "CMD_Y6": {
-            "type": "coil",
-            "address": 105,
-            "description": "Forzado manual Y6 cabezal rasurado"
-        },
-        "CMD_Y7": {
-            "type": "coil",
-            "address": 106,
-            "description": "Forzado manual Y7 tijera arriba/abajo"
-        },
-        "CMD_Y8": {
-            "type": "coil",
-            "address": 107,
-            "description": "Forzado manual Y8 abre/cierra tijera"
-        },
-        "CMD_Y9": {
-            "type": "coil",
-            "address": 108,
-            "description": "Forzado manual Y9 sube/baja pinza"
-        },
-        "CMD_Y10": {
-            "type": "coil",
-            "address": 109,
-            "description": "Forzado manual Y10 abre/cierra pinza"
-        },
-        "CMD_Y11": {
-            "type": "coil",
-            "address": 110,
-            "description": "Forzado manual Y11 centrar pinza"
-        },
-        "CMD_Y12": {
-            "type": "coil",
-            "address": 111,
-            "description": "Forzado manual Y12 meter/sacar pinza"
-        },
-        "CMD_Y14": {
-            "type": "coil",
-            "address": 113,
-            "description": "Forzado manual Y14 rasador"
-        },
-        "CMD_Y15": {
-            "type": "coil",
-            "address": 114,
-            "description": "Forzado manual Y15 peine/dobladora"
-        },
-        "CMD_Y16": {
-            "type": "coil",
-            "address": 115,
-            "description": "Forzado manual Y16 lengueta"
-        },
-        "CMD_Y17": {
-            "type": "coil",
-            "address": 116,
-            "description": "Forzado manual Y17 cizalla alambre"
-        },
-        "CMD_Y18": {
-            "type": "coil",
-            "address": 117,
-            "description": "Forzado manual Y18 empujar alambre"
-        },
-        "CMD_Y24": {
-            "type": "coil",
-            "address": 123,
-            "description": "Forzado manual Y24/CATCHER cachador"
-        },
-        "CMD_M1": {
-            "type": "coil",
-            "address": 200,
-            "description": "Forzado manual M1 retorcido"
-        },
-        "CMD_M2": {
-            "type": "coil",
-            "address": 201,
-            "description": "Forzado manual M2 rasurado"
-        },
-        "CMD_M3": {
-            "type": "coil",
-            "address": 202,
-            "description": "Forzado manual M3 aspirado"
-        },
-        "VALVE_1": {
-            "type": "coil",
-            "address": 100,
-            "description": "HMI toggle manual -> CMD_Y1"
-        },
-        "VALVE_2": {
-            "type": "coil",
-            "address": 102,
-            "description": "HMI toggle manual -> CMD_Y3"
-        },
-        "VALVE_3": {
-            "type": "coil",
-            "address": 105,
-            "description": "HMI toggle manual -> CMD_Y6"
-        },
-        "VALVE_4": {
-            "type": "coil",
-            "address": 106,
-            "description": "HMI toggle manual -> CMD_Y7"
-        },
-        "VALVE_5": {
-            "type": "coil",
-            "address": 107,
-            "description": "HMI toggle manual -> CMD_Y8"
-        },
-        "VALVE_6": {
-            "type": "coil",
-            "address": 108,
-            "description": "HMI toggle manual -> CMD_Y9"
-        },
-        "VALVE_7": {
-            "type": "coil",
-            "address": 109,
-            "description": "HMI toggle manual -> CMD_Y10"
-        },
-        "VALVE_8": {
-            "type": "coil",
-            "address": 110,
-            "description": "HMI toggle manual -> CMD_Y11"
-        },
-        "VALVE_9": {
-            "type": "coil",
-            "address": 111,
-            "description": "HMI toggle manual -> CMD_Y12"
-        },
-        "VALVE_10": {
-            "type": "coil",
-            "address": 113,
-            "description": "HMI toggle manual -> CMD_Y14"
+        "HOME_SENSOR": {
+            "type": "discrete_input",
+            "address": 1,
+            "description": "Servo home / proximidad (I0.1)"
         },
         "Y1": {
             "type": "coil",
-            "address": 1000,
-            "description": "Salida fisica Y1 orientadores"
+            "address": 8,
+            "description": "Salida fisica Y1 orientadores (Q1.0)"
         },
         "Y3": {
             "type": "coil",
-            "address": 1002,
-            "description": "Salida fisica Y3 chucks"
-        },
-        "Y5": {
-            "type": "coil",
-            "address": 1004,
-            "description": "Salida fisica Y5 sale pinza"
+            "address": 9,
+            "description": "Salida fisica Y3 chucks (Q1.1)"
         },
         "Y6": {
             "type": "coil",
-            "address": 1005,
-            "description": "Salida fisica Y6"
+            "address": 10,
+            "description": "Salida fisica Y6 cabezal rasurado (Q1.2)"
         },
         "Y7": {
             "type": "coil",
-            "address": 1006,
-            "description": "Salida fisica Y7"
+            "address": 11,
+            "description": "Salida fisica Y7 tijera (Q1.3)"
         },
         "Y8": {
             "type": "coil",
-            "address": 1007,
-            "description": "Salida fisica Y8"
+            "address": 12,
+            "description": "Salida fisica Y8 abre/cierra tijera (Q1.4)"
         },
         "Y9": {
             "type": "coil",
-            "address": 1008,
-            "description": "Salida fisica Y9"
+            "address": 13,
+            "description": "Salida fisica Y9 sube/baja pinza (Q1.5)"
         },
         "Y10": {
             "type": "coil",
-            "address": 1009,
-            "description": "Salida fisica Y10"
+            "address": 14,
+            "description": "Salida fisica Y10 abre/cierra pinza (Q1.6)"
         },
         "Y11": {
             "type": "coil",
-            "address": 1010,
-            "description": "Salida fisica Y11"
+            "address": 15,
+            "description": "Salida fisica Y11 centrar pinza (Q1.7)"
         },
         "Y12": {
             "type": "coil",
-            "address": 1011,
-            "description": "Salida fisica Y12"
+            "address": 16,
+            "description": "Salida fisica Y12 meter/sacar pinza (Q2.0)"
         },
         "Y14": {
             "type": "coil",
-            "address": 1013,
-            "description": "Salida fisica Y14"
+            "address": 17,
+            "description": "Salida fisica Y14 rasador (Q2.1)"
         },
         "Y15": {
             "type": "coil",
-            "address": 1014,
-            "description": "Salida fisica Y15"
+            "address": 18,
+            "description": "Salida fisica Y15 peine/dobladora (Q2.2)"
         },
         "Y16": {
             "type": "coil",
-            "address": 1015,
-            "description": "Salida fisica Y16"
+            "address": 19,
+            "description": "Salida fisica Y16 lengueta (Q2.3)"
         },
         "Y17": {
             "type": "coil",
-            "address": 1016,
-            "description": "Salida fisica Y17"
+            "address": 20,
+            "description": "Salida fisica Y17 cizalla alambre (Q2.4)"
         },
         "Y18": {
             "type": "coil",
-            "address": 1017,
-            "description": "Salida fisica Y18"
+            "address": 21,
+            "description": "Salida fisica Y18 empujar alambre (Q2.5)"
         },
         "Y24": {
             "type": "coil",
-            "address": 1023,
-            "description": "Salida fisica Y24/CACHADOR"
+            "address": 22,
+            "description": "Salida fisica Y24 cachador (Q2.6)"
+        },
+        "Y25": {
+            "type": "coil",
+            "address": 23,
+            "description": "Salida fisica Y25 cachador atras (Q2.7)"
+        },
+        "Y5": {
+            "type": "coil",
+            "address": 29,
+            "description": "Salida fisica Y5 sale pinza (Q3.5)"
         },
         "M1": {
             "type": "coil",
-            "address": 1100,
-            "description": "Salida fisica M1 retorcido"
+            "address": 24,
+            "description": "Salida fisica M1 retorcido (Q3.0)"
         },
         "M2": {
             "type": "coil",
-            "address": 1101,
-            "description": "Salida fisica M2 rasurado"
+            "address": 25,
+            "description": "Salida fisica M2 rasurado (Q3.1)"
         },
         "M3": {
             "type": "coil",
-            "address": 1102,
-            "description": "Salida fisica M3 aspirado"
+            "address": 26,
+            "description": "Salida fisica M3 aspirado (Q3.2)"
         },
-        "H8": {
-            "type": "discrete_input",
-            "address": 1200,
-            "description": "Alarma baja presion (H8 := NOT S23)"
+        "H8_LAMP": {
+            "type": "coil",
+            "address": 27,
+            "description": "Lampara fisica alarma H8 (Q3.3, opcional)"
         },
-        "H3": {
-            "type": "discrete_input",
-            "address": 1201,
-            "description": "Alarma nylon/cerda (H3 := S8)"
+        "H3_LAMP": {
+            "type": "coil",
+            "address": 28,
+            "description": "Lampara fisica alarma H3 (Q3.4, opcional)"
+        },
+        "SERVO_PULSE": {
+            "type": "coil",
+            "address": 0,
+            "description": "Tren de pulsos del servo (Q0.0, AXIS 0)"
+        },
+        "SERVO_DIR": {
+            "type": "coil",
+            "address": 2,
+            "description": "Direccion del servo (Q0.2, AXIS 0)"
+        },
+        "SERVO_ENABLE": {
+            "type": "coil",
+            "address": 3,
+            "description": "Servo ON / enable (Q0.3)"
+        },
+        "CMD_ENABLE": {
+            "type": "holding_register",
+            "address": 135,
+            "description": "Servo: enable (1/0) (%VW70)"
+        },
+        "CMD_HOME": {
+            "type": "holding_register",
+            "address": 136,
+            "description": "Servo: home (flanco) (%VW72)"
+        },
+        "CMD_MOVE": {
+            "type": "holding_register",
+            "address": 137,
+            "description": "Servo: move absoluto (flanco) (%VW74)"
+        },
+        "CMD_JOG_FWD": {
+            "type": "holding_register",
+            "address": 138,
+            "description": "Servo: jog adelante (nivel) (%VW76)"
+        },
+        "CMD_JOG_REV": {
+            "type": "holding_register",
+            "address": 139,
+            "description": "Servo: jog atras (nivel) (%VW78)"
+        },
+        "CMD_STOP": {
+            "type": "holding_register",
+            "address": 140,
+            "description": "Servo: stop (flanco) (%VW80)"
+        },
+        "CMD_RESET_FAULT": {
+            "type": "holding_register",
+            "address": 141,
+            "description": "Servo: reset de fallo (flanco) (%VW82)"
         },
         "SERVO_JOG_FWD": {
-            "type": "coil",
-            "address": 300,
-            "description": "HMI servo jog adelante (reservado)"
+            "type": "holding_register",
+            "address": 138,
+            "description": "Alias de CMD_JOG_FWD"
         },
         "SERVO_JOG_REV": {
-            "type": "coil",
-            "address": 301,
-            "description": "HMI servo jog reversa (reservado)"
-        },
-        "Paso_Alambre": {
             "type": "holding_register",
-            "address": 400,
-            "description": "Estado rama alambre"
+            "address": 139,
+            "description": "Alias de CMD_JOG_REV"
         },
-        "Paso_Pinza": {
+        "SERVO_MINF": {
             "type": "holding_register",
-            "address": 402,
-            "description": "Estado rama pinza (IL: %VW402)"
+            "address": 150,
+            "description": "Servo: frecuencia inicial Hz (%VW100)"
         },
-        "STEP_NUMBER": {
+        "SERVO_TIME": {
             "type": "holding_register",
-            "address": 402,
-            "description": "HMI paso actual (Paso_Pinza)"
+            "address": 151,
+            "description": "Servo: tiempo accel/decel ms (%VW102)"
         },
-        "MACHINE_STATE": {
+        "SERVO_MAXF_LO": {
             "type": "holding_register",
-            "address": 404,
-            "description": "HMI estado maquina (desplazado para no colisionar con %VW402)"
+            "address": 152,
+            "description": "Servo: MAXF word bajo (%VD104)"
+        },
+        "SERVO_MAXF_HI": {
+            "type": "holding_register",
+            "address": 153,
+            "description": "Servo: MAXF word alto (%VD104)"
+        },
+        "SERVO_POS_LO": {
+            "type": "holding_register",
+            "address": 154,
+            "description": "Servo: posicion objetivo word bajo (%VD108)"
+        },
+        "SERVO_POS_HI": {
+            "type": "holding_register",
+            "address": 155,
+            "description": "Servo: posicion objetivo word alto (%VD108)"
+        },
+        "SERVO_DIRC": {
+            "type": "holding_register",
+            "address": 156,
+            "description": "Servo: direccion de homing (%VW112)"
+        },
+        "SERVO_MODE": {
+            "type": "holding_register",
+            "address": 157,
+            "description": "Servo: modo de homing (%VW114)"
+        },
+        "SERVO_POSACT_LO": {
+            "type": "holding_register",
+            "address": 158,
+            "description": "Servo: posicion actual word bajo (%VD116)"
+        },
+        "SERVO_POSACT_HI": {
+            "type": "holding_register",
+            "address": 159,
+            "description": "Servo: posicion actual word alto (%VD116)"
+        },
+        "SERVO_POS_ACTUAL": {
+            "type": "holding_register",
+            "address": 158,
+            "description": "Alias de SERVO_POSACT_LO"
+        },
+        "SERVO_STATUS": {
+            "type": "holding_register",
+            "address": 160,
+            "description": "Servo: estado (0=off, 1=idle, 2=home, 3=move, 4=jog, 5=stop, 9=fault) (%VW120)"
+        },
+        "SERVO_ERRID": {
+            "type": "holding_register",
+            "address": 161,
+            "description": "Servo: codigo de error (%VW122)"
         },
         "SERVO_SPEED": {
             "type": "holding_register",
-            "address": 410,
-            "description": "HMI velocidad servo (reservado)"
+            "address": 162,
+            "description": "Servo: velocidad legacy (%VW124)"
         },
         "SERVO_POS_TARGET": {
             "type": "holding_register",
-            "address": 411,
-            "description": "HMI posicion target servo (reservado)"
-        },
-        "SERVO_POS_ACTUAL": {
-            "type": "input_register",
-            "address": 400,
-            "description": "HMI posicion actual servo (reservado)"
+            "address": 163,
+            "description": "Servo: target legacy (%VW126)"
         },
         "SERVO_ACTUAL_SPEED": {
-            "type": "input_register",
-            "address": 401,
-            "description": "HMI velocidad actual servo (reservado)"
+            "type": "holding_register",
+            "address": 165,
+            "description": "Servo: velocidad actual (%VW130)"
         },
         "SERVO_TORQUE": {
-            "type": "input_register",
-            "address": 402,
-            "description": "HMI torque actual servo (reservado)"
+            "type": "holding_register",
+            "address": 166,
+            "description": "Servo: torque actual (%VW132)"
+        },
+        "Paso_Alambre": {
+            "type": "holding_register",
+            "address": 300,
+            "description": "Estado rama alambre (%VW400)"
+        },
+        "Paso_Pinza": {
+            "type": "holding_register",
+            "address": 301,
+            "description": "Estado rama pinza (%VW402)"
+        },
+        "STEP_NUMBER": {
+            "type": "holding_register",
+            "address": 301,
+            "description": "Alias de Paso_Pinza"
+        },
+        "MACHINE_STATE": {
+            "type": "holding_register",
+            "address": 302,
+            "description": "Estado maquina: 1=idle, 2=auto, 3=paso, 4=manual, 5=e-stop, 6=alarma (%VW404)"
+        },
+        "H8": {
+            "type": "holding_register",
+            "address": 310,
+            "description": "Alarma baja presion (NOT S23) (%VW420)"
+        },
+        "H3": {
+            "type": "holding_register",
+            "address": 311,
+            "description": "Alarma nylon/cerda (S8) (%VW422)"
+        },
+        "SERVO_FAULT": {
+            "type": "holding_register",
+            "address": 312,
+            "description": "Fallo del servo (%VW424)"
+        },
+        "SERVO_NOT_HOMED": {
+            "type": "holding_register",
+            "address": 313,
+            "description": "Servo sin referenciar (estado, no alarma) (%VW426)"
+        },
+        "STEP_TIMEOUT": {
+            "type": "holding_register",
+            "address": 314,
+            "description": "Timeout de paso (%VW428)"
         }
     }
 }

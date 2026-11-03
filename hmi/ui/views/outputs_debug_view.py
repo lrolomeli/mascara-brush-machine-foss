@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from hmi.logic.view_models import OutputItem
-from hmi.ui.widgets import SectionFrame, ValveToggle
+from hmi.ui.widgets import IndustrialButton, SectionFrame, ValveToggle
 
 COLS = 5
 
@@ -26,6 +26,7 @@ class OutputsDebugView(QWidget):
     """Vista de actuadores con forzado manual."""
 
     output_command = Signal(str, bool)
+    clear_outputs_requested = Signal()
 
     def __init__(self, items: list[tuple[str, str]], parent=None):
         super().__init__(parent)
@@ -57,6 +58,12 @@ class OutputsDebugView(QWidget):
             self._toggle_widgets[tag] = vt
             grid.addWidget(vt, idx // COLS, idx % COLS)
         outl.addLayout(grid)
+
+        self._btn_clear = IndustrialButton("APAGAR SALIDAS", "stop", 260, 64)
+        self._btn_clear.setCheckable(False)
+        self._btn_clear.clicked.connect(self.clear_outputs_requested.emit)
+        outl.addWidget(self._btn_clear, alignment=Qt.AlignmentFlag.AlignHCenter)
+
         root.addWidget(out_frame)
 
         root.addStretch()
@@ -77,11 +84,13 @@ class OutputsDebugView(QWidget):
         self._is_manual = is_manual
         self._warning_label.setVisible(not is_manual)
         self._set_toggles_enabled(is_manual)
+        self._btn_clear.setEnabled(is_manual)
 
     def render(self, items: list[OutputItem]) -> None:
-        if time.monotonic() < self._hold_until:
-            return
+        hold = time.monotonic() < self._hold_until
         for item in items:
             widget = self._toggle_widgets.get(item.tag)
             if widget is not None:
-                widget.set_state(item.on)
+                if not hold:
+                    widget.set_state(item.on)
+                widget.set_actual(item.actual)

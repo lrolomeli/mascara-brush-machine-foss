@@ -47,6 +47,7 @@ class ServoTestView(QWidget):
     home_requested = Signal()
     move_requested = Signal()
     stop_requested = Signal()
+    reset_fault_requested = Signal()
     jog_requested = Signal(str, bool)
     apply_params_requested = Signal(int, int, int, int, int, int)
     sweep_start_requested = Signal(list, int, int)
@@ -223,6 +224,11 @@ class ServoTestView(QWidget):
         self._btn_jog_fwd.released.connect(
             lambda: self.jog_requested.emit("fwd", False))
         grid.addWidget(self._btn_jog_fwd, 2, 1)
+
+        self._btn_reset_fault = IndustrialButton("RESET FALLO", "neutral", 200, 64)
+        self._btn_reset_fault.setCheckable(False)
+        self._btn_reset_fault.clicked.connect(self.reset_fault_requested.emit)
+        grid.addWidget(self._btn_reset_fault, 3, 0, 1, 2)
 
         layout.addLayout(grid)
         return frame

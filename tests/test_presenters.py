@@ -16,6 +16,7 @@ def main() -> int:
     data = {
         "S8": True,
         "CMD_Y1": True,
+        "Y1": True,
         tags.PASO_ALAMBRE: 20,
         tags.PASO_PINZA: 30,
         tags.SERVO_POSACT_LO: lo,
@@ -38,6 +39,7 @@ def main() -> int:
 
     outputs = presenters.outputs_state(data)
     assert {o.tag: o.on for o in outputs}["CMD_Y1"] is True
+    assert {o.tag: o.actual for o in outputs}["CMD_Y1"] is True
 
     status = presenters.servo_status(data)
     assert status.position == 123456

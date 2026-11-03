@@ -5,9 +5,11 @@ de los antiguos archivos `docs/ma1st.st`, `docs/ma1-rutina-debug.st`,
 `docs/activacion-manual-valvula.st` y `docs/inoutmem.csv`, que fueron retirados
 del repositorio.
 
-> **Fuente canónica de producción:** `plc/generic_main.st` — rutina ST de trabajo
-> actual (2 ramas paralelas + multiplexor Auto/Manual). Este documento es una
-> **referencia de diseño y de depuración**; no debe considerarse el código vivo.
+> **Fuente canónica de producción:** `plc/ma1_main.il` — programa IL actual
+> (2 ramas paralelas + servo independiente + multiplexor Auto/Manual). La
+> versión legible es [`ma1_flujo.md`](ma1_flujo.md). Este documento es una
+> **referencia histórica de diseño y depuración**; las tablas de pasos se
+> mantienen como apoyo, no como código vivo.
 
 ---
 
@@ -97,7 +99,7 @@ Mapeo físico real de la máquina. La lista completa de direcciones Modbus está
 
 ## 2. Diseño original — dos ramas paralelas (de `ma1st.st`)
 
-Estructura implementada en `plc/generic_main.st` (la versión de producción,
+Estructura implementada en `plc/ma1_main.il` (la versión de producción,
 con las correcciones anotadas abajo). `Paso_Alambre` (izquierda, alambre/cerda)
 y `Paso_Pinza` (derecha, pinza/giro) avanzan en paralelo y se sincronizan.
 
@@ -130,7 +132,7 @@ y `Paso_Pinza` (derecha, pinza/giro) avanzan en paralelo y se sincronizan.
 | 80   | Y8 OFF                                  | Timer `T_2T6`                |
 | 90   | Y7 OFF, CATCHER ON — **fin de ciclo**   | `S13` (cepillado cortado)    |
 
-### Correcciones aplicadas en producción (`plc/generic_main.st`)
+### Correcciones aplicadas en producción (`plc/ma1_main.il`)
 
 1. **Paso 90 de `Paso_Pinza`**: en el diseño original el paso quedaba colgado
    porque dependía del temporizador `T_NEW`, consultado en un paso distinto al
@@ -169,15 +171,15 @@ Indicador de retención: `Falla_Bloqueante := (Paso > 0) AND NOT CondicionSiguie
 ## 4. Forzado manual de cada salida (de `activacion-manual-valvula.st`)
 
 Programa de diagnóstico para **activar cada salida una a una** desde el HMI.
-La pestaña **"Depar. Salidas"** del HMI materializa este modo. Requiere
-`MODE_MANUAL` (o `S_MANUAL`) ON y usa el multiplexor:
+La pestaña **"Actuadores"** del HMI materializa este modo. Requiere
+`MODE_MANUAL` ON y usa el multiplexor:
 
     Yn := SEL(MODE_MANUAL, Auto_YN, CMD_YN)
 
-Salidas forzables (`CMD_*`, coils escritos por el HMI):
+Salidas forzables (`CMD_*`, holding escritos por el HMI):
 
-Y1, Y3, Y5, Y6, Y7, Y8, Y10, Y11, Y12, Y14, Y15, Y16, Y17, Y18, Y24, M1, M2
-(y M3 en el perfil de producción).
+Y1, Y3, Y5, Y6, Y7, Y8, Y10, Y11, Y12, Y14, Y15, Y16, Y17, Y18, Y24, Y25,
+M1, M2 y M3.
 
 > Nota: este esquema usa **`CMD_Y5`** (sale pinza); el perfil `generic_kinco.json`
 > incluye `CMD_Y5` y `Y5` para soportarlo.
@@ -187,7 +189,7 @@ Y1, Y3, Y5, Y6, Y7, Y8, Y10, Y11, Y12, Y14, Y15, Y16, Y17, Y18, Y24, M1, M2
 ## 5. Correspondencia Actuador → Sensor(es) → Timer (simulación)
 
 Documentación del simulador (`tests/run_simulator.py`). El simulador ejecuta la
-**rutina del PLC** (`plc/generic_main.st`, ver Sección 2) sobre una **planta
+**rutina del PLC** (`plc/ma1_main.il`, ver Sección 2) sobre una **planta
 física** modelada: cada actuador tiene posiciones (fwd/home) y sensores por
 posición, con tiempos de carrera (`TRAVEL`). Los sensores que gobierna un
 actuador aparecen en ambas posiciones; el valor de la posición contraria se
@@ -237,7 +239,7 @@ Y9 controla el cilindro múltiple de la pinza con sensor en cada posición:
 
 ### 5.3 Tiempos (PT reales del ST y carreras de planta)
 
-TON de la rutina (PT reales de `generic_main.st`; ver Sección 2 del simulador):
+TON de la rutina (PT reales de `ma1_main.il`; ver Sección 2 del simulador):
 
 | Timer | PT    | Condición IN          | Usado en     |
 |-------|-------|-----------------------|--------------|
@@ -271,7 +273,7 @@ El ciclo completo dura aproximadamente **14 segundos**.
 
 | Sensor | Valor | Descripción |
 |--------|-------|-------------|
-| S8  | ON  | Sensor de cerda/nylon |
+| S8  | OFF | Sensor de cerda/nylon (ON = alarma H3) |
 | S14 | ON  | Pinza abajo (home, Y9 en 0) |
 | S15 | ON  | Pinza retraída (home, Y11) |
 | S13 | ON  | Tijera abajo / cepillado cortado (home, Y7) |

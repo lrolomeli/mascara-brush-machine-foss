@@ -383,6 +383,14 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._toggle_continuous)
         self._toggle_continuous.hide()
 
+        self._toggle_step = QCheckBox("PASO A PASO")
+        self._toggle_step.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._toggle_step.stateChanged.connect(
+            lambda s: self._commands.set_step(s == Qt.CheckState.Checked.value)
+        )
+        layout.addWidget(self._toggle_step)
+        self._toggle_step.hide()
+
         self._check_debug = QCheckBox("DEBUG")
         self._check_debug.setCursor(Qt.CursorShape.PointingHandCursor)
         self._check_debug.stateChanged.connect(self._on_debug_changed)
@@ -419,15 +427,20 @@ class MainWindow(QMainWindow):
         self._mode_ctrl.mode_changed.connect(self._mode_toggle.set_mode)
         self._mode_ctrl.state_changed.connect(self._on_machine_mode)
         self._alarm_ctrl.alarms_changed.connect(self._alarm_bar.update_alarms)
+        self._alarm_bar.alarms_cleared.connect(self._commands.ack_alarms)
 
         self._manual_view.step_next.connect(self._on_step_next)
 
         self._outputs_debug_view.output_command.connect(self._commands.set_output)
+        self._outputs_debug_view.clear_outputs_requested.connect(
+            self._commands.clear_outputs)
 
         self._servo_test_view.enable_requested.connect(self._commands.servo_enable)
         self._servo_test_view.home_requested.connect(self._commands.servo_home)
         self._servo_test_view.move_requested.connect(self._commands.servo_move)
         self._servo_test_view.stop_requested.connect(self._commands.servo_stop)
+        self._servo_test_view.reset_fault_requested.connect(
+            self._commands.servo_reset_fault)
         self._servo_test_view.jog_requested.connect(self._commands.servo_jog_test)
         self._servo_test_view.apply_params_requested.connect(
             self._commands.apply_servo_params)
@@ -484,6 +497,7 @@ class MainWindow(QMainWindow):
         self._mode_toggle.setEnabled(mode.in_reset)
         self._btn_start.setVisible(not mode.is_manual)
         self._toggle_continuous.setVisible(not mode.is_manual)
+        self._toggle_step.setVisible(not mode.is_manual)
         self._check_debug.setVisible(mode.is_manual)
         self._check_debug.setEnabled(mode.debug_enabled)
         if mode.continuous and self._check_debug.isChecked():

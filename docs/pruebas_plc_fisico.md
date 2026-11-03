@@ -246,7 +246,7 @@ El programa deja un **marcador**:
 .venv/bin/python tests/test_servo_hardware.py --ip 192.168.0.252 --scan
 ```
 
-El script confirma que `VW200` aparece en el registro **200** (mapeo `VWn -> n`).
+El script confirma que `VW200` aparece en el registro **200** (`holding = 100 + VW/2`).
 
 ### 11.4 Secuencia de prueba
 
@@ -304,8 +304,8 @@ llegar a `BARRIDO`). Editar la lista de frecuencias, fijar el tiempo de JOG y el
 asentamiento, pulsar `INICIAR BARRIDO`. La tabla muestra `MAXF | POS ini | dFWD |
 dREV | retorno | ratio | estado` fila a fila; `CANCELAR` detiene y hace `STOP`.
 
-> Requiere el perfil **`test_kinco`** activo (los tags de servo solo existen ese
-> perfil) y conexion a `192.168.0.252`.
+> Requiere un perfil con los tags de servo: **`generic_kinco`** (produccion) o
+> **`test_kinco`** (banco) y conexion a `192.168.0.252`.
 
 ### 11.5 Criterios de aceptacion (servo)
 

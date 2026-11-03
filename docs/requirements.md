@@ -3,10 +3,11 @@
 ## Hardware
 
 - **HMI**: Pantalla tactil industrial 1920x1080 corriendo Linux
-- **PLC**: Cualquier marca soportada via Modbus TCP (Delta DVP, Kinco K6, Siemens S7-1200, Schneider, etc.)
+- **PLC**: Kinco K615S-16DT + 3 modulos de entrada K621-16DX + 3 modulos de
+  salida a rele K622S-16DT (o equivalente soportado via Modbus TCP)
 - **Servomotor**: 1 servo con control de velocidad, posicion y modo Jog
-- **Valvulas**: 10 valvulas/pistones neumaticos individuales (on/off)
-- **Sensores**: 2 sensores inductivos u opticos (booleanos)
+- **Valvulas**: 15 valvulas/pistones neumaticos individuales (on/off)
+- **Sensores**: 16 sensores inductivos u opticos (booleanos)
 
 ## Entradas de Operador (Botones Fisicos)
 

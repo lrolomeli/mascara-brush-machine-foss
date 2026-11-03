@@ -17,6 +17,8 @@ class OutputItem:
     tag: str
     label: str
     on: bool = False
+    actual: bool = False
+    actual_tag: str = ""
 
 
 @dataclass

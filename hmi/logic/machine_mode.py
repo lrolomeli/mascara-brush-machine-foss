@@ -31,11 +31,19 @@ class MachineModeController(QObject):
 
     def set_connected(self, connected: bool) -> None:
         self._connected = connected
+        if connected:
+            # Sincroniza el modo inicial con el PLC al conectar.
+            if self._manual:
+                self._commands.clear_outputs()
+            self._commands.set_mode(self._manual)
 
     def request_mode(self, mode: str) -> None:
         """El usuario cambio de modo: escribe al PLC y evita rebote."""
         self._hold_until = self._now() + HOLD_SECONDS
         self._manual = mode != "AUTOMATIC"
+        if self._manual:
+            # No arrastrar forzados de una sesion anterior.
+            self._commands.clear_outputs()
         self._commands.set_mode(self._manual)
         self.mode_changed.emit("MANUAL" if self._manual else "AUTOMATIC")
         self._emit_state(in_reset=True, continuous=False)
@@ -45,7 +53,11 @@ class MachineModeController(QObject):
             self._emit_state(in_reset=True, continuous=False)
             return
 
-        manual = bool(data.get(tags.MODE_MANUAL, False))
+        if tags.MODE_MANUAL in data:
+            manual = bool(data[tags.MODE_MANUAL])
+        else:
+            state = data.get(tags.MACHINE_STATE)
+            manual = int(state) == 4 if state is not None else self._manual
         if manual != self._manual:
             self._manual = manual
             self.mode_changed.emit("MANUAL" if manual else "AUTOMATIC")

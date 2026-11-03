@@ -222,10 +222,16 @@ class ValveToggle(QWidget):
         self._btn.toggled.connect(self._on_toggled)
         layout.addWidget(self._btn)
 
+        label_row = QHBoxLayout()
+        label_row.setSpacing(6)
+        label_row.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._led_actual = SimpleLED(10)
         self._lbl = QLabel(label or f"Salida {valve_number}")
         self._lbl.setProperty("role", "muted")
         self._lbl.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        layout.addWidget(self._lbl)
+        label_row.addWidget(self._led_actual)
+        label_row.addWidget(self._lbl)
+        layout.addLayout(label_row)
 
     def set_label_text(self, text: str) -> None:
         self._lbl.setText(text)
@@ -246,6 +252,10 @@ class ValveToggle(QWidget):
         self._btn.setChecked(active)
         self._btn.blockSignals(False)
         self._btn.setText("ON" if active else "OFF")
+
+    def set_actual(self, on: bool) -> None:
+        """Estado real de la salida fisica (realimentacion Y*)."""
+        self._led_actual.set_on(on)
 
     def setEnabled(self, enabled: bool) -> None:
         if enabled == self.isEnabled():

@@ -44,10 +44,11 @@ def main() -> int:
     print("[OK] Conexion establecida")
 
     tests = [
-        ("S5_START", True),
-        ("CMD_Y3", True),
-        ("CMD_M1", True),
-        ("BTN_STEP", False),
+        ("CMD_START", 1),
+        ("CMD_Y3", 1),
+        ("CMD_M1", 1),
+        ("BTN_STEP", 0),
+        ("SERVO_POS_LO", 1234),
     ]
     for name, val in tests:
         assert ad.write_tag(name, val), f"write fallo: {name}"
@@ -57,9 +58,11 @@ def main() -> int:
 
     time.sleep(0.2)
     data = ad.read_all_inputs()
-    assert data["S5_START"] is True
-    assert data["CMD_Y3"] is True
-    assert data["CMD_M1"] is True
+    assert data["CMD_START"] == 1
+    assert data["CMD_Y3"] == 1
+    assert data["CMD_M1"] == 1
+    assert data["SERVO_POS_LO"] == 1234
+    assert data["S8"] is False
     print(f"[OK] read_all_inputs: {len(data)} tags")
 
     ad.disconnect()
