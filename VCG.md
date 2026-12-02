@@ -54,7 +54,7 @@ momento, incluso con la rutina en marcha.
 | `tests/test_io_hardware.py` | Prueba contra PLC fisico: `--hmi-to-plc`, `--plc-to-hmi`, `--scan`. |
 | `tests/test_servo_hardware.py` | Prueba de servo + descubrimiento M/V (`--scan`, `--enable`, `--move`, `--jog`). |
 | `tests/test_servo_sweep.py` | Barrido de frecuencia del servo (def. 30 kHz..40 kHz, paso 500 Hz; `--from/--to/--step` o `--freqs`) buscando el limite fiable; replica la secuencia JOG+/JOG- y reporta deltas de posicion. |
-| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos y parametros en `%V`). 3 secciones navegables: Parametros, Control (estado + comandos + reset fallo) y **Barrido**. |
+| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos y parametros en `%V`). 3 secciones navegables: Parametros, Control (estado + comandos + reset estado) y **Barrido**. |
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |

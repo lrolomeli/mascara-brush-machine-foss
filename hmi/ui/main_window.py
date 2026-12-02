@@ -436,10 +436,10 @@ class MainWindow(QMainWindow):
 
         self._servo_test_view.enable_requested.connect(self._commands.servo_enable)
         self._servo_test_view.home_requested.connect(self._commands.servo_home)
-        self._servo_test_view.move_requested.connect(self._commands.servo_move)
+        self._servo_test_view.move_requested.connect(self._commands.servo_move_to)
         self._servo_test_view.stop_requested.connect(self._commands.servo_stop)
-        self._servo_test_view.reset_fault_requested.connect(
-            self._commands.servo_reset_fault)
+        self._servo_test_view.reset_state_requested.connect(
+            self._commands.servo_reset_state)
         self._servo_test_view.jog_requested.connect(self._commands.servo_jog_test)
         self._servo_test_view.apply_params_requested.connect(
             self._commands.apply_servo_params)

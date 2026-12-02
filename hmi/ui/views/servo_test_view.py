@@ -45,9 +45,9 @@ class ServoTestView(QWidget):
 
     enable_requested = Signal(bool)
     home_requested = Signal()
-    move_requested = Signal()
+    move_requested = Signal(int)
     stop_requested = Signal()
-    reset_fault_requested = Signal()
+    reset_state_requested = Signal()
     jog_requested = Signal(str, bool)
     apply_params_requested = Signal(int, int, int, int, int, int)
     sweep_start_requested = Signal(list, int, int)
@@ -163,6 +163,16 @@ class ServoTestView(QWidget):
         row.addWidget(self._label("HOME (I0.1)"))
         row.addStretch()
         layout.addLayout(row)
+
+        status_row = QHBoxLayout()
+        status_row.setSpacing(12)
+        self._status_label = self._label("ESTADO: OFF")
+        status_row.addWidget(self._status_label)
+        self._led_fault = SimpleLED(18)
+        status_row.addWidget(self._led_fault)
+        status_row.addWidget(self._label("FALLO SERVO"))
+        status_row.addStretch()
+        layout.addLayout(status_row)
         return frame
 
     def _build_outputs_frame(self) -> SectionFrame:
@@ -201,7 +211,7 @@ class ServoTestView(QWidget):
 
         self._btn_move = IndustrialButton("MOVER", "neutral", 200, 80)
         self._btn_move.setCheckable(False)
-        self._btn_move.clicked.connect(self.move_requested.emit)
+        self._btn_move.clicked.connect(self._on_move)
         grid.addWidget(self._btn_move, 1, 0)
 
         self._btn_stop = IndustrialButton("STOP", "red_stop", 200, 80)
@@ -225,9 +235,9 @@ class ServoTestView(QWidget):
             lambda: self.jog_requested.emit("fwd", False))
         grid.addWidget(self._btn_jog_fwd, 2, 1)
 
-        self._btn_reset_fault = IndustrialButton("RESET FALLO", "neutral", 200, 64)
+        self._btn_reset_fault = IndustrialButton("RESET ESTADO", "neutral", 200, 64)
         self._btn_reset_fault.setCheckable(False)
-        self._btn_reset_fault.clicked.connect(self.reset_fault_requested.emit)
+        self._btn_reset_fault.clicked.connect(self.reset_state_requested.emit)
         grid.addWidget(self._btn_reset_fault, 3, 0, 1, 2)
 
         layout.addLayout(grid)
@@ -358,6 +368,9 @@ class ServoTestView(QWidget):
     # ------------------------------------------------------------------
     # Acciones
     # ------------------------------------------------------------------
+    def _on_move(self) -> None:
+        self.move_requested.emit(self._sp_pos.value())
+
     def _on_apply_params(self) -> None:
         self.apply_params_requested.emit(
             self._sp_minf.value(),
@@ -391,6 +404,11 @@ class ServoTestView(QWidget):
         self._led_home.set_on(status.home)
         self._led_dir.set_on(status.direction)
         self._led_enable.set_on(status.enable)
+        self._led_fault.set_on(status.fault)
+        names = {0: "OFF", 1: "IDLE", 2: "HOME", 3: "MOVE",
+                 4: "JOG", 5: "STOP", 9: "FALLO"}
+        self._status_label.setText(
+            f"ESTADO: {names.get(status.status, '?')}")
         self._display_pos.set_value(status.position)
 
     def set_sweep_status(self, text: str) -> None:

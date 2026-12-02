@@ -27,6 +27,9 @@ def main() -> int:
         tags.SERVO_TORQUE: 12,
         tags.IN_POSITION: True,
         tags.SERVO_ENABLE: True,
+        tags.SERVO_STATUS: 9,
+        tags.SERVO_FAULT: True,
+        tags.SERVO_NOT_HOMED: 0,
     }
 
     alambre, pinza = presenters.steps_state(data)
@@ -49,6 +52,9 @@ def main() -> int:
     test_status = presenters.servo_test_status(data)
     assert test_status.position == 123456
     assert test_status.in_position is True and test_status.enable is True
+    assert test_status.status == 9
+    assert test_status.fault is True
+    assert test_status.homed is True
 
     print("[OK] presentadores dict -> view models")
     print("TEST PRESENTERS PASADO CORRECTAMENTE")

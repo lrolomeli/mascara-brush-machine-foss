@@ -66,4 +66,7 @@ def servo_test_status(data: dict) -> ServoTestStatus:
         home=bool(data.get(tags.HOME_SENSOR, False)),
         direction=bool(data.get(tags.SERVO_DIR, False)),
         enable=bool(data.get(tags.SERVO_ENABLE, False)),
+        status=int(data.get(tags.SERVO_STATUS, 0)),
+        fault=bool(data.get(tags.SERVO_FAULT, False)),
+        homed=not bool(data.get(tags.SERVO_NOT_HOMED, True)),
     )

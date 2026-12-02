@@ -31,7 +31,9 @@ def main() -> int:
     cmd.servo_target(500)
     cmd.servo_enable(True)
     cmd.servo_home()
+    cmd.servo_move_to(1234)
     cmd.servo_reset_fault()
+    cmd.servo_reset_state()
     cmd.apply_servo_params(500, 200, 10000, 4000, 1, 1)
 
     def has(tag: str, value: object) -> bool:
@@ -49,6 +51,9 @@ def main() -> int:
     assert has(tags.SERVO_SPEED, 1200) and has(tags.SERVO_POS_TARGET, 500)
     assert has(tags.CMD_ENABLE, True)
     assert has(tags.CMD_HOME, True)
+    assert has(tags.CMD_MOVE, True)
+    assert has(tags.SERVO_POS_LO, 1234 & 0xFFFF)
+    assert has(tags.SERVO_POS_HI, (1234 >> 16) & 0xFFFF)
     assert has(tags.CMD_RESET_FAULT, True)
     assert has(tags.SERVO_MINF, 500) and has(tags.SERVO_TIME, 200)
     assert has(tags.SERVO_MAXF_LO, 10000 & 0xFFFF)

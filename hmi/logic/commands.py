@@ -79,6 +79,18 @@ class CommandRouter:
     def servo_move(self) -> None:
         self._pulse(tags.CMD_MOVE)
 
+    def servo_move_to(self, position: int) -> None:
+        """Escribe la POS actual y lanza MOVE absoluto."""
+        lo, hi = split_dint(position)
+        self._write(tags.SERVO_POS_LO, lo)
+        self._write(tags.SERVO_POS_HI, hi)
+        self._write(tags.CMD_MOVE, True)
+
+    def servo_reset_state(self) -> None:
+        """Recupera el servo: reset general + reset de fallo."""
+        self._write(tags.CMD_PAUSE, True)
+        self._write(tags.CMD_RESET_FAULT, True)
+
     def servo_stop(self) -> None:
         self._pulse(tags.CMD_STOP)
 

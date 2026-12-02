@@ -43,7 +43,8 @@ Todo eso esta en el programa completo de referencia:
 3. Pestanas:
    - **Sensores**: ver entradas.
    - **Actuadores**: forzar cada salida (comando + LED REAL).
-   - **Test Servo**: controlar el servo.
+   - **Test Servo**: controlar el servo. **MOVER** usa la POS actual del campo;
+     **RESET ESTADO** recupera BUSY/STOP/fallo.
    - **Depuracion**: pasos a 0 hasta que anadas la secuencia.
 4. La IP/puerto se cambian en **Configuracion** con **Guardar y reconectar**.
 

@@ -36,6 +36,9 @@ class ServoTestStatus:
     home: bool = False
     direction: bool = False
     enable: bool = False
+    status: int = 0
+    fault: bool = False
+    homed: bool = False
 
 
 @dataclass

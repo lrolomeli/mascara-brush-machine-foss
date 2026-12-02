@@ -309,7 +309,15 @@ Notas:
 - `PABS` usa la posicion objetivo `%VD108`.
 - `PJOG` usa `%VD104` y la direccion interna `%VW146` (0 = adelante, 1 = atras).
 - Los comandos HOME/MOVE/STOP/RESET_FAULT son **flanco**; el PLC limpia el
-  registro (`%VW`) despues de aceptarlo. ENABLE y JOG son **nivel**.
+  registro (`%VW`) en el flanco, **aunque la peticion no se acepte**, para evitar
+  comandos stale. ENABLE y JOG son **nivel**.
+- Cada instruccion tiene su **DONE/ERR separado** (`%M90.0/1` PHOME, `.2/3` PABS,
+  `.4/5` PJOG, `.6` PSTOP); no se comparte un unico DONE.
+- Watchdogs: `T32` (3 s) si BUSY queda sin peticion activa; `T33` (3 s) si
+  STOP_REQ no termina; `T30` (30 s) para homing/moving. Cualquiera marca fallo.
+- En el HMI, **MOVER escribe la POS actual** antes de lanzar `CMD_MOVE`; no hace
+  falta pulsar APLICAR solo para mover. **RESET ESTADO** envia reset general +
+  reset de fallo para recuperar BUSY/STOP/fallo.
 - El servo no se detiene por H8/H3/timeout de paso; solo por E-stop o fallo
   propio. Si se quiere que cualquier alarma lo pare, agregar `ANDN %M3.0` a la
   condicion de `Q0.3`.

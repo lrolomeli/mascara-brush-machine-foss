@@ -285,6 +285,18 @@ R %M2.5
 R %M2.6
 R %M3.0
 R %M3.4
+S %M23.3
+R %M22.5
+R %M23.0
+R %M23.1
+R %M23.2
+R %M22.2
+R %M22.3
+R %M22.4
+R %M90.0
+R %M90.2
+R %M90.4
+R %M90.6
 MOVE 0, %VW400
 MOVE 0, %VW402
 R %M40.0
@@ -774,7 +786,26 @@ R %M2.5
 R %M2.6
 
 
-(* NETWORK 35: Gestor del servo - flanco de enable *)
+(* NETWORK 35: Gestor del servo - limpieza de comandos en flanco *)
+(* Se limpian aunque la peticion no se acepte, para evitar comandos stale. *)
+LD %M4.1
+ANDN %M21.5
+MOVE 0, %VW72
+
+LD %M4.2
+ANDN %M21.6
+MOVE 0, %VW74
+
+LD %M4.5
+ANDN %M21.7
+MOVE 0, %VW80
+
+LD %M4.6
+ANDN %M22.0
+MOVE 0, %VW82
+
+
+(* NETWORK 35b: Servo - flanco de enable *)
 LDN %M4.0
 AND %M21.4
 S %M23.3
@@ -811,13 +842,14 @@ ANDN %M21.5
 AND %M23.6
 ANDN %M22.5
 ANDN %M22.7
+ANDN %M23.3
 S %M23.0
 S %M22.5
 S %M22.2
 R %M22.3
 R %M22.4
-R %M23.4
-MOVE 0, %VW72
+R %M90.0
+R %M90.1
 LD %M4.1
 ST %M21.5
 
@@ -828,13 +860,14 @@ ANDN %M21.6
 AND %M23.6
 ANDN %M22.5
 ANDN %M22.7
+ANDN %M23.3
 S %M23.1
 S %M22.5
 S %M22.3
 R %M22.2
 R %M22.4
-R %M23.4
-MOVE 0, %VW74
+R %M90.2
+R %M90.3
 LD %M4.2
 ST %M21.6
 
@@ -845,12 +878,14 @@ OR %M4.4
 AND %M23.6
 ANDN %M22.5
 ANDN %M22.7
+ANDN %M23.3
 S %M23.2
 S %M22.5
 S %M22.4
 R %M22.2
 R %M22.3
-R %M23.4
+R %M90.4
+R %M90.5
 
 LD %M4.3
 MOVE 0, %VW146
@@ -863,13 +898,14 @@ AND %M22.4
 S %M23.3
 R %M23.2
 R %M22.4
+R %M90.4
 
 
 (* NETWORK 39: Servo - STOP manual *)
 LD %M4.5
 ANDN %M21.7
 S %M23.3
-MOVE 0, %VW80
+R %M90.6
 LD %M4.5
 ST %M21.7
 
@@ -878,8 +914,10 @@ S %M23.3
 R %M22.1
 
 
-(* NETWORK 40: Servo - fallo y reset de fallo *)
-LD %M23.5
+(* NETWORK 40: Servo - fallo por ERR y reset de fallo *)
+LD %M90.1
+OR %M90.3
+OR %M90.5
 S %M22.7
 R %M22.1
 R %M22.6
@@ -895,49 +933,80 @@ LD %M4.6
 ANDN %M22.0
 AND %M0.3
 R %M22.7
-R %M23.5
-MOVE 0, %VW82
+R %M90.0
+R %M90.1
+R %M90.2
+R %M90.3
+R %M90.4
+R %M90.5
+R %M90.6
 LD %M4.6
 ST %M22.0
 
 
-(* NETWORK 41: Servo - DONE comun *)
-LD %M23.4
-AND %M22.2
+(* NETWORK 41: Servo - DONE separados por instruccion *)
+LD %M90.0
 S %M22.6
-LD %M23.4
 R %M23.0
-R %M23.1
-R %M23.2
-R %M23.3
 R %M22.2
+R %M22.5
+
+LD %M90.2
+R %M23.1
 R %M22.3
+R %M22.5
+
+LD %M90.4
+R %M23.2
 R %M22.4
 R %M22.5
 
+LD %M90.6
+R %M23.3
+R %M22.5
 
-(* NETWORK 42: Servo - timeout de movimiento *)
+
+(* NETWORK 42: Servo - timeout de movimiento/stop y watchdog de BUSY *)
 LD %M22.2
 OR %M22.3
+OR %M23.3
 TON T30, 300
 ST %M24.4
 LD %M24.4
 S %M22.7
 S %M23.3
 
+LD %M22.5
+ANDN %M22.2
+ANDN %M22.3
+ANDN %M22.4
+ANDN %M23.3
+TON T32, 30
+ST %M24.0
+LD %M24.0
+S %M22.7
+R %M22.5
+
+LD %M23.3
+TON T33, 30
+ST %M24.1
+LD %M24.1
+R %M23.3
+S %M22.7
+
 
 (* NETWORK 43: Servo - instrucciones de posicion *)
 LD %SM0.0
-PHOME 0, %M23.0, %I0.1, %M9.0, %VW114, %VW112, %VW100, %VD104, %VW102, %M23.4, %M23.5, %MB80
+PHOME 0, %M23.0, %I0.1, %M9.0, %VW114, %VW112, %VW100, %VD104, %VW102, %M90.0, %M90.1, %MB80
 
 LD %SM0.0
-PABS 0, %M23.1, %VW100, %VD104, %VW102, %VD108, %M23.4, %M23.5, %MB81
+PABS 0, %M23.1, %VW100, %VD104, %VW102, %VD108, %M90.2, %M90.3, %MB81
 
 LD %SM0.0
-PJOG 0, %M23.2, %VD104, %VW146, %M23.4, %M23.5, %MB82
+PJOG 0, %M23.2, %VD104, %VW146, %M90.4, %M90.5, %MB82
 
 LD %SM0.0
-PSTOP 0, %M23.3, %M23.4, %MB83
+PSTOP 0, %M23.3, %M90.6, %MB83
 
 LD %SM0.0
 MOVE %SMD212, %VD116
