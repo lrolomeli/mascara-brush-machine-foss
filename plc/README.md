@@ -72,6 +72,10 @@ Todo lo anterior esta en [`referencia/`](referencia/README.md):
 
 ## Seguridad
 
+- **BYPASS TEMPORAL DE BANCO activo:** `plc/ma1_main.il` pone `%M9.1=1` en el
+  init, lo que **ignora el E-stop fisico `I0.2`**. Es solo para pruebas de banco.
+  Cuando conectes el E-stop real, elimina el bloque de init que hace `S %M9.1`
+  (o cambialo por `R %M9.1`).
 - El **E-stop fisico** debe cortar el servo por hardware.
 - En manual, las alarmas no bloquean el forzado; solo el E-stop.
 - Antes de mover la maquina, comprueba que la zona esta libre.

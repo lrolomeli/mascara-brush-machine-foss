@@ -37,6 +37,8 @@ verificacion en hardware/KincoBuilder.
 - [ ] Confirmar que el E-stop fisico (`I0.2`, NC) se refleja en `%M32.2` y que
       `0` = emergencia activa.
 - [ ] Confirmar la polaridad de H8 (`NOT S23`) y H3 (`S8`).
+- [ ] **Quitar el bypass temporal de banco** (`S %M9.1` en `plc/ma1_main.il`)
+      cuando se conecte el E-stop fisico `I0.2`.
 - [ ] Decidir si se cablean las lamparas fisicas H8/H3 (`Q3.3/Q3.4`).
 
 ## 3. Pruebas en KincoBuilder (simulador / Online Monitor F6)

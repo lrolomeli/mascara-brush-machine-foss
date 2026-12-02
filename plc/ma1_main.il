@@ -8,6 +8,11 @@
 (*   - E-stop fisico + fallo de servo.                                         *)
 (*   - Sin secuencia automatica, sin timers de produccion, sin H8/H3.          *)
 (*                                                                              *)
+(* !!! BYPASS TEMPORAL DE BANCO ACTIVO !!!                                      *)
+(*   %M9.1=1 ignora el E-stop fisico I0.2. Solo para banco.                     *)
+(*   Cuando conectes el E-stop real, elimina el bloque de init que hace          *)
+(*   "S %M9.1" (o cambialo por "R %M9.1").                                       *)
+(*                                                                              *)
 (* ETAPAS SIGUIENTES:                                                           *)
 (*   - Anade las networks en el bloque "NETWORK 11-34: ETAPAS".                *)
 (*   - Referencia completa (2 ramas + servo + alarmas):                         *)
@@ -97,6 +102,11 @@ LD %SM0.1
 R %M9.0
 LD %SM0.1
 S %M3.6
+
+(* ---- BYPASS TEMPORAL DE BANCO: ignora el E-stop fisico I0.2 ---- *)
+(* Quitar estas dos lineas cuando se conecte el E-stop real.       *)
+LD %SM0.1
+S %M9.1
 
 
 
@@ -268,6 +278,7 @@ ST %M20.3
 
 (* NETWORK 5: Seguridad - E-stop fisico (NC) y E-stop del HMI *)
 LD %M32.2
+OR %M9.1
 ANDN %M20.0
 ST %M0.3
 
