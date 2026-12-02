@@ -5,6 +5,7 @@ QMainWindow con sidebar vertical izquierdo (navegacion) y derecho (controles).
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -15,7 +16,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QStackedWidget,
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
 )
 
 from hmi.comms.modbus_worker import ModbusWorker
-from hmi.config_state import save_active_profile
 from hmi.logic import presenters, tags
 from hmi.logic.alarms import AlarmController
 from hmi.logic.commands import CommandRouter
@@ -132,7 +131,7 @@ class MainWindow(QMainWindow):
     """Ventana principal HMI con sidebar de navegacion y controles."""
 
     def __init__(self, worker: ModbusWorker, ip: str = "192.168.0.252",
-                 port: int = 502, initial_profile: str | None = None):
+                 port: int = 502, profile_name: str = "generic_kinco"):
         super().__init__()
         self._worker = worker
         self._commands = CommandRouter(worker.enqueue_write)
@@ -141,7 +140,7 @@ class MainWindow(QMainWindow):
         self._sweep_ctrl = ServoSweepController(self._commands)
         self._ip = ip
         self._port = port
-        self._initial_profile = initial_profile
+        self._profile_name = profile_name
         self._current_view = "sensors"
         self._is_manual = True
         self._nav_overflow = False
@@ -180,7 +179,7 @@ class MainWindow(QMainWindow):
         self._sensors_view = SensorsView(tags.SENSORS)
         self._outputs_debug_view = OutputsDebugView(tags.OUTPUTS)
         self._settings_view = SettingsView(ip=self._ip, port=self._port,
-                                           initial_profile=self._initial_profile)
+                                           active_profile=self._profile_name)
 
         self._stacked.addWidget(self._sensors_view)
         self._stacked.addWidget(self._outputs_debug_view)
@@ -459,7 +458,7 @@ class MainWindow(QMainWindow):
         self._servo_view.position_changed.connect(self._commands.servo_target)
 
         self._settings_view.profile_changed.connect(self._on_profile_changed)
-        self._settings_view.connection_test.connect(self._on_connection_test)
+        self._settings_view.save_connection.connect(self._on_save_connection)
 
         self._nav_buttons["sensors"].setChecked(True)
         self._update_nav_icons()
@@ -527,18 +526,43 @@ class MainWindow(QMainWindow):
         if not profile_path:
             return
         self._worker.load_new_profile(profile_path)
+        self._profile_name = Path(profile_path).stem
+        self._save_config_profile(self._profile_name)
         if not self._worker.isRunning():
             self._worker.start()
-        save_active_profile(Path(profile_path).stem)
         logger.info("Perfil cambiado a: %s", self._worker.adapter.profile.name)
 
     @Slot(str, int)
-    def _on_connection_test(self, ip: str, port: int) -> None:
-        self._worker.adapter.set_connection(ip, port)
-        ok = self._worker.adapter.connect()
-        self._worker.connection_status.emit(ok)
-        if ok:
-            QMessageBox.information(self, "Conexion", f"Conectado a {ip}:{port}")
-            self._worker.adapter.disconnect()
-        else:
-            QMessageBox.warning(self, "Conexion", f"No se pudo conectar a {ip}:{port}")
+    def _on_save_connection(self, ip: str, port: int) -> None:
+        if not ip:
+            return
+        self._ip = ip
+        self._port = port
+        cfg = self._load_app_config()
+        plc_cfg = cfg.setdefault("plc", {})
+        plc_cfg["ip"] = ip
+        plc_cfg["port"] = port
+        self._write_app_config(cfg)
+        poll_ms = cfg.get("polling", {}).get("interval_ms", 100)
+        self._worker.configure(ip, port, plc_cfg.get("unit_id", 1), poll_ms)
+        if not self._worker.isRunning():
+            self._worker.start()
+        logger.info("Conexion configurada: %s:%d", ip, port)
+
+    def _save_config_profile(self, profile_name: str) -> None:
+        cfg = self._load_app_config()
+        cfg.setdefault("plc", {})["profile"] = profile_name
+        self._write_app_config(cfg)
+
+    @staticmethod
+    def _load_app_config() -> dict:
+        path = CONFIG_DIR / "app_config.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    @staticmethod
+    def _write_app_config(cfg: dict) -> None:
+        path = CONFIG_DIR / "app_config.json"
+        path.write_text(json.dumps(cfg, indent=4) + "\n", encoding="utf-8")

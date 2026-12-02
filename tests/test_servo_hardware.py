@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prueba del servo (pulsos + direccion + enable) contra un Kinco real.
 
-Usa el perfil `config/plc_profiles/test_kinco.json` (programa `plc/test_servo.il`).
+Usa el perfil `config/plc_profiles/test_kinco.json` (programa `plc/referencia/test_servo/test_servo.il`).
 
 Ejemplos:
   # Descubrir mapeo Modbus de Q/M/V (usando los marcadores del programa)
@@ -33,7 +33,7 @@ from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile  # noqa: E402
 
 PROFILE = PROJECT_ROOT / "config" / "plc_profiles" / "test_kinco.json"
 
-# Marcadores puestos por plc/test_servo.il
+# Marcadores puestos por plc/referencia/test_servo/test_servo.il
 M_PATTERN = [0, 2, 4]      # bits %M1.0/%M1.2/%M1.4 = 1
 V_MARKER = 4660            # %VW200 = 0x1234
 

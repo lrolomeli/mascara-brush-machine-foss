@@ -5,11 +5,12 @@ de los antiguos archivos `docs/ma1st.st`, `docs/ma1-rutina-debug.st`,
 `docs/activacion-manual-valvula.st` y `docs/inoutmem.csv`, que fueron retirados
 del repositorio.
 
-> **Fuente canónica de producción:** `plc/ma1_main.il` — programa IL actual
-> (2 ramas paralelas + servo independiente + multiplexor Auto/Manual). La
-> versión legible es [`ma1_flujo.md`](ma1_flujo.md). Este documento es una
-> **referencia histórica de diseño y depuración**; las tablas de pasos se
-> mantienen como apoyo, no como código vivo.
+> **Programa completo de referencia:** `plc/referencia/ma1_completo/ma1_main_completo.il`
+> — 2 ramas paralelas + servo independiente + multiplexor Auto/Manual. La
+> versión legible es [`ma1_flujo.md`](ma1_flujo.md). El programa de trabajo
+> actual es `plc/ma1_main.il` (por etapas). Este documento es una **referencia
+> histórica de diseño y depuración**; las tablas de pasos se mantienen como
+> apoyo, no como código vivo.
 
 ---
 
@@ -20,7 +21,7 @@ Mapeo físico real de la máquina. La lista completa de direcciones Modbus está
 
 > **Mapa canónico alineado al IL:** las direcciones `%I/%Q/%M` reales y su
 > estado de verificación están en [`IO-PLC.csv`](IO-PLC.csv) (fuente de verdad:
-> `plc/generic_main.il`). El plano original sin tocar quedó en
+> `plc/ma1_main.il`). El plano original sin tocar quedó en
 > [`IO-PLC_plano_original.csv`](IO-PLC_plano_original.csv). Las discrepancias
 > están marcadas como `VERIFICAR`; ver [`verificacion_hardware.md`](verificacion_hardware.md).
 
@@ -99,7 +100,7 @@ Mapeo físico real de la máquina. La lista completa de direcciones Modbus está
 
 ## 2. Diseño original — dos ramas paralelas (de `ma1st.st`)
 
-Estructura implementada en `plc/ma1_main.il` (la versión de producción,
+Estructura implementada en `plc/referencia/ma1_completo/ma1_main_completo.il` (la versión completa,
 con las correcciones anotadas abajo). `Paso_Alambre` (izquierda, alambre/cerda)
 y `Paso_Pinza` (derecha, pinza/giro) avanzan en paralelo y se sincronizan.
 
@@ -132,7 +133,7 @@ y `Paso_Pinza` (derecha, pinza/giro) avanzan en paralelo y se sincronizan.
 | 80   | Y8 OFF                                  | Timer `T_2T6`                |
 | 90   | Y7 OFF, CATCHER ON — **fin de ciclo**   | `S13` (cepillado cortado)    |
 
-### Correcciones aplicadas en producción (`plc/ma1_main.il`)
+### Correcciones aplicadas en producción (`plc/referencia/ma1_completo/ma1_main_completo.il`)
 
 1. **Paso 90 de `Paso_Pinza`**: en el diseño original el paso quedaba colgado
    porque dependía del temporizador `T_NEW`, consultado en un paso distinto al
@@ -189,7 +190,7 @@ M1, M2 y M3.
 ## 5. Correspondencia Actuador → Sensor(es) → Timer (simulación)
 
 Documentación del simulador (`tests/run_simulator.py`). El simulador ejecuta la
-**rutina del PLC** (`plc/ma1_main.il`, ver Sección 2) sobre una **planta
+**rutina del PLC** (`plc/referencia/ma1_completo/ma1_main_completo.il`, ver Sección 2) sobre una **planta
 física** modelada: cada actuador tiene posiciones (fwd/home) y sensores por
 posición, con tiempos de carrera (`TRAVEL`). Los sensores que gobierna un
 actuador aparecen en ambas posiciones; el valor de la posición contraria se

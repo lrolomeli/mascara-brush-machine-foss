@@ -57,30 +57,26 @@ def main() -> int:
     from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile
     from hmi.comms.modbus_worker import ModbusWorker
     from hmi.ui.main_window import MainWindow
-    from hmi.config_state import load_state
 
     ip = plc_cfg.get("ip", "192.168.0.252")
     port = plc_cfg.get("port", 502)
     unit_id = plc_cfg.get("unit_id", 1)
+    profile_name = str(plc_cfg.get("profile", "generic_kinco"))
+    if profile_name.endswith(".json"):
+        profile_name = profile_name[:-5]
 
-    state = load_state()
-    active_profile_name = state.get("active_profile", "")
-    profile_path = None
-    profile = None
-    if active_profile_name:
-        candidate = CONFIG_DIR / "plc_profiles" / f"{active_profile_name}.json"
-        if candidate.exists():
-            profile_path = candidate
-            profile = PLCProfile.from_json(candidate)
-        else:
-            logger.warning("Perfil guardado '%s' no existe; arrancando sin perfil",
-                           active_profile_name)
-
-    if profile is None:
-        profile = PLCProfile(name="(sin perfil)", description="", notes="", tags={})
-        logger.info("Sin perfil activo: el HMI esperara a que se seleccione uno.")
+    candidate = CONFIG_DIR / "plc_profiles" / f"{profile_name}.json"
+    if candidate.exists():
+        profile = PLCProfile.from_json(candidate)
+        logger.info("Perfil activo: %s (%s)", profile.name, candidate.name)
     else:
-        logger.info("Perfil activo: %s (%s)", profile.name, profile_path.name)
+        logger.error("Perfil '%s' no existe en %s", profile_name, candidate)
+        profile = PLCProfile(
+            name=f"(no encontrado: {profile_name})",
+            description="Revisa plc.profile en config/app_config.json",
+            notes="",
+            tags={},
+        )
 
     adapter = ModbusTCPAdapter(
         profile=profile,
@@ -93,13 +89,14 @@ def main() -> int:
     worker = ModbusWorker(
         adapter=adapter,
         poll_interval_ms=poll_cfg.get("interval_ms", 100),
+        reconnect_ms=plc_cfg.get("reconnect_ms", 5000),
     )
 
     window = MainWindow(
         worker,
         ip=ip,
         port=port,
-        initial_profile=str(profile_path) if profile_path else None,
+        profile_name=profile_name,
     )
     window.showFullScreen()
 

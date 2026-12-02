@@ -2,7 +2,7 @@
 """Prueba minima de I/O fisica contra un PLC Kinco real (Modbus TCP).
 
 Usa el mismo `ModbusTCPAdapter` que el HMI, de modo que valida tambien la pila
-de comunicacion del HMI. Pensado para el programa `plc/test_io.il`:
+de comunicacion del HMI. Pensado para el programa `plc/referencia/test_io/test_io.il`:
   %Q0.0 = coil 0 (boton virtual HMI)  ->  %Q0.1 = coil 1 (espejo)
   %I0.0 = discrete 0 (boton fisico)   ->  %Q0.2 = coil 2 (espejo)
 

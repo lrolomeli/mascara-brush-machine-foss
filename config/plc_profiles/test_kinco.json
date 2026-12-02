@@ -1,6 +1,6 @@
 {
     "name": "Kinco Test Servo",
-    "description": "Perfil de prueba de servo (K615S-16DT, plc/test_servo.il). Comandos y parametros en %V (holding), salidas en Q (coils), entradas en I (discrete).",
+    "description": "Perfil de prueba de servo (K615S-16DT, plc/referencia/test_servo/test_servo.il). Comandos y parametros en %V (holding), salidas en Q (coils), entradas en I (discrete).",
     "notes": "Mapeo confirmado en hardware K615S-16DT: holding = 100 + VW_byte/2 (VW0->100, VW200->200). Q->coils desde 0; I->discrete desde 0. Ilegales 64..99. El area %M NO se expone por Modbus TCP. NO usar en produccion.",
     "tags": {
         "IN_POSITION": {

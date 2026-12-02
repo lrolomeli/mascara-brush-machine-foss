@@ -24,10 +24,11 @@ class ModbusWorker(QThread):
     error_occurred = Signal(str)
 
     def __init__(self, adapter: ModbusTCPAdapter, poll_interval_ms: int = 100,
-                 parent=None):
+                 reconnect_ms: int = 5000, parent=None):
         super().__init__(parent)
         self._adapter = adapter
         self._poll_interval_ms = poll_interval_ms
+        self._reconnect_ms = reconnect_ms
         self._running = False
         self._write_queue: list[tuple[str, Any]] = []
 
@@ -69,7 +70,7 @@ class ModbusWorker(QThread):
                 connected = self._adapter.connect()
                 self.connection_status.emit(connected)
                 if not connected:
-                    self.msleep(self._adapter._timeout * 1000 + 1000)
+                    self.msleep(self._reconnect_ms)
                     continue
 
             while self._write_queue:

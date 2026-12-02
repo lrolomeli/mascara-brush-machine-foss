@@ -1,6 +1,7 @@
 # Pendientes a ejecutar
 
-Estado: mapa nuevo y programa completo **`plc/ma1_main.il`** creados. El perfil
+Estado: mapa nuevo, programa completo de referencia y programa de trabajo por
+etapas **`plc/ma1_main.il`** creados. El perfil
 `generic_kinco.json` y `docs/IO-PLC.csv` ya estan alineados. Queda la
 verificacion en hardware/KincoBuilder.
 
@@ -19,6 +20,9 @@ verificacion en hardware/KincoBuilder.
       y limpieza automatica de `CMD_*` al entrar en manual.
 - [x] En manual, el forzado solo queda bloqueado por E-stop (no por alarma);
       la rutina sigue parada por alarma.
+- [x] HMI: perfil por defecto en `app_config.json` (`generic_kinco`),
+      auto-conexion al arrancar, IP/perfil guardados desde Configuracion y
+      eliminado `hmi_state.json`.
 - [ ] Confirmar en KincoBuilder el direccionamiento de los modulos 2 y 3
       (`Q3.x..Q6.x`, `I3.x..I6.x`) y la base de coils de cada modulo.
 - [ ] Confirmar que `%Q0.0/%Q0.2` son las salidas de pulso/direccion del AXIS 0
@@ -37,7 +41,9 @@ verificacion en hardware/KincoBuilder.
 
 ## 3. Pruebas en KincoBuilder (simulador / Online Monitor F6)
 
-- [ ] Cargar `plc/ma1_main.il` en KincoBuilder y compilar (0 errores).
+- [ ] Cargar `plc/ma1_main.il` (etapas) en KincoBuilder y compilar (0 errores).
+- [ ] Cargar `plc/referencia/ma1_completo/ma1_main_completo.il` como referencia
+      del programa completo.
 - [ ] Secuencia Alambre `AL_0..80` y Pinza `PZ_0..90`.
 - [ ] Sincronizacion `AL_50` (S20+S16) y cierre `PZ_90` (S13).
 - [ ] Modo paso a paso: `MODE_STEP` congela; `BTN_STEP` avanza.
@@ -58,8 +64,8 @@ verificacion en hardware/KincoBuilder.
 ## 5. Pruebas con PLC fisico (K615S-16DT) - EN CURSO
 
 - [x] Guia paso a paso: [`docs/pruebas_plc_fisico.md`](pruebas_plc_fisico.md).
-- [x] Programa PLC minimo de comunicacion: `plc/test_io.il` (CRLF).
-- [x] Programa PLC de servo: `plc/test_servo.il` (CRLF).
+- [x] Programa PLC minimo de comunicacion: `plc/referencia/test_io/test_io.il` (CRLF).
+- [x] Programa PLC de servo: `plc/referencia/test_servo/test_servo.il` (CRLF).
 - [x] Script de comunicacion/descubrimiento: `tests/test_io_hardware.py`.
 - [x] Script de servo/descubrimiento: `tests/test_servo_hardware.py`.
 - [x] Perfil minimo HMI: `config/plc_profiles/test_kinco.json`.
@@ -68,12 +74,14 @@ verificacion en hardware/KincoBuilder.
       `I->discrete` desde 0; `%M` no expuesto.
 - [x] Prueba de servo por script: ENABLE, MOVE absoluto, JOG.
 - [x] Barrido de frecuencia: `tests/test_servo_sweep.py`.
-- [ ] Probar el programa completo `plc/ma1_main.il` en el PLC real.
+- [ ] Probar el programa completo de referencia
+      `plc/referencia/ma1_completo/ma1_main_completo.il` en el PLC real.
 - [ ] Restaurar `config/app_config.json` (backup `app_config.json.pre_plc_test.bak`).
 
 ## Referencia
 
-- Programa PLC: `plc/ma1_main.il` (CRLF) - **fuente canonica**.
+- Programa de trabajo: `plc/ma1_main.il` (CRLF).
+- Programa completo de referencia: `plc/referencia/ma1_completo/ma1_main_completo.il`.
 - Version legible: `docs/ma1_flujo.md`.
 - Mapa Modbus: `docs/modbus_generic_map.md`.
 - Perfil PLC: `config/plc_profiles/generic_kinco.json`.

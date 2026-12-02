@@ -31,8 +31,8 @@ docker compose up --build
 xhost -si:localuser:$USER
 ```
 
-El volumen `./config:/app/config` conserva `hmi_state.json`, `app_config.json`
-y los perfiles; no hace falta rebuild para cambiar IP o perfil.
+El volumen `./config:/app/config` conserva `app_config.json` y los perfiles;
+no hace falta rebuild para cambiar IP, perfil o reconectar.
 
 ## Wayland nativo
 

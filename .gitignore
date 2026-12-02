@@ -2,4 +2,3 @@
 __pycache__/
 *.pyc
 *.log
-config/hmi_state.json

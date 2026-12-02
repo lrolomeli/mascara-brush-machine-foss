@@ -1,9 +1,13 @@
 # Flujo y pseudocodigo - Maquina Ma1
 
-> **Fuente canonica del PLC:** [`plc/ma1_main.il`](../plc/ma1_main.il) (IL para
-> KincoBuilder, CRLF). Este documento es la **version legible para humanos**:
-> diagramas de flujo, estados y pseudocodigo. Si cambia el IL, actualiza este
-> documento.
+> **Programa de referencia:** [`plc/referencia/ma1_completo/ma1_main_completo.il`](../plc/referencia/ma1_completo/ma1_main_completo.il)
+> (IL para KincoBuilder, CRLF). Este documento describe el **programa completo**
+> (2 ramas + servo + alarmas): diagramas de flujo, estados y pseudocodigo.
+>
+> El **programa de trabajo por etapas** es [`plc/ma1_main.il`](../plc/ma1_main.il);
+> empieza solo con servo + entradas + forzado manual y crece añadiendo etapas en
+> el bloque `NETWORK 11-34`. Cuando una etapa este validada, se puede contrastar
+> con este documento y con el programa completo.
 
 ---
 

@@ -4,7 +4,7 @@
 Replica la secuencia validada en hardware pero subiendo MAXF de forma
 progresiva para encontrar el limite donde la frecuencia deja de ser fiable.
 
-Usa el perfil `config/plc_profiles/test_kinco.json` (programa `plc/test_servo.il`).
+Usa el perfil `config/plc_profiles/test_kinco.json` (programa `plc/referencia/test_servo/test_servo.il`).
 
 Secuencia por frecuencia:
     configurar MAXF -> JOG adelante (t) -> leer pos -> JOG atras (t) -> leer pos

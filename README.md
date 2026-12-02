@@ -28,7 +28,8 @@ independiente que se puede controlar en cualquier momento.
   (solo el E-stop bloquea).
 - **Alarmas dinámicas** con timestamp en barra superior central.
 - **Selector de modo** MANUAL/AUTOMATIC en panel de controles.
-- **Rutina IL** de la máquina real en `plc/ma1_main.il`; referencia legible en
+- **Programa IL por etapas** en `plc/ma1_main.il`; programa completo de
+  referencia en `plc/referencia/ma1_completo/ma1_main_completo.il` y flujo en
   `docs/ma1_flujo.md`.
 - Tema oscuro industrial, pantalla completa 1920×1080.
 
@@ -51,7 +52,8 @@ independiente que se puede controlar en cualquier momento.
                                   │  Modbus TCP
 ┌─────────────────────────────────▼──────────────────────────────────────────┐
 │  PLC Kinco (K5s / K615S 16DT)  —  IL (KincoBuilder)                        │
-│  plc/ma1_main.il → 2 ramas paralelas + servo independiente + mux           │
+│  plc/ma1_main.il → base por etapas (servo + E/S manuales)                  │
+│  plc/referencia/ma1_completo/ → programa completo (2 ramas + servo)        │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -142,11 +144,12 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 ./run_hmi.sh
 ```
 
-> Al arrancar **no hay perfil seleccionado**: la IP/puerto por defecto es
-> `192.168.0.252:502` (de `config/app_config.json`) y no conecta hasta elegir un
-> perfil en la pestaña **Configuración**. El último perfil se recuerda en
-> `config/hmi_state.json` y se precarga al reiniciar. Para probar contra el
-> simulador, cambia la IP/puerto a `127.0.0.1:5020` o edita el JSON.
+> Al arrancar, el HMI carga el perfil de `config/app_config.json` (`plc.profile`,
+> por defecto `generic_kinco`) y **conecta automáticamente** a la IP/puerto
+> configurados. Si el PLC no responde, reintenta cada `plc.reconnect_ms`.
+> Puedes cambiar de perfil en **Configuración**; se guarda en `app_config.json`.
+> Para probar contra el simulador, cambia la IP/puerto a `127.0.0.1:5020` y pulsa
+> **GUARDAR Y RECONECTAR** (o edita el JSON).
 
 ---
 
@@ -178,7 +181,7 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
 | **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
 | **Test Servo**       | Prueba de servo (pulsos/dir/enable): Parámetros, Control (estado + comandos) y Barrido. |
-| **Configuracion**    | Selección de perfil de PLC, IP/puerto y test de conexión.                    |
+| **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
 
 ### Panel de Controles (lado derecho)
 
@@ -237,8 +240,9 @@ Perfiles incluidos:
 - `delta_dvp.json` — ejemplo Delta DVP.
 - `test_kinco.json` — solo para pruebas de servo en banco.
 
-Selecciona el perfil activo en la pestaña Configuración (por defecto ninguno; el
-último elegido se recuerda en `config/hmi_state.json`).
+Selecciona el perfil activo en la pestaña Configuración. El valor por defecto es
+`generic_kinco` (`plc.profile` en `config/app_config.json`); al arrancar el HMI
+conecta automáticamente.
 
 ---
 
@@ -269,8 +273,11 @@ por Modbus TCP en el K615S.
 - [`docs/modbus_generic_map.md`](docs/modbus_generic_map.md) — mapa detallado de
   variables, direcciones y secuencia de la máquina.
 - [`docs/requirements.md`](docs/requirements.md) — requisitos de hardware y modos.
-- [`plc/ma1_main.il`](plc/ma1_main.il) — programa completo del PLC (IL, CRLF):
-  2 ramas paralelas + servo independiente + multiplexor Auto/Manual.
+- [`plc/ma1_main.il`](plc/ma1_main.il) — programa de trabajo por etapas (IL,
+  CRLF): servo + entradas + forzado manual + sección ETAPAS.
+- [`plc/README.md`](plc/README.md) — guía del programa por etapas y referencias.
+- [`plc/referencia/ma1_completo/ma1_main_completo.il`](plc/referencia/ma1_completo/ma1_main_completo.il)
+  — programa completo de referencia: 2 ramas + servo + alarmas.
 - [`docs/ma1_flujo.md`](docs/ma1_flujo.md) — versión legible: diagramas Mermaid,
   pseudocódigo y mapas de E/S.
 - [`docs/maquina_referencia.md`](docs/maquina_referencia.md) — referencia de

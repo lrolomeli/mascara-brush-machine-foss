@@ -18,7 +18,8 @@ Comandos interactivos:
   s  -> mostrar estado actual
   q  -> salir
 
-La rutina portada es la de `plc/ma1_main.il` (2 ramas + servo aparte).
+La rutina portada es la del programa completo de referencia
+`plc/referencia/ma1_completo/ma1_main_completo.il` (2 ramas + servo aparte).
 """
 from __future__ import annotations
 
@@ -809,7 +810,7 @@ def main() -> int:
     thread.start()
 
     print(f"Servidor Modbus TCP simulado en {ip}:{port} (perfil: {profile_name})")
-    print("Simula plc/ma1_main.il (2 ramas + servo independiente).")
+    print("Simula el programa completo de referencia (2 ramas + servo independiente).")
     print("Ejecuta el HMI en otra terminal. Presiona Ctrl+C o 'q' para detener.")
     print("Comandos: e=estop, h3=toggle H3, h8=toggle H8, s=status, q=quit")
 

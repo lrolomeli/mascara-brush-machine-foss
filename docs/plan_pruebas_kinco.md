@@ -1,14 +1,19 @@
 # Plan de pruebas en KincoBuilder - Maquina Ma1
 
-Protocolo de verificacion de `plc/ma1_main.il` en KincoBuilder
+Protocolo de verificacion del programa completo de referencia
+`plc/referencia/ma1_completo/ma1_main_completo.il` en KincoBuilder
 (simulador / Online Monitor F6). Los numeros de `NETWORK` se refieren al IL.
+
+> El programa de trabajo por etapas es `plc/ma1_main.il`. Para el, valida cada
+> etapa segun `plc/README.md`; este plan aplica al programa completo.
 
 > Antes de empezar: verificar el mapa `%I/%Q` y el E-stop segun
 > [`verificacion_hardware.md`](verificacion_hardware.md).
 
 ## 0. Preparacion
 
-- [ ] Cargar `plc/ma1_main.il` en KincoBuilder y compilar (0 errores).
+- [ ] Cargar `plc/referencia/ma1_completo/ma1_main_completo.il` en KincoBuilder
+      y compilar (0 errores).
 - [ ] Descargar al PLC (o abrir el simulador).
 - [ ] Abrir **Online Monitor (F6)** y vigilar: `%VW400`, `%VW402`, `%VW404`,
       `%M22.*`, `%M23.*`, `%M40.*`, `%M41.*`, `%M42.*`, `%M50.*`, `%M51.*`,

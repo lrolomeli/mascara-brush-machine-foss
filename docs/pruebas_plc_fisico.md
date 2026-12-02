@@ -6,7 +6,7 @@ Guia paso a paso para comprobar, con el PLC real, que:
 2. **PLC -> HMI**: un boton fisico del PLC se refleja en el display.
 
 Objetivo de la primera fase: **solo comunicacion**, sin la maquina conectada.
-Programa de prueba: [`plc/test_io.il`](../plc/test_io.il).
+Programa de prueba: [`plc/referencia/test_io/test_io.il`](../plc/referencia/test_io/test_io.il).
 Script de prueba: [`tests/test_io_hardware.py`](../tests/test_io_hardware.py).
 
 > **Seguridad**: usar una fuente de 24 VDC pequena y aislada. No conectar la
@@ -66,7 +66,7 @@ Red (misma subred, ultimo octeto distinto):
 
 1. KincoBuilder -> **Nuevo proyecto** -> CPU **K615S-16DT** (+ modulos de expansion
    si la maquina los usa; para esta prueba no hacen falta).
-2. Crear el programa principal y pegar el contenido de `plc/test_io.il`
+2. Crear el programa principal y pegar el contenido de `plc/referencia/test_io/test_io.il`
    (esta en **CRLF**, como exige KincoBuilder).
 3. **Compilar** (0 errores) y **Descargar** al PLC.
 4. Poner el PLC en **RUN**.
@@ -107,7 +107,7 @@ Antes de dar por buenos los tags, confirmar en que direcciones Modbus aparecen
 - Comparar con el **Apendice A** de KincoBuilder.
 - Si `coil 0` no corresponde a `%Q0.0` (p. ej. el area `M` empieza en otra
   direccion), **ajustar** `config/plc_profiles/test_kinco.json` y, si aplica,
-  el primer `NETWORK` de `plc/test_io.il`.
+  el primer `NETWORK` de `plc/referencia/test_io/test_io.il`.
 
 > Convencion esperada en la familia Kinco: `0x -> Q y M`, `1x -> I y M`,
 > `4x -> AQ y V`, `3x -> AI y V`. El offset exacto del area `M` depende del CPU.
@@ -123,11 +123,8 @@ Antes de dar por buenos los tags, confirmar en que direcciones Modbus aparecen
 - Escribe `coil 0` y debe activarse `coil 1` (espejo del programa).
 - **Esperado**: `[OK] HMI -> PLC -> programa` y el LED onboard de `%Q0.1` encendido.
 
-Con el **HMI real**:
-1. `./run_hmi.sh`.
-2. En **Configuracion**: IP `192.168.0.252`, perfil **"Kinco Test I/O"**, `TEST CONEXION`.
-3. Cambiar a **AUTOMATIC** y pulsar **INICIO** (escribe `coil 0`).
-4. En **Actuadores**, la fila **"Y1 Orientadores"** (`CMD_Y1` -> coil 1) se ilumina.
+> Para `test_io.il` usa el script. El HMI de maquina (`generic_kinco`)
+> corresponde al programa de produccion y **no** coincide con este test minimo.
 
 ---
 
@@ -140,8 +137,7 @@ Con el **HMI real**:
 - Pulsar el boton de `%I0.0`: `discrete 0` y `coil 2` deben ir a ON.
 - **Esperado**: `[OK] boton fisico -> PLC -> HMI`.
 
-Con el **HMI real**: en **Sensores**, el LED de **"S8"** (mapeado a `discrete 0`)
-se enciende al pulsar el boton.
+> El HMI de maquina no aplica a este test minimo; usa el script.
 
 ---
 
@@ -151,7 +147,6 @@ se enciende al pulsar el boton.
 - [ ] `--scan` identifica las direcciones de `%Q`/`%I` (coinciden con Apendice A).
 - [ ] `--hmi-to-plc` -> `[OK]` (coil 0 activa coil 1).
 - [ ] `--plc-to-hmi` -> `[OK]` (boton fisico activa discrete 0 y coil 2).
-- [ ] HMI real: INICIO ilumina la fila Y1; el boton fisico ilumina S8.
 
 ---
 
@@ -169,7 +164,7 @@ se enciende al pulsar el boton.
 
 ## 10. Variante con `%M` (si no se puede escribir `%Q` por Modbus)
 
-Cambiar el primer `NETWORK` de `plc/test_io.il` por:
+Cambiar el primer `NETWORK` de `plc/referencia/test_io/test_io.il` por:
 
 ```
 LD %M0.0
@@ -184,7 +179,7 @@ en un offset > 0). Confirmar con `--scan`.
 
 ## 11. Prueba de servo (pulsos + direccion + enable)
 
-Programa: [`plc/test_servo.il`](../plc/test_servo.il). Script:
+Programa: [`plc/referencia/test_servo/test_servo.il`](../plc/referencia/test_servo/test_servo.il). Script:
 [`tests/test_servo_hardware.py`](../tests/test_servo_hardware.py). Vista HMI:
 pestana **"Test Servo"**.
 

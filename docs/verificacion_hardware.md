@@ -1,7 +1,8 @@
 # Verificacion de hardware - Maquina Ma1
 
 Checklist para cuadrar el cableado/plano fisico con el mapa declarado en
-`plc/ma1_main.il` (fuente de verdad). El detalle por senal esta en
+`plc/ma1_main.il` (programa por etapas) y el completo de referencia
+`plc/referencia/ma1_completo/ma1_main_completo.il`. El detalle por senal esta en
 [`IO-PLC.csv`](IO-PLC.csv).
 
 > Estado: **pendiente de verificar en campo**. El cableado no estaba hecho al

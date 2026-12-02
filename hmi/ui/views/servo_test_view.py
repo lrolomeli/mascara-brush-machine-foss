@@ -1,6 +1,6 @@
 """Vista de prueba del servomotor (pulsos + direccion + enable).
 
-Pensada para el programa `plc/test_servo.il`:
+Pensada para el programa `plc/referencia/test_servo/test_servo.il`:
   - Entradas: IN_POSITION (I0.0), HOME_SENSOR (I0.1).
   - Salidas:  SERVO_PULSE (Q0.0), SERVO_DIR (Q0.2), SERVO_ENABLE (Q0.3).
   - Comandos: CMD_ENABLE/HOME/MOVE/JOG_FWD/JOG_REV/STOP (memorias %M / %V).

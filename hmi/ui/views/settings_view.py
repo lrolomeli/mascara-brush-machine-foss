@@ -1,6 +1,6 @@
 """Vista de Configuracion.
 
-Selector de perfil de PLC, campos IP/Puerto, boton test de conexion.
+Perfil de PLC, IP/puerto y guardado/reconexion.
 """
 
 from __future__ import annotations
@@ -30,14 +30,16 @@ class SettingsView(QWidget):
     """Vista de configuracion de PLC y red."""
 
     profile_changed = Signal(str)
-    connection_test = Signal(str, int)
+    save_connection = Signal(str, int)
 
     def __init__(self, ip: str = "192.168.0.252", port: int = 502,
-                 initial_profile: str | None = None, parent=None):
+                 active_profile: str = "generic_kinco", parent=None):
         super().__init__(parent)
         self._ip_default = ip
         self._port_default = port
-        self._initial_profile = initial_profile
+        self._active_profile = active_profile
+        self._profiles: dict[str, str] = {}
+        self._stems: dict[str, str] = {}
         self._build_ui()
         self._discover_profiles()
 
@@ -46,25 +48,33 @@ class SettingsView(QWidget):
         root.setSpacing(16)
         root.setContentsMargins(0, 0, 0, 0)
 
-        plc_frame = SectionFrame("Seleccion de PLC")
+        plc_frame = SectionFrame("Perfil de PLC")
         pl = plc_frame.content_layout
 
         profile_row = QHBoxLayout()
         profile_row.setSpacing(12)
-        prof_lbl = QLabel("Perfil de PLC")
+        prof_lbl = QLabel("Perfil")
         prof_lbl.setProperty("role", "muted")
         profile_row.addWidget(prof_lbl)
         self._profile_combo = QComboBox()
         self._profile_combo.setMinimumWidth(300)
         self._profile_combo.setMinimumHeight(44)
         self._profile_combo.currentIndexChanged.connect(self._on_profile_changed)
-        self._profile_combo.setPlaceholderText("— selecciona un perfil —")
         profile_row.addWidget(self._profile_combo, stretch=1)
         pl.addLayout(profile_row)
 
         self._profile_desc = QLabel("")
         self._profile_desc.setProperty("role", "muted")
+        self._profile_desc.setWordWrap(True)
         pl.addWidget(self._profile_desc)
+
+        note = QLabel(
+            "El perfil elegido se guarda en app_config.json. "
+            "El valor de fabrica es generic_kinco."
+        )
+        note.setProperty("role", "muted")
+        note.setWordWrap(True)
+        pl.addWidget(note)
         root.addWidget(plc_frame)
 
         net_frame = SectionFrame("Red PLC")
@@ -92,17 +102,18 @@ class SettingsView(QWidget):
         port_row.addStretch()
         nl.addLayout(port_row)
 
-        test_row = QHBoxLayout()
-        test_row.setSpacing(16)
-        self._btn_test = IndustrialButton("TEST CONEXION", "neutral", 200, 64)
-        self._btn_test.setCheckable(False)
-        self._btn_test.clicked.connect(self._on_test)
-        test_row.addWidget(self._btn_test)
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(16)
+        self._btn_save = IndustrialButton(
+            "GUARDAR Y RECONECTAR", "start", 260, 64)
+        self._btn_save.setCheckable(False)
+        self._btn_save.clicked.connect(self._on_save)
+        btn_row.addWidget(self._btn_save)
 
         self._led_status = StatusLED("Estado", size=18)
-        test_row.addWidget(self._led_status)
-        test_row.addStretch()
-        nl.addLayout(test_row)
+        btn_row.addWidget(self._led_status)
+        btn_row.addStretch()
+        nl.addLayout(btn_row)
 
         self._status_label = QLabel("Desconectado")
         self._status_label.setProperty("role", "danger")
@@ -112,55 +123,65 @@ class SettingsView(QWidget):
         root.addStretch()
 
     def _discover_profiles(self) -> None:
-        self._profiles = {}
         selected_index = -1
         if PROFILES_DIR.exists():
             for f in sorted(PROFILES_DIR.glob("*.json")):
-                with open(f, "r", encoding="utf-8") as fh:
-                    data = json.load(fh)
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
                 name = data.get("name", f.stem)
                 self._profiles[name] = str(f)
+                self._stems[str(f)] = f.stem
                 self._profile_combo.addItem(name)
-                if self._initial_profile and str(f) == str(self._initial_profile):
+                if f.stem == self._active_profile:
                     selected_index = self._profile_combo.count() - 1
 
-        # Sin perfil por defecto: deja el combo vacio hasta que el usuario elija.
         self._profile_combo.blockSignals(True)
         self._profile_combo.setCurrentIndex(selected_index)
         self._profile_combo.blockSignals(False)
         if selected_index >= 0:
             self._on_profile_changed(selected_index)
+        else:
+            self._profile_desc.setText(
+                f"No se encontro el perfil '{self._active_profile}' en "
+                f"{PROFILES_DIR}")
 
     def _on_profile_changed(self, index: int) -> None:
         if index < 0:
             self._profile_desc.setText("")
             return
         name = self._profile_combo.currentText()
-        if name in self._profiles:
-            with open(self._profiles[name], "r", encoding="utf-8") as f:
-                data = json.load(f)
-            self._profile_desc.setText(data.get("description", ""))
-            self.profile_changed.emit(self._profiles[name])
+        path = self._profiles.get(name)
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+        self._profile_desc.setText(data.get("description", ""))
+        self.profile_changed.emit(path)
 
-    def _on_test(self) -> None:
+    def _on_save(self) -> None:
         ip = self._ip_input.text().strip()
         try:
             port = int(self._port_input.text().strip())
         except ValueError:
             port = 502
-        self.connection_test.emit(ip, port)
+        self.save_connection.emit(ip, port)
 
     def render(self, connected: bool) -> None:
         self._led_status.set_on(connected)
         self._status_label.setText("Conectado" if connected else "Desconectado")
-        set_property(self._status_label, "role", "success" if connected else "danger")
+        set_property(self._status_label, "role",
+                     "success" if connected else "danger")
 
     def get_current_profile_path(self) -> str:
         name = self._profile_combo.currentText()
         return self._profiles.get(name, "")
 
     def get_connection_params(self) -> tuple[str, int]:
-        ip = self._ip_input.text().strip() or "192.168.1.10"
+        ip = self._ip_input.text().strip() or "192.168.0.252"
         try:
             port = int(self._port_input.text().strip())
         except ValueError:

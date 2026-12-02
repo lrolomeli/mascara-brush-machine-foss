@@ -2,7 +2,7 @@
 
 Servidor Modbus TCP que simula la **planta física** (actuadores → sensores con
 tiempos de carrera) y la **rutina del PLC** (dos máquinas de estado paralelas
-portadas de `plc/ma1_main.il`, más el servo independiente). Permite probar el
+portadas de `plc/referencia/ma1_completo/ma1_main_completo.il`, más el servo independiente). Permite probar el
 HMI completo — ciclo AUTO, paso a paso, forzado manual y servo — sin PLC físico.
 
 ---
@@ -326,7 +326,7 @@ Deberías ver `TEST RUTINA SIMULADOR PASADO CORRECTAMENTE`.
 |---------|-------------|
 | `tests/run_simulator.py` | Simulador completo (planta + rutina del PLC) |
 | `tests/test_routine_sim.py` | Pruebas de la rutina simulada |
-| `plc/ma1_main.il` | Programa IL fuente (autoritativo) |
+| `plc/referencia/ma1_completo/ma1_main_completo.il` | Programa completo de referencia (2 ramas) |
 | `docs/maquina_referencia.md` | Documentación de la máquina y actuadores |
 | `config/plc_profiles/generic_kinco.json` | Perfil con mapeo de tags Modbus |
 

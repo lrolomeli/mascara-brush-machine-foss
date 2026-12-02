@@ -31,26 +31,26 @@ momento, incluso con la rutina en marcha.
 
 | Ruta | Responsabilidad |
 |------|-----------------|
-| `hmi/main.py` | Punto de entrada. Configura tema oscuro, carga `app_config.json` (IP/puerto) y `hmi_state.json` (último perfil), crea `ModbusTCPAdapter` + `ModbusWorker` + `MainWindow`. Sin perfil guardado arranca **sin conectar** (lazy). |
-| `hmi/config_state.py` | Persistencia del último perfil en `config/hmi_state.json` (`load_state`, `save_active_profile`). |
+| `hmi/main.py` | Punto de entrada. Carga `app_config.json` (IP/puerto/perfil), crea `ModbusTCPAdapter` + `ModbusWorker` + `MainWindow`, y **arranca el worker/conecta automáticamente** con el perfil por defecto (`generic_kinco`). |
 | `hmi/comms/plc_adapter.py` | Capa Modbus. Clases: `TagInfo` (tipo+dirección), `PLCProfile` (lee JSON, método `from_json`), `PLCAdapter` (ABC), `ModbusTCPAdapter` (lectura en batch con `_merge_ranges`, escritura por tag). **NO tocar salvo cambio de protocolo.** |
-| `hmi/comms/modbus_worker.py` | `QThread` de polling (100 ms). Señales: `data_ready(dict)`, `connection_status(bool)`, `error_occurred(str)`. Métodos: `enqueue_write(tag, value)`, `configure(...)`, `load_new_profile(path)`, `stop()`. |
+| `hmi/comms/modbus_worker.py` | `QThread` de polling (100 ms). Señales: `data_ready(dict)`, `connection_status(bool)`, `error_occurred(str)`. Métodos: `enqueue_write(tag, value)`, `configure(...)`, `load_new_profile(path)`, `stop()`. Reintenta conexión cada `reconnect_ms`. |
 | `hmi/ui/theme.py` | **Fuente unica de verdad visual**: tokens de color (`BG`, `SURFACE`, `ACCENT`...), QSS global (`APP_QSS`) y helpers `set_property`/`repolish`. No se escriben colores literales en vistas. |
 | `hmi/logic/*.py` | **Dominio y mapeo**: `tags.py` (constantes), `commands.py` (`CommandRouter`), `presenters.py` (dict→view model), `machine_mode.py`, `alarms.py`, `servo_sweep.py`, `view_models.py`, `encoding.py`. Las vistas no conocen tags. |
 | `hmi/ui/main_window.py` | Ventana principal (shell + composition root). Crea `CommandRouter` y controladores, hace el wiring de señales y renderiza cada vista con presentadores. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets.py` | Componentes reutilizables: `ModeToggle`, `ValveToggle`, `StatusLED`, `SectionFrame`, `IndustrialButton`, `ServoPositionDisplay`, `SimpleLED`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `theme.py`. |
 | `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
-| `config/app_config.json` | IP/puerto/`unit_id`/`timeout_ms` + polling + tamaño de pantalla. |
-| `config/hmi_state.json` | (runtime, gitignored) Último perfil seleccionado; si no existe, el HMI arranca sin perfil. |
-| `config/plc_profiles/generic_kinco.json` | **Perfil ACTIVO** (118 tags): mapeo simbólico→Modbus real. Comandos HMI en holding; servo en `135..161`; pasos en `300/301`. |
-| `plc/ma1_main.il` | **Programa completo de producción** (IL, CRLF): 2 ramas + servo independiente + mux + alarmas. |
-| `docs/ma1_flujo.md` | **Referencia humana**: diagramas Mermaid, pseudocódigo, mapas I/O y `%V`. |
-| `plc/generic_main.st` / `plc/generic_main.il` | Versiones **legacy** (sin servo y con mapa viejo). No mantener. |
+| `config/app_config.json` | IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms` + **`plc.profile` por defecto** + polling + tamaño de pantalla. |
+| `config/plc_profiles/generic_kinco.json` | **Perfil por defecto** (118 tags): mapeo simbólico→Modbus real. Comandos HMI en holding; servo en `135..161`; pasos en `300/301`. |
+| `plc/ma1_main.il` | **Programa de trabajo por etapas** (IL, CRLF): servo + entradas + forzado manual; sección ETAPAS para crecer. |
+| `plc/README.md` | Guía del programa por etapas, carga en KincoBuilder y cómo añadir etapas. |
+| `plc/referencia/` | Programas de referencia (completo, test_servo, test_io, PTO, legacy, Delta) con README por carpeta. |
+| `docs/ma1_flujo.md` | **Referencia humana del programa completo**: diagramas Mermaid, pseudocódigo, mapas I/O y `%V`. |
+| `plc/referencia/generic_main_st/generic_main.st` / `plc/referencia/generic_main_il/generic_main.il` | Versiones **legacy** (sin servo y con mapa viejo). No mantener. |
 | `tests/run_simulator.py` + `run_simulator.sh` | Simulador Modbus TCP con datos de demo (para probar sin PLC físico). |
 | `tests/test_adapter.py` | Test de escritura/lectura del adapter contra un simulador interno. |
-| `plc/test_io.il` | Programa PLC **minimo de prueba** (HMI<->PLC<->I/O fisica). CRLF. |
-| `plc/test_servo.il` | Programa PLC de **servo** (pulsos/dir/enable, AXIS 0). CRLF. |
+| `plc/referencia/test_io/test_io.il` | Programa PLC **minimo de prueba** (HMI<->PLC<->I/O fisica). CRLF. |
+| `plc/referencia/test_servo/test_servo.il` | Programa PLC de **servo** (pulsos/dir/enable, AXIS 0). CRLF. |
 | `tests/test_io_hardware.py` | Prueba contra PLC fisico: `--hmi-to-plc`, `--plc-to-hmi`, `--scan`. |
 | `tests/test_servo_hardware.py` | Prueba de servo + descubrimiento M/V (`--scan`, `--enable`, `--move`, `--jog`). |
 | `tests/test_servo_sweep.py` | Barrido de frecuencia del servo (def. 30 kHz..40 kHz, paso 500 Hz; `--from/--to/--step` o `--freqs`) buscando el limite fiable; replica la secuencia JOG+/JOG- y reporta deltas de posicion. |
@@ -114,7 +114,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 | Test Servo | `servo_test_view` | Secciones Parametros/Control (estado + comandos)/**Barrido** (servo de `ma1_main.il`) |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
 | Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |
-| Configuracion | `settings_view` | Perfil PLC, IP/puerto, test conexión |
+| Configuracion | `settings_view` | Perfil PLC, IP/puerto, guardar y reconectar |
 
 ---
 
@@ -268,7 +268,9 @@ Pasos exactos (modelo: `outputs_debug_view.py`):
 - `CMD_Y5` (depuración, "sale pinza") y `CMD_Y9` (producción, "sube/baja pinza")
   **coexisten** en el perfil — no los confundas.
 - Comentarios en código **en español**.
-- **`plc/ma1_main.il` es la fuente de producción**. `docs/ma1_flujo.md` es la
+- **`plc/ma1_main.il` es el programa de trabajo por etapas**. El programa
+  completo de referencia es
+  `plc/referencia/ma1_completo/ma1_main_completo.il`; `docs/ma1_flujo.md` es su
   referencia legible (diagramas + pseudocódigo). No se mantiene ST.
 
 ---
@@ -287,12 +289,13 @@ Pasos exactos (modelo: `outputs_debug_view.py`):
 ```
 
 **IMPORTANTE al hacer pruebas locales:**
-- Al arrancar, el HMI **no trae perfil**: IP/puerto por defecto `192.168.0.252:502`
-  (de `app_config.json`) y no conecta hasta elegir un perfil en **Configuración**.
-- Sin perfil guardado, al elegir uno se carga, **conecta** y hace polling; el
-  último perfil se recuerda en `config/hmi_state.json` y se precarga al reiniciar.
+- Al arrancar, el HMI carga el perfil de `config/app_config.json` (`plc.profile`,
+  por defecto `generic_kinco`) y **conecta automáticamente** a la IP/puerto
+  configurados. Si el PLC no responde, reintenta cada `plc.reconnect_ms`.
+- Puedes cambiar de perfil en **Configuración**; se guarda en `app_config.json`.
 - Para probar sin PLC, apunta al simulador editando `config/app_config.json`
-  a `127.0.0.1:5020` (o cambia IP en la pestaña **Configuración**).
+  a `127.0.0.1:5020` (o cambia IP en la pestaña **Configuración** y pulsa
+  **GUARDAR Y RECONECTAR**).
 - **Siempre restaura** `config/app_config.json` a la IP real después de probar
   (haz backup antes con `cp config/app_config.json /tmp/...`).
 
@@ -301,8 +304,8 @@ Pasos exactos (modelo: `outputs_debug_view.py`):
 ## 11. Gotchas / qué evitar
 
 - No tocar `config/app_config.json` sin backup, ni commitearlo con IP del simulador.
-- El perfil por defecto es **ninguno** (no conecta hasta elegirlo); el último se
-  guarda en `config/hmi_state.json` (gitignored).
+- El perfil por defecto es `generic_kinco` (`plc.profile` en `app_config.json`);
+  el HMI arranca y conecta solo. No hay `hmi_state.json`.
 - No hardcodear direcciones Modbus en el HMI; todo debe pasar por el perfil JSON.
 - En el K615S **`%M` no se expone por Modbus TCP**: los comandos del HMI van
   en `%V` (holding). No los pongas en coils.

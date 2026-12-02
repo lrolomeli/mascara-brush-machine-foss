@@ -66,7 +66,7 @@ se agrega un token o una propiedad en `theme.py`.
 | `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
 | `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, `render(ServoStatus)` (233). |
 | `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones; emite intenciones y `render(ServoTestStatus)` (383); `add_sweep_row`. |
-| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, test de conexion. | `_build_ui()`, `render(connected)` (153). |
+| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)` (153). |
 | `hmi/ui/icons.py` | Iconos SVG de linea para navegacion y acciones. | `_ICONS`, `icon(name, color)` y `nav_icon(name, active)`. Incluye `play`, `stop` y `reset`. Sin dependencias externas (usa `PySide6.QtSvg`). |
 
 ---
@@ -262,7 +262,7 @@ p = Path("config/plc_profiles/generic_kinco.json")
 adapter = ModbusTCPAdapter(profile=PLCProfile.from_json(p), host="127.0.0.1",
                            port=502, unit_id=1, timeout=0.5)
 worker = ModbusWorker(adapter=adapter, poll_interval_ms=1000)
-win = MainWindow(worker, initial_profile=str(p))
+win = MainWindow(worker, profile_name="generic_kinco")
 win.resize(1920, 1080)
 win.show()
 app.processEvents()

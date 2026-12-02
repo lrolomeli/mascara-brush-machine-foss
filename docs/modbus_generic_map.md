@@ -4,7 +4,8 @@ Este documento describe el mapeo entre los nombres simbolicos del HMI y las
 direcciones Modbus reales del PLC Kinco. El perfil activo es
 `config/plc_profiles/generic_kinco.json`.
 
-> **Fuente canonica del PLC:** [`plc/ma1_main.il`](../plc/ma1_main.il).
+> **Programa de trabajo:** [`plc/ma1_main.il`](../plc/ma1_main.il) (por etapas).
+> **Programa completo de referencia:** [`plc/referencia/ma1_completo/ma1_main_completo.il`](../plc/referencia/ma1_completo/ma1_main_completo.il).
 > **Version legible:** [`ma1_flujo.md`](ma1_flujo.md).
 
 ## 1. Reglas de direccionamiento (confirmadas en K615S-16DT)
