@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from hmi.core.events import EVENT_DATA
+from hmi.core.events import EVENT_COMMAND, EVENT_DATA, EventBus
 from hmi.core.lease import LeaseManager, TakeResult
 from hmi.core.service import CommandRejected, ControlPolicy, MachineService
 from hmi.core.state import MachineState
@@ -22,6 +22,7 @@ class FakeRuntime:
     def __init__(self) -> None:
         self.writes: list[tuple[str, object]] = []
         self.listeners: list = []
+        self.bus = EventBus()
 
     def subscribe(self, listener) -> None:
         self.listeners.append(listener)
@@ -264,3 +265,25 @@ def test_claim_local_preempta_al_remoto_y_apaga_forzados():
     assert servicio.can_control("panel") is True
     assert servicio.can_control("movil") is False
     assert ("CMD_Y1", False) in runtime.writes
+
+
+def test_execute_audita_en_el_bus():
+    servicio, runtime, estado = crear()
+    eventos: list[tuple[str, object]] = []
+    runtime.bus.subscribe(lambda nombre, payload: eventos.append((nombre, payload)))
+
+    with pytest.raises(CommandRejected):
+        servicio.execute("intruso", "start")
+
+    assert eventos[0][0] == EVENT_COMMAND
+    assert eventos[0][1]["action"] == "start"
+    assert eventos[0][1]["ok"] is False
+    assert eventos[0][1]["code"] == "no_control"
+
+    tomar_local(servicio)
+    estado.update({tags.MODE_MANUAL: 0})
+    eventos.clear()
+    servicio.execute("panel", "start")
+
+    assert eventos[0][1]["ok"] is True
+    assert eventos[0][1]["reason"] == ""

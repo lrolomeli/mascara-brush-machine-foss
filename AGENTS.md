@@ -25,6 +25,9 @@ para no tener que revisar todo el source. La arquitectura detallada está en
    legacy.
 8. **`config/app_config.json` es la plantilla versionada**: sin IP de simulador
    ni secretos. Para la máquina usa `config/app_config.local.json` (gitignored).
+9. **La recolección de datos es opcional y no puede bloquear al PLC.** El
+   colector solo encola en `hmi/db`; si la base falla se desactiva sola.
+   `data/` no se versiona (`telemetry.enabled` por defecto `false`).
 
 ---
 
@@ -61,6 +64,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/main.py` | Punto de entrada. Carga y valida maquina+perfil, crea `MachineRuntime` + `ModbusWorker` + `MainWindow`, toma el **cerrojo de instancia unica** y arranca la **web embebida** (si `web.enabled`). Conecta automaticamente. |
 | `hmi/core/` | **Nucleo sin Qt** (prohibido importar PySide6; hay test). `poller.py` (actor Modbus, unico dueno del adapter), `runtime.py` (`MachineRuntime`), `state.py` (`MachineState`: modo/pasos/alarmas/JSON), `lease.py` (mando unico + preempcion del panel), `service.py` (`MachineService`: validacion de comandos), `instance_lock.py` (un solo proceso dueno del PLC), `events.py`, `__main__.py` (consola headless). |
 | `hmi/api/` | **API web**: `app.py` (REST + WebSocket + estaticos), `auth.py` (PIN PBKDF2, sesion HMAC, bloqueo por IP), `server.py` (`EmbeddedServer` para el HMI), `__main__.py` (servicio headless). |
+| `hmi/db/` | **Persistencia opcional sin Qt**: `schema.sql`, `store.py` (SQLite WAL + hilo escritor), `collector.py` (eventos/ciclos/telemetria desde el bus), `retention.py`, `export.py`, `setup.py` (`build_telemetry`). Se activa con `telemetry.enabled`. |
 | `hmi/web/static/` | Interfaz web sin build: `index.html`, `style.css` (tokens replicados de `theme/tokens.py`, con test de paridad) y `app.js` (WebSocket + comandos). |
 | `hmi/app_config.py` | Carga/guardado de la config efectiva: `app_config.json` + override `app_config.local.json` (merge recursivo). `save_app_config` escribe siempre en el local y de forma atomica. |
 | `hmi/comms/plc_adapter/` | Paquete Modbus: `profile.py` (`TagInfo`, `PLCProfile`, validacion), `base.py` (`PLCAdapter` ABC), `modbus_tcp.py` (`ModbusTCPAdapter`, lectura en batch por chunks, escritura por tag). Import publico: `from hmi.comms.plc_adapter import ...`. |
@@ -75,7 +79,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets/` | Paquete de componentes reutilizables: `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico: `from hmi.ui.widgets import ...`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `hmi/ui/theme/`. |
 | `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
-| `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling, `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto) y `auth` (sin secretos). |
+| `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling, `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos) y `telemetry` (recoleccion SQLite). |
 | `config/app_config.local.json` | Override por máquina (gitignored): lo escribe `install.sh` con la IP del PLC y la UI al guardar. Tiene prioridad sobre el base. |
 | `config/machines/ma1.json` | **Modelo de maquina**: perfil PLC por defecto, capacidades, pestañas, sensores, salidas, alarmas y presets de diagnostico. Cambiar estos elementos no requiere tocar Python. |
 | `config/plc_profiles/generic_kinco.json` | **Perfil por defecto** (118 tags): mapeo simbólico→Modbus real. Comandos HMI en holding; servo en `135..161`; pasos en `300/301`. |
@@ -121,6 +125,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | Nueva acción en la web | `hmi/core/service.py`, `hmi/api/app.py` (si aplica), `hmi/web/static/` |
 | Nueva pestaña del HMI Qt | `hmi/ui/views/` + `TabSpec` en `hmi/ui/registry.py` |
 | Nuevo campo en el estado | `hmi/core/state.py` (`MachineSnapshot.to_dict`) + `app.js` |
+| Nueva tabla/campo de datos | `hmi/db/schema.sql` + `hmi/db/store.py` + `hmi/db/collector.py` |
 | Cambio de protocolo PLC | `hmi/comms/plc_adapter/` (implementación de `PLCAdapter`) |
 | Lógica de PLC / secuencia | `plc/ma1_main.il` + `docs/ma1_flujo.md` |
 
@@ -410,6 +415,10 @@ Pasos exactos (modelo: `hmi/ui/views/outputs_debug_view.py`):
 # Nucleo por consola (una lectura / resumen continuo)
 .venv/bin/python -m hmi.core --once
 .venv/bin/python -m hmi.core --host 192.168.0.252
+
+# Historico (si telemetry.enabled=true): abrir la base o exportar
+sqlite3 data/ma1.db "SELECT * FROM cycles ORDER BY start_utc DESC LIMIT 5;"
+curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o eventos.csv
 ```
 
 **IMPORTANTE al hacer pruebas locales:**
@@ -464,6 +473,11 @@ Pasos exactos (modelo: `hmi/ui/views/outputs_debug_view.py`):
   también la web. Pendiente pasarla a congelación de pantalla por cliente.
 - La web y el HMI comparten `MachineRuntime`; no crees otro adaptador ni otro
   `MachineRuntime` en el mismo proceso.
+- **`data/` no se versiona** y la recolección viene **desactivada**
+  (`telemetry.enabled=false`). Actívala solo cuando quieras empezar a guardar
+  histórico; ver `docs/datos.md`.
+- La purga de retención corre dentro del hilo escritor; no la muevas al hilo
+  del PLC.
 
 ---
 

@@ -10,3 +10,4 @@ config/*.bkp
 config/*.bak
 docs/
 tests/*.log
+data/

@@ -57,6 +57,18 @@ Nota: el contenedor `hmi` **tambien** sirve la web en el puerto 8080 mientras
 esta encendido (la lleva embebida y comparte el runtime); no hace falta el
 servicio `core` en ese caso. Detalles: [`web.md`](web.md).
 
+## Datos e historico
+
+El volumen `./data:/app/data` conserva la base SQLite entre reinicios del
+contenedor. Viene desactivada; activala con `telemetry.enabled` en
+`config/app_config.local.json` y reinicia el servicio. Copia con:
+
+```bash
+docker compose exec core sqlite3 /app/data/ma1.db ".backup '/app/data/copia.db'"
+```
+
+Detalles: [`datos.md`](datos.md).
+
 ## Wayland nativo
 
 Si prefieres el plugin Wayland (sin XWayland):

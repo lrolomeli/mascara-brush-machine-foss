@@ -76,6 +76,21 @@
       <p class="muted">Clic para forzar en MANUAL. El punto azul es la salida física real.</p>
       <div id="outputs" class="leds"></div>
     </section>
+
+    <section class="card">
+      <h2>Historial</h2>
+      <p id="history-note" class="muted">Inicia sesión para ver el historial.</p>
+      <div class="row">
+        <select id="history-table" aria-label="Historial a mostrar">
+          <option value="events">Eventos</option>
+          <option value="cycles">Ciclos</option>
+        </select>
+        <button id="history-refresh">Actualizar</button>
+        <a id="history-csv" class="button-link"
+           href="/api/v1/export?table=events" download>Descargar CSV</a>
+      </div>
+      <div id="history-rows" class="history"></div>
+    </section>
   </main>
 
   <div id="toast" class="toast hidden"></div>

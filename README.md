@@ -26,6 +26,9 @@ independiente que se puede controlar en cualquier momento.
   con PIN y un solo operador. Ver [`docs/web.md`](docs/web.md).
 - **Núcleo headless** (`python -m hmi.core`) y servicio web sin Qt
   (`./run_web.sh`) para controlar la máquina con el HMI apagado.
+- **Recolección opcional en SQLite** de eventos, ciclos y telemetría, con
+  retención configurable, API de historial y exportación CSV. Ver
+  [`docs/datos.md`](docs/datos.md).
 - **Fuerza manual individual** de cada salida física (~20 salidas) con panel de
   sensores en vivo para depuración. Muestra comando + LED **REAL** (`Y*`/`M*`),
   botón **APAGAR SALIDAS** y, en manual, permite forzar aunque haya alarma
@@ -388,11 +391,12 @@ Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_pl
 - [x] Modelo de máquina JSON (`config/machines/ma1.json`) validado contra el perfil
 - [x] Núcleo sin Qt: runtime, estado, lease y servicio de mando
 - [x] API REST/WebSocket + interfaz web con PIN y mando único
+- [x] Persistencia SQLite de eventos, ciclos y telemetría (opcional)
 - [x] Simulador Modbus TCP y batería offline/CI
 
 ### En Progreso
 - [ ] Pruebas de integración con PLC físico
-- [ ] Recolección de datos (SQLite) para análisis posterior
+- [ ] Activar y validar la recolección en producción
 
 ### Pendiente
 - [ ] TLS para la web en WiFi

@@ -13,6 +13,9 @@ config/*.bak
 config/*.pre_*
 config/backups/
 
+# Base de datos de telemetria (local, no versionar)
+data/
+
 # Tooling
 .pytest_cache/
 .ruff_cache/

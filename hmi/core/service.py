@@ -15,7 +15,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from hmi.core.events import EVENT_CONNECTION, EVENT_DATA
+from hmi.core.events import (
+    EVENT_COMMAND,
+    EVENT_CONNECTION,
+    EVENT_CONTROL,
+    EVENT_DATA,
+)
 from hmi.core.lease import LeaseManager, TakeResult
 from hmi.core.runtime import MachineRuntime
 from hmi.core.state import MODE_AUTOMATIC, MODE_MANUAL, MachineState
@@ -113,6 +118,16 @@ class MachineService:
     def snapshot(self):
         return self._state.snapshot
 
+    @property
+    def runtime(self) -> MachineRuntime:
+        """Runtime compartido (lo usa la recoleccion de datos)."""
+        return self._runtime
+
+    @property
+    def model(self):
+        """Modelo de maquina activo."""
+        return self._model
+
     def start(self) -> None:
         """Arranca el enlace con el PLC."""
         self._runtime.start()
@@ -130,7 +145,10 @@ class MachineService:
     # ------------------------------------------------------------------
     def take_control(self, client_id: str, *, local: bool = False) -> TakeResult:
         result = self._lease.take(client_id, local=local)
-        return self._registrar_toma(result, client_id)
+        result = self._registrar_toma(result, client_id)
+        self._emit(EVENT_CONTROL, {
+            "event": result.value, "holder": client_id, "local": local})
+        return result
 
     def claim_local(self, client_id: str = "panel") -> TakeResult:
         """El panel fisico reclama el mando al instante antes de escribir.
@@ -139,7 +157,10 @@ class MachineService:
         maquina manda ya, y la web pasa a ver el mando en el panel.
         """
         result = self._lease.take(client_id, local=True, force=True)
-        return self._registrar_toma(result, client_id)
+        result = self._registrar_toma(result, client_id)
+        self._emit(EVENT_CONTROL, {
+            "event": "claimed", "holder": client_id, "local": True})
+        return result
 
     def _registrar_toma(self, result: TakeResult,
                         client_id: str) -> TakeResult:
@@ -151,10 +172,14 @@ class MachineService:
         return result
 
     def release_control(self, client_id: str) -> bool:
+        estado = self._lease.status()
         if not self._lease.release(client_id):
             return False
         self._last_holder = None
         self._clear_level_commands()
+        self._emit(EVENT_CONTROL, {
+            "event": "released", "holder": client_id,
+            "local": estado.holder_is_local})
         return True
 
     def renew_control(self, client_id: str) -> bool:
@@ -174,6 +199,9 @@ class MachineService:
         if holder != self._last_holder:
             if self._last_holder is not None:
                 self._clear_level_commands()
+                self._emit(EVENT_CONTROL, {
+                    "event": "expired", "holder": self._last_holder,
+                    "local": False})
             self._last_holder = holder
 
     # ------------------------------------------------------------------
@@ -181,14 +209,46 @@ class MachineService:
     # ------------------------------------------------------------------
     def execute(self, client_id: str, action: str,
                 params: dict | None = None) -> None:
-        """Valida y ejecuta una accion de mando."""
-        handler_name = self._ACTIONS.get(action)
-        if handler_name is None:
-            raise CommandRejected(f"accion desconocida: {action}", "unknown_action")
-        if action not in PUBLIC_ACTIONS and not self._lease.can_control(client_id):
-            raise CommandRejected("no tienes el mando de la maquina", "no_control")
+        """Valida, audita y ejecuta una accion de mando.
+
+        Todo intento (aceptado o rechazado) se publica como ``EVENT_COMMAND``
+        para que la recoleccion pueda dejar traza.
+        """
         params = params or {}
-        getattr(self, handler_name)(params)
+        try:
+            handler_name = self._ACTIONS.get(action)
+            if handler_name is None:
+                raise CommandRejected(
+                    f"accion desconocida: {action}", "unknown_action")
+            if action not in PUBLIC_ACTIONS and not self._lease.can_control(client_id):
+                raise CommandRejected(
+                    "no tienes el mando de la maquina", "no_control")
+            getattr(self, handler_name)(params)
+        except CommandRejected as exc:
+            self._audit(client_id, action, params, False, exc.code, exc.reason)
+            raise
+        except Exception as exc:  # noqa: BLE001 - se audita y se propaga
+            self._audit(client_id, action, params, False,
+                        "internal_error", str(exc))
+            raise
+        else:
+            self._audit(client_id, action, params, True, "", "")
+
+    def _audit(self, client_id: str, action: str, params: dict, ok: bool,
+               code: str, reason: str) -> None:
+        self._emit(EVENT_COMMAND, {
+            "client_id": client_id,
+            "action": action,
+            "params": params,
+            "ok": ok,
+            "code": code,
+            "reason": reason,
+        })
+
+    def _emit(self, event: str, payload: dict) -> None:
+        bus = getattr(self._runtime, "bus", None)
+        if bus is not None:
+            bus.emit(event, payload)
 
     # --- Maquina ---
     def _start(self, _params: dict) -> None:

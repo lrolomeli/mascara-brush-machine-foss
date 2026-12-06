@@ -26,6 +26,8 @@ EVENT_CONNECTION = "connection"  # bool: PLC en linea / sin conexion
 EVENT_ERROR = "error"            # str: error de comunicacion o de tag
 EVENT_RAW = "raw"                # list[dict]: resultado de lecturas crudas
 EVENT_PAUSED = "paused"          # bool: polling pausado / reanudado
+EVENT_COMMAND = "command"        # dict: auditoria de comando (ok/rechazo)
+EVENT_CONTROL = "control"        # dict: cambios de mando (lease)
 
 EventListener = Callable[[str, Any], None]
 

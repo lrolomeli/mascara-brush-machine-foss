@@ -10,6 +10,7 @@ algo se duplica, se elimina o se enlaza desde aqui.
 - [`arquitectura.md`](arquitectura.md) — capas, flujo de datos, modelo de
   maquina y puntos de extension.
 - [`web.md`](web.md) — interfaz web, API, PIN y seguridad.
+- [`datos.md`](datos.md) — recolección SQLite, historial y exportación.
 - [`ui_arquitectura.md`](ui_arquitectura.md) — detalle de la UI y estilos.
 
 ## Desarrollo

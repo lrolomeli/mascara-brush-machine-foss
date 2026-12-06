@@ -31,6 +31,7 @@ from hmi.core.lease import LeaseManager
 from hmi.core.runtime import MachineRuntime
 from hmi.core.service import ControlPolicy, MachineService
 from hmi.core.state import MachineState
+from hmi.db import build_telemetry
 from hmi.logic.machine import MachineModel
 
 
@@ -137,7 +138,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         servicio = construir_servicio(cfg)
-        app = create_app(servicio, auth=auth)
+        telemetria = build_telemetry(cfg, servicio.runtime, servicio.model,
+                                     CONFIG_DIR.parent)
+        app = create_app(
+            servicio, auth=auth,
+            telemetry=telemetria.store if telemetria is not None else None)
         servicio.start()
         print(f"Ma1 web escuchando en http://{bind}:{port} "
               f"(PLC {cfg.get('plc', {}).get('ip')}:{cfg.get('plc', {}).get('port')})")
@@ -145,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
             uvicorn.run(app, host=bind, port=port, log_level="info")
         finally:
             servicio.stop()
+            if telemetria is not None:
+                telemetria.stop()
     finally:
         lock.release()
     return 0

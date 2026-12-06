@@ -165,6 +165,38 @@ button.stop { background: var(--danger-strong); border-color: var(--danger-stron
 .led.real .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .led .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.button-link {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  text-decoration: none;
+}
+.button-link:hover { background: var(--surface-hover); }
+
+.history { overflow-x: auto; margin-top: 8px; }
+.history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-family: var(--mono);
+}
+.history th, .history td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.history th {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
 .toast {
   position: fixed;
   left: 50%;

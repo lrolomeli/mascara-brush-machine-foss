@@ -32,5 +32,14 @@
         "session_hours": 12,
         "max_attempts": 5,
         "lockout_seconds": 300
+    },
+    "telemetry": {
+        "enabled": false,
+        "path": "data/ma1.db",
+        "rate_hz": 1,
+        "retention_days": 30,
+        "events_retention_days": 365,
+        "cycles_retention_days": 365,
+        "queue_max": 20000
     }
 }

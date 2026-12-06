@@ -27,7 +27,7 @@
 
 # Nucleo + API + web (sin PLC ni navegador)
 .venv/bin/python -m pytest tests/test_core_*.py tests/test_api.py \
-    tests/test_web_tokens.py -q
+    tests/test_web_tokens.py tests/test_db_*.py -q
 ```
 
 Los tests de API usan `TestClient` y necesitan `httpx`, incluido en

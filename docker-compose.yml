@@ -11,6 +11,7 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ${HOME}/.Xauthority:/root/.Xauthority:ro
       - ./config:/app/config
+      - ./data:/app/data
     restart: unless-stopped
 
   simulator:
@@ -31,4 +32,5 @@ services:
     network_mode: host
     volumes:
       - ./config:/app/config
+      - ./data:/app/data
     restart: unless-stopped

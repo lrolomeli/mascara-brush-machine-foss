@@ -142,6 +142,23 @@ sudo systemctl enable --now ma1-core
 
 Detalles de acceso, API y seguridad: [`web.md`](web.md).
 
+## Datos e historico
+
+La recoleccion viene **desactivada**. Para empezar a guardar historico, activa
+`telemetry.enabled` en `config/app_config.local.json` y reinicia:
+
+```json
+{ "telemetry": { "enabled": true } }
+```
+
+Los datos van a `data/ma1.db` (SQLite en WAL, gitignored). Copia en caliente:
+
+```bash
+sqlite3 data/ma1.db ".backup 'data/copia.db'"
+```
+
+Retencion, esquema y consultas: [`datos.md`](datos.md).
+
 ## Desinstalacion
 
 ```bash

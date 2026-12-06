@@ -10,7 +10,9 @@ Regla: **nada de PySide6 aqui**. Hay un test que lo verifica.
 from __future__ import annotations
 
 from hmi.core.events import (
+    EVENT_COMMAND,
     EVENT_CONNECTION,
+    EVENT_CONTROL,
     EVENT_DATA,
     EVENT_ERROR,
     EVENT_PAUSED,
@@ -37,7 +39,9 @@ from hmi.core.state import (
 )
 
 __all__ = [
+    "EVENT_COMMAND",
     "EVENT_CONNECTION",
+    "EVENT_CONTROL",
     "EVENT_DATA",
     "EVENT_ERROR",
     "EVENT_PAUSED",

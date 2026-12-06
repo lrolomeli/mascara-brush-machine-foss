@@ -11,6 +11,7 @@ hmi/core/        nucleo sin Qt: actor Modbus, estado, lease, servicio
 hmi/logic/       dominio y mapeo, sin widgets Qt
 hmi/comms/       perfiles, adaptador Modbus y puente Qt del nucleo
 hmi/api/         API REST + WebSocket sobre el servicio
+hmi/db/          persistencia opcional (SQLite, colector, retencion, export)
 hmi/web/static/  interfaz web (HTML/CSS/JS, sin build)
 hmi/ui/          shell, registro de pestanas, widgets y vistas
 plc/             programas IL (produccion, referencia, banco y legacy)
@@ -68,6 +69,7 @@ Vista Qt --senal--> CommandRouter --> MachineRuntime.write
 | Nueva maquina | `config/machines/<maquina>.json` + perfil PLC compatible |
 | Nuevo comando web | `hmi/core/service.py` + boton en `hmi/web/static/` |
 | Nueva regla de seguridad | `MachineService.execute` (servidor, no HTML) |
+| Nueva tabla o metrica | `hmi/db/schema.sql` + `store.py` + `collector.py` |
 
 ## Convenciones de tamano
 
@@ -80,6 +82,7 @@ Vista Qt --senal--> CommandRouter --> MachineRuntime.write
 
 - [`README.md`](README.md) — indice.
 - [`web.md`](web.md) — interfaz web, API, PIN y seguridad.
+- [`datos.md`](datos.md) — recoleccion SQLite, historial y exportacion.
 - [`desarrollo/`](desarrollo/) — recetas de extension.
 - [`operacion/`](operacion/) — instalacion, Docker, simulador y pruebas.
 - [`plc/`](plc/) — programa IL, flujo y mapas.

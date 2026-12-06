@@ -80,7 +80,14 @@ zona despejada y, si es posible, con aviso sonoro/luminoso.
 - `POST /api/v1/commands/{accion}` `{"params": {...}}`.
 - `GET /api/v1/diagnostics/read?area=holding&address=150&count=2`.
 - `GET /api/v1/health`.
+- `GET /api/v1/db/status` — estado de la recolección (filas, cola, tamaño).
+- `GET /api/v1/history/events|cycles|telemetry` — histórico (requiere operador).
+- `GET /api/v1/export?table=events|cycles|telemetry` — CSV.
 - Documentación interactiva: `/api/docs`.
+
+La recolección viene **desactivada** (`telemetry.enabled=false`). Con ella
+activa, la web muestra la tarjeta **Historial** (últimos eventos/ciclos y
+descarga CSV). Detalles: [`datos.md`](datos.md).
 
 ## Configuración
 

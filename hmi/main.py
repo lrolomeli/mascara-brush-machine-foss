@@ -56,6 +56,16 @@ def _crear_servicio(config: dict, runtime, machine):
     return service
 
 
+def _crear_telemetria(config: dict, runtime, machine, logger):
+    """Arranca la recoleccion de datos si esta habilitada."""
+    try:
+        from hmi.db import build_telemetry
+        return build_telemetry(config, runtime, machine, CONFIG_DIR.parent)
+    except Exception:  # noqa: BLE001 - la maquina arranca igual
+        logger.exception("No se pudo iniciar la recoleccion de datos")
+        return None
+
+
 def _arrancar_web(config: dict, service, logger):
     """Expone la API web en un hilo sobre el servicio ya creado.
 
@@ -179,6 +189,7 @@ def main() -> int:
         service = _crear_servicio(config, runtime, machine)
         worker = ModbusWorker(runtime=runtime,
                               before_write=service.claim_local)
+        telemetria = _crear_telemetria(config, runtime, machine, logger)
         web_server = _arrancar_web(config, service, logger)
 
         window = MainWindow(
@@ -202,6 +213,8 @@ def main() -> int:
         if web_server is not None:
             web_server.stop()
         worker.stop()
+        if telemetria is not None:
+            telemetria.stop()
         adapter.disconnect()
         return exit_code
     finally:

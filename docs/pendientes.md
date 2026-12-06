@@ -93,7 +93,9 @@ verificacion en hardware/KincoBuilder.
 - [x] PIN PBKDF2, sesion HMAC, bloqueo por IP y mando unico con caducidad.
 - [x] El panel local reclama el mando al instante; la web pasa a solo lectura.
 - [x] Arranque de ciclo remoto desactivado por defecto.
-- [ ] Persistencia SQLite: eventos, ciclos y telemetria (retencion 30 dias).
+- [x] Persistencia SQLite: eventos, ciclos y telemetria (retencion 30 dias).
+- [x] API de historial y exportacion CSV, con seccion en la web.
+- [ ] Activar `telemetry.enabled` en produccion y validar retencion/copias.
 - [ ] Envio opcional a un servidor central (store-and-forward).
 - [ ] TLS para el PIN en WiFi.
 - [ ] Diagnostico y Configuracion en la interfaz web (la API ya los expone).

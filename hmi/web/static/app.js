@@ -78,6 +78,7 @@ async function cargarSesion() {
     $("who").textContent = "solo lectura";
   }
   pintar();
+  cargarHistorial();
 }
 
 async function entrar() {
@@ -111,6 +112,7 @@ async function salir() {
   operador = false;
   $("who").textContent = "solo lectura";
   pintar();
+  cargarHistorial();
 }
 
 async function tomarControl() {
@@ -239,6 +241,62 @@ function escapeHtml(texto) {
 }
 
 // ---------------------------------------------------------------------------
+// Historial
+// ---------------------------------------------------------------------------
+async function cargarHistorial() {
+  const nota = $("history-note");
+  const contenedor = $("history-rows");
+  if (!operador) {
+    nota.textContent = "Inicia sesión para ver el historial.";
+    nota.classList.remove("hidden");
+    contenedor.innerHTML = "";
+    return;
+  }
+  const tabla = $("history-table").value;
+  $("history-csv").href = `/api/v1/export?table=${tabla}`;
+  try {
+    const datos = await api(`/api/v1/history/${tabla}?limit=25`);
+    nota.classList.add("hidden");
+    contenedor.innerHTML = tabla === "cycles"
+      ? tablaCiclos(datos.rows)
+      : tablaEventos(datos.rows);
+  } catch (error) {
+    nota.textContent = error.message.includes("desactivada")
+      ? "Recolección desactivada (telemetry.enabled=false)."
+      : `No se pudo cargar el historial: ${error.message}`;
+    nota.classList.remove("hidden");
+    contenedor.innerHTML = "";
+  }
+}
+
+function tablaEventos(filas) {
+  if (!filas.length) return '<p class="muted">Sin eventos.</p>';
+  const cuerpo = filas.map((fila) => (
+    `<tr><td>${escapeHtml(fila.ts_utc || "")}</td>` +
+    `<td>${escapeHtml(fila.kind || "")}</td>` +
+    `<td>${escapeHtml(fila.target || "")}</td>` +
+    `<td>${escapeHtml(fila.detail || "")}</td></tr>`
+  )).join("");
+  return "<table><thead><tr><th>Hora (UTC)</th><th>Tipo</th>" +
+    "<th>Objetivo</th><th>Detalle</th></tr></thead><tbody>" +
+    cuerpo + "</tbody></table>";
+}
+
+function tablaCiclos(filas) {
+  if (!filas.length) return '<p class="muted">Sin ciclos.</p>';
+  const cuerpo = filas.map((fila) => (
+    `<tr><td>${escapeHtml(fila.start_utc || "")}</td>` +
+    `<td>${escapeHtml(fila.end_utc || "abierto")}</td>` +
+    `<td>${fila.max_step_wire}/${fila.max_step_grip}</td>` +
+    `<td>${fila.alarm_count}</td>` +
+    `<td>${fila.completed ? "sí" : "no"}</td></tr>`
+  )).join("");
+  return "<table><thead><tr><th>Inicio</th><th>Fin</th><th>Pasos</th>" +
+    "<th>Alarmas</th><th>Completo</th></tr></thead><tbody>" +
+    cuerpo + "</tbody></table>";
+}
+
+// ---------------------------------------------------------------------------
 // WebSocket
 // ---------------------------------------------------------------------------
 function conectar() {
@@ -290,6 +348,8 @@ $("move").addEventListener("click", () => {
 });
 $("servo-stop").addEventListener("click", () => comando("servo_stop"));
 $("servo-reset").addEventListener("click", () => comando("servo_reset_fault"));
+$("history-refresh").addEventListener("click", cargarHistorial);
+$("history-table").addEventListener("change", cargarHistorial);
 
 // Renovacion del mando mientras lo tengamos.
 setInterval(async () => {
@@ -301,6 +361,8 @@ setInterval(async () => {
     await cargarSesion();
   }
 }, 4000);
+
+setInterval(cargarHistorial, 5000);
 
 conectar();
 cargarSesion();

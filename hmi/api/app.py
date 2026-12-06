@@ -17,6 +17,7 @@ from fastapi import (
     Depends,
     FastAPI,
     HTTPException,
+    Query,
     Request,
     Response,
     WebSocket,
@@ -34,6 +35,7 @@ from hmi.api.auth import (
 )
 from hmi.core.lease import TakeResult
 from hmi.core.service import CommandRejected, MachineService
+from hmi.db.export import to_csv
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +67,8 @@ class CommandIn(BaseModel):
 
 def create_app(service: MachineService, auth: AuthConfig | None = None,
                signer: SessionSigner | None = None,
-               limiter: LoginLimiter | None = None) -> FastAPI:
+               limiter: LoginLimiter | None = None,
+               telemetry=None) -> FastAPI:
     """Construye la app FastAPI sobre un servicio de mando ya conectado."""
     auth = auth or AuthConfig()
     signer = signer or SessionSigner(
@@ -218,6 +221,79 @@ def create_app(service: MachineService, auth: AuthConfig | None = None,
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(502, str(exc)) from exc
         return resultado
+
+    # --- historico (base de datos) ---
+    def _telemetria():
+        if telemetry is None:
+            raise HTTPException(503, "recoleccion de datos desactivada")
+        return telemetry
+
+    @app.get("/api/v1/db/status")
+    def db_status(_client_id: str = Depends(require_operator)) -> dict:
+        if telemetry is None:
+            return {"enabled": False}
+        return telemetry.stats().to_dict()
+
+    @app.get("/api/v1/history/events")
+    def history_events(
+        from_utc: str | None = Query(None, alias="from"),
+        to_utc: str | None = Query(None, alias="to"),
+        kind: str | None = None,
+        limit: int = Query(200, ge=1, le=5000),
+        _client_id: str = Depends(require_operator),
+    ) -> dict:
+        store = _telemetria()
+        return {"rows": store.query_events(
+            from_utc=from_utc, to_utc=to_utc, kind=kind, limit=limit)}
+
+    @app.get("/api/v1/history/cycles")
+    def history_cycles(
+        from_utc: str | None = Query(None, alias="from"),
+        to_utc: str | None = Query(None, alias="to"),
+        limit: int = Query(200, ge=1, le=5000),
+        _client_id: str = Depends(require_operator),
+    ) -> dict:
+        store = _telemetria()
+        return {"rows": store.query_cycles(
+            from_utc=from_utc, to_utc=to_utc, limit=limit)}
+
+    @app.get("/api/v1/history/telemetry")
+    def history_telemetry(
+        tag: str | None = None,
+        from_utc: str | None = Query(None, alias="from"),
+        to_utc: str | None = Query(None, alias="to"),
+        limit: int = Query(5000, ge=1, le=200000),
+        _client_id: str = Depends(require_operator),
+    ) -> dict:
+        store = _telemetria()
+        return {"rows": store.query_telemetry(
+            tag=tag, from_utc=from_utc, to_utc=to_utc, limit=limit)}
+
+    @app.get("/api/v1/export")
+    def export(
+        table: str = Query(..., pattern="^(events|cycles|telemetry)$"),
+        from_utc: str | None = Query(None, alias="from"),
+        to_utc: str | None = Query(None, alias="to"),
+        limit: int = Query(200000, ge=1, le=500000),
+        _client_id: str = Depends(require_operator),
+    ) -> Response:
+        store = _telemetria()
+        if table == "events":
+            rows = store.query_events(
+                from_utc=from_utc, to_utc=to_utc, limit=limit)
+        elif table == "cycles":
+            rows = store.query_cycles(
+                from_utc=from_utc, to_utc=to_utc, limit=limit)
+        else:
+            rows = store.query_telemetry(
+                from_utc=from_utc, to_utc=to_utc, limit=limit)
+        return Response(
+            to_csv(rows, table),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="ma1_{table}.csv"',
+            },
+        )
 
     # --- estado en vivo ---
     @app.websocket("/ws/state")

@@ -57,11 +57,11 @@ class FakeRuntime:
             listener(event, payload)
 
 
-def _montar(auth: AuthConfig | None = AUTH):
+def _montar(auth: AuthConfig | None = AUTH, telemetry=None):
     runtime = FakeRuntime()
     servicio = MachineService(runtime, MachineState(MODELO), MODELO)
     servicio.bind()
-    app = create_app(servicio, auth=auth)
+    app = create_app(servicio, auth=auth, telemetry=telemetry)
     return app, servicio, runtime
 
 
@@ -209,6 +209,44 @@ def test_sin_pin_la_web_es_solo_lectura():
     with TestClient(app) as cliente:
         assert cliente.get("/api/v1/state").status_code == 200
         assert _login(cliente).status_code == 503
+
+
+def test_historial_desactivado(api):
+    cliente, _servicio, _runtime = api
+
+    _login(cliente)
+
+    assert cliente.get("/api/v1/db/status").json() == {"enabled": False}
+    assert cliente.get("/api/v1/history/events").status_code == 503
+
+
+def test_historial_y_export(tmp_path):
+    from hmi.db.store import TelemetryStore
+
+    store = TelemetryStore(tmp_path / "ma1.db")
+    store.start()
+    try:
+        store.enqueue_event("command", actor="movil", target="start")
+        store.flush()
+        app, _servicio, _runtime = _montar(telemetry=store)
+
+        with TestClient(app) as cliente:
+            _login(cliente)
+
+            estado = cliente.get("/api/v1/db/status").json()
+            assert estado["enabled"] is True
+            assert estado["events"] == 1
+
+            eventos = cliente.get("/api/v1/history/events").json()["rows"]
+            assert eventos[0]["target"] == "start"
+
+            csv = cliente.get("/api/v1/export?table=events")
+            assert csv.status_code == 200
+            assert "text/csv" in csv.headers["content-type"]
+            assert "ts_utc" in csv.text
+            assert "start" in csv.text
+    finally:
+        store.stop()
 
 
 def test_servidor_embebido_responde():
