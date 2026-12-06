@@ -23,7 +23,8 @@ cd ma1
 ./run_hmi.sh
 ```
 
-El instalador pregunta antes de tocar paquetes del sistema.
+El instalador pregunta antes de tocar paquetes del sistema. Al final ofrece
+fijar la IP de la HMI y la del PLC (ver [Red del PLC](#red-del-plc-maquina-nueva)).
 
 ## Opciones
 
@@ -35,7 +36,7 @@ El instalador pregunta antes de tocar paquetes del sistema.
 | `--with-desktop` | Crea `~/.local/share/applications/ma1-hmi.desktop`. |
 | `--autostart` | Arranca el HMI al iniciar sesion. |
 | `--kiosk` | Autostart + `xset s off -dpms` (sin blanking). |
-| `--yes` | No pide confirmacion. |
+| `--yes` | No pide confirmacion; usa valores por defecto en la red. |
 
 Ejemplos:
 
@@ -44,6 +45,30 @@ Ejemplos:
 ./install.sh --no-system               # solo entorno Python
 ./install.sh --kiosk --yes             # touchscreen dedicada
 ./install.sh --offline ./wheelhouse    # instalacion sin internet
+```
+
+## Red del PLC (maquina nueva)
+
+Al terminar, `install.sh` pregunta si quieres fijar la IP de la HMI en la red
+del PLC:
+
+1. `IP de la HMI [192.168.0.20/24]`
+2. `IP del PLC [192.168.0.252]` — por defecto, la de `config/app_config.json`
+   (se guarda como override en `config/app_config.local.json`).
+
+Aplica la IP con NetworkManager (`nmcli`) o `dhcpcd` en imagenes antiguas, sin
+gateway ni DNS, y deja WiFi como ruta de internet (`never-default`).
+
+La IP del PLC se guarda en `config/app_config.local.json` (gitignored), que
+tiene prioridad sobre `app_config.json` sin modificar el fichero versionado.
+El HMI carga ambos y los mezcla al arrancar.
+
+Al final se comprueba con `ping` que el PLC responde y se muestra el comando
+para volver a DHCP:
+
+```bash
+sudo nmcli connection modify "<perfil>" ipv4.method auto
+sudo nmcli connection up "<perfil>"
 ```
 
 ## Instalacion offline
@@ -72,6 +97,51 @@ el blanking con `xset s off -dpms`. Para revertirlo:
 Si usas un gestor de sesion que ignora `~/.config/autostart`, crea un servicio
 systemd de usuario que ejecute `run_hmi.sh`.
 
+## Interfaz web
+
+El HMI incorpora la web en el mismo proceso (puerto **8080** por defecto). Si
+quieres controlar la maquina **con el HMI apagado**, usa el servicio headless:
+
+```bash
+# Primera vez: PIN de operario (hash en config/app_config.local.json)
+.venv/bin/python -m hmi.api --set-pin
+
+./run_web.sh                 # http://<ip-de-la-maquina>:8080
+```
+
+- Abre el puerto en el firewall solo para la LAN de planta; no lo expongas a
+  Internet sin VPN.
+- `run_web.sh` y `./run_hmi.sh` son **excluyentes**: solo un proceso puede ser
+  dueno del PLC (cerrojo de instancia).
+- Si el HMI arranca por autostart, no actives tambien el servicio web.
+
+Servicio systemd de ejemplo (usuario `ma1`, repo en `/home/ma1/ma1`):
+
+```ini
+[Unit]
+Description=Ma1 core web (API + interfaz)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ma1
+WorkingDirectory=/home/ma1/ma1
+ExecStart=/home/ma1/ma1/.venv/bin/python -m hmi.api
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now ma1-core
+```
+
+Detalles de acceso, API y seguridad: [`web.md`](web.md).
+
 ## Desinstalacion
 
 ```bash
@@ -79,7 +149,8 @@ systemd de usuario que ejecute `run_hmi.sh`.
 ./uninstall.sh --yes
 ```
 
-No se desinstalan paquetes del sistema ni se toca `config/`.
+No se desinstalan paquetes del sistema ni se toca `config/`. Tambien pregunta
+si quieres devolver la interfaz del PLC a DHCP.
 
 ## Verificacion
 

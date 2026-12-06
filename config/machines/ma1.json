@@ -1,0 +1,73 @@
+{
+    "id": "ma1",
+    "name": "Cepilladora Ma1",
+    "plc_profile": "generic_kinco",
+    "capabilities": [
+        "steps",
+        "servo",
+        "manual_outputs",
+        "diagnostics"
+    ],
+    "tabs": [
+        "sensors",
+        "outputs",
+        "manual",
+        "servo",
+        "servo_test",
+        "diagnostics",
+        "settings"
+    ],
+    "sensors": [
+        { "tag": "S8", "label": "FALTA CERDA" },
+        { "tag": "S9", "label": "ORIENTADOR LISTO" },
+        { "tag": "S10", "label": "CAMINO LIBRE RASURADORA" },
+        { "tag": "S11", "label": "RASURADORA BAJANDO" },
+        { "tag": "S12", "label": "TIJERA ARRIBA LISTO" },
+        { "tag": "S13", "label": "CEPILLO CORTADO FIN DE CICLO" },
+        { "tag": "S14", "label": "PINZA ABAJO" },
+        { "tag": "S15", "label": "CENTRADO DE PINZA" },
+        { "tag": "S16", "label": "PINZA ARRIBA" },
+        { "tag": "S17", "label": "PINZA ADELANTE" },
+        { "tag": "S18", "label": "ENTRA CIZALLA" },
+        { "tag": "S19", "label": "REGRESA CUCHILLA DOBLADORA" },
+        { "tag": "S20", "label": "ALAMBRE EN POS. FINAL LENGÜETA" },
+        { "tag": "S21", "label": "PEINE CARGADO DE NYLON" },
+        { "tag": "S22", "label": "ALAMBRE EN POS. INICIAL LENGÜETA" },
+        { "tag": "S23", "label": "PRESION NEUMATICA DE MAQUINA" }
+    ],
+    "outputs": [
+        { "command": "CMD_Y1", "feedback": "Y1", "label": "Y1 Orientadores" },
+        { "command": "CMD_Y3", "feedback": "Y3", "label": "Y3 Chucks" },
+        { "command": "CMD_Y5", "feedback": "Y5", "label": "Y5 Sale Pinza" },
+        { "command": "CMD_Y6", "feedback": "Y6", "label": "Y6 Sube Pinza" },
+        { "command": "CMD_Y7", "feedback": "Y7", "label": "Y7 Sube Tijera" },
+        { "command": "CMD_Y8", "feedback": "Y8", "label": "Y8 Cierra Tijera" },
+        { "command": "CMD_Y9", "feedback": "Y9", "label": "Y9 Pinza" },
+        { "command": "CMD_Y10", "feedback": "Y10", "label": "Y10 Abre Pinza" },
+        { "command": "CMD_Y11", "feedback": "Y11", "label": "Y11 Orienta" },
+        { "command": "CMD_Y12", "feedback": "Y12", "label": "Y12 Cachador" },
+        { "command": "CMD_Y14", "feedback": "Y14", "label": "Y14 Baja Pinza" },
+        { "command": "CMD_Y15", "feedback": "Y15", "label": "Y15 P/Dobladora" },
+        { "command": "CMD_Y16", "feedback": "Y16", "label": "Y16 Lengueta" },
+        { "command": "CMD_Y17", "feedback": "Y17", "label": "Y17 Cizalla" },
+        { "command": "CMD_Y18", "feedback": "Y18", "label": "Y18 Empuja Alambre" },
+        { "command": "CMD_Y24", "feedback": "Y24", "label": "Y24 Cachador" },
+        { "command": "CMD_Y25", "feedback": "Y25", "label": "Y25 Cachador Atras" },
+        { "command": "CMD_M1", "feedback": "M1", "label": "M1 Retorcido" },
+        { "command": "CMD_M2", "feedback": "M2", "label": "M2 Rasurado" },
+        { "command": "CMD_M3", "feedback": "M3", "label": "M3 Aspirado" }
+    ],
+    "alarms": [
+        { "tag": "H3", "label": "Falta Nylon Alarma" },
+        { "tag": "H8", "label": "Alarma Presion Baja" },
+        { "tag": "SERVO_FAULT", "label": "Fallo Servomotor" },
+        { "tag": "STEP_TIMEOUT", "label": "Timeout de Paso" }
+    ],
+    "diagnostics": {
+        "presets": {
+            "Alarmas": "VW404, VW420, VW422, VW424, VW428, VW120",
+            "Servo": "VW120, VW122, VD116, VW70, VW72, VW74, VW76, VW78, VW80, VW82",
+            "E/S": "I0.0, I0.1, I0.2, I0.3, Q1.0, Q1.1, Q2.0, Q3.0"
+        }
+    }
+}

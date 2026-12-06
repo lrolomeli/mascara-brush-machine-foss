@@ -23,6 +23,8 @@ verificacion en hardware/KincoBuilder.
 - [x] HMI: perfil por defecto en `app_config.json` (`generic_kinco`),
       auto-conexion al arrancar, IP/perfil guardados desde Configuracion y
       eliminado `hmi_state.json`.
+- [x] HMI: pestana **Diagnostico** (VW/VD/Q/I, presets, AUTO y pausa del
+      polling) usando la misma conexion del worker. Ver `docs/diagnostico.md`.
 - [ ] Confirmar en KincoBuilder el direccionamiento de los modulos 2 y 3
       (`Q3.x..Q6.x`, `I3.x..I6.x`) y la base de coils de cada modulo.
 - [ ] Confirmar que `%Q0.0/%Q0.2` son las salidas de pulso/direccion del AXIS 0
@@ -61,7 +63,8 @@ verificacion en hardware/KincoBuilder.
 - [x] `docs/modbus_generic_map.md` con el mapa nuevo.
 - [x] `docs/IO-PLC.csv` con el mapa nuevo.
 - [x] Guia de sintaxis Kinco en `docs/kinco/`.
-- [ ] Actualizar `README.md` y `VCG.md` (en curso).
+- [x] Actualizar `README.md`, `AGENTS.md`, `docs/README.md` y
+      `docs/arquitectura.md` al modelo de maquina + registro de pestañas.
 
 ## 5. Pruebas con PLC fisico (K615S-16DT) - EN CURSO
 
@@ -78,7 +81,23 @@ verificacion en hardware/KincoBuilder.
 - [x] Barrido de frecuencia: `tests/test_servo_sweep.py`.
 - [ ] Probar el programa completo de referencia
       `plc/referencia/ma1_completo/ma1_main_completo.il` en el PLC real.
-- [ ] Restaurar `config/app_config.json` (backup `app_config.json.pre_plc_test.bak`).
+- [x] Config local separada: la UI y `install.sh` escriben en
+      `config/app_config.local.json`; `config/app_config.json` queda como
+      plantilla versionada. Los backups antiguos ya no son necesarios.
+
+## 5. Nucleo headless y web (HECHO, con pendientes)
+
+- [x] Nucleo sin Qt (`hmi/core/`): actor Modbus, estado, lease y servicio.
+- [x] Cerrojo de instancia: HMI y web no pueden ser duenos del PLC a la vez.
+- [x] API REST/WebSocket y SPA sin build (`hmi/api/`, `hmi/web/static/`).
+- [x] PIN PBKDF2, sesion HMAC, bloqueo por IP y mando unico con caducidad.
+- [x] El panel local reclama el mando al instante; la web pasa a solo lectura.
+- [x] Arranque de ciclo remoto desactivado por defecto.
+- [ ] Persistencia SQLite: eventos, ciclos y telemetria (retencion 30 dias).
+- [ ] Envio opcional a un servidor central (store-and-forward).
+- [ ] TLS para el PIN en WiFi.
+- [ ] Diagnostico y Configuracion en la interfaz web (la API ya los expone).
+- [ ] Pausa del polling por cliente: hoy la del HMI es global y congela la web.
 
 ## Referencia
 

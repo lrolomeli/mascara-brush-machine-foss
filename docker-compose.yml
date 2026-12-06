@@ -20,3 +20,15 @@ services:
     command: python tests/run_simulator.py 0.0.0.0 5020 generic_kinco
     network_mode: host
     restart: unless-stopped
+
+  # Servicio web headless (sin Qt). Excluyente con "hmi": solo uno puede ser
+  # dueno del PLC (cerrojo de instancia). Uso: docker compose --profile web up core
+  core:
+    profiles: ["web"]
+    build: .
+    image: ma1-hmi:latest
+    command: python -m hmi.api
+    network_mode: host
+    volumes:
+      - ./config:/app/config
+    restart: unless-stopped

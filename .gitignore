@@ -2,3 +2,19 @@
 __pycache__/
 *.pyc
 *.log
+
+# Override de configuracion por maquina (lo escribe install.sh)
+config/app_config.local.json
+config/hmi_state.json
+
+# Backups locales de configuracion
+config/*.bkp
+config/*.bak
+config/*.pre_*
+config/backups/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/

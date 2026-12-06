@@ -27,6 +27,37 @@ confirm() {
     case "$reply" in s|S|si|Si|y|Y) return 0 ;; *) return 1 ;; esac
 }
 
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+revert_network() {
+    local conn=""
+    if command -v nmcli >/dev/null 2>&1; then
+        conn="$(nmcli -t -f NAME,TYPE,DEVICE connection show 2>/dev/null \
+            | awk -F: '$2 == "802-3-ethernet" && $3 != "" { print $1; exit }')"
+        if [ -z "$conn" ]; then
+            conn="$(nmcli -t -f NAME,TYPE connection show 2>/dev/null \
+                | awk -F: '$2 == "802-3-ethernet" { print $1; exit }')"
+        fi
+        if [ -n "$conn" ] && confirm "Devolver '$conn' a DHCP?"; then
+            as_root nmcli connection modify "$conn" ipv4.method auto
+            as_root nmcli connection up "$conn"
+            echo "[OK] $conn vuelve a DHCP"
+        fi
+    elif [ -f /etc/dhcpcd.conf ] && as_root grep -q "# >>> ma1-hmi" /etc/dhcpcd.conf; then
+        if confirm "Quitar la IP fija de /etc/dhcpcd.conf?"; then
+            as_root sed -i '/^# >>> ma1-hmi$/,/^# <<< ma1-hmi$/d' /etc/dhcpcd.conf
+            as_root systemctl restart dhcpcd
+            echo "[OK] dhcpcd vuelve a DHCP"
+        fi
+    fi
+}
+
 removed=0
 if [ -d "$VENV_DIR" ] && confirm "Eliminar $VENV_DIR?"; then
     rm -rf "$VENV_DIR"
@@ -43,6 +74,9 @@ for f in "$DESKTOP_FILE" "$AUTOSTART_FILE"; do
 done
 
 [ "$removed" -eq 0 ] && echo "Nada que eliminar."
+
+echo
+revert_network
 
 echo
 echo "Los paquetes del sistema no se tocan. Para quitarlos revisa:"

@@ -34,17 +34,43 @@ Mientras el simulador está corriendo, escribe:
 
 ### Configurar el HMI
 
-Edita temporalmente `config/app_config.json`:
+La forma recomendada es usar la pestaña **Configuración** del HMI y pulsar
+**GUARDAR Y RECONECTAR** con `127.0.0.1:5020`. Eso escribe en
+`config/app_config.local.json` (gitignored) sin tocar la plantilla versionada.
+
+Alternativa manual: crea `config/app_config.local.json`:
 
 ```json
 {
-  "host": "127.0.0.1",
-  "port": 5020,
-  ...
+  "plc": {
+    "ip": "127.0.0.1",
+    "port": 5020
+  }
 }
 ```
 
 **Importante:** Restaura la IP real después de probar.
+
+### Probar la interfaz web
+
+Con el simulador en marcha y la config local apuntando a `127.0.0.1:5020`:
+
+```bash
+./run_web.sh          # servicio headless: http://127.0.0.1:8080
+# o
+./run_hmi.sh          # HMI + web embebida en el mismo puerto
+```
+
+Son excluyentes (cerrojo de instancia). La lectura es libre; para mandar,
+define antes el PIN (`python -m hmi.api --set-pin`) y pulsa **Entrar**. El
+arranque de ciclo remoto viene desactivado; para probarlo con el simulador
+puedes activarlo en `config/app_config.local.json`:
+
+```json
+{ "control": { "remote_start_enabled": true } }
+```
+
+Detalles: [`web.md`](web.md).
 
 ### Probar la Rutina Automática
 
@@ -337,7 +363,8 @@ Deberías ver `TEST RUTINA SIMULADOR PASADO CORRECTAMENTE`.
 ### HMI no conecta al simulador
 
 1. Verifica que el simulador esté corriendo
-2. Verifica que la IP/puerto coincida con `config/app_config.json`
+2. Verifica que la IP/puerto coincida con `config/app_config.local.json`
+   (o con lo que muestre la pestaña **Configuración**)
 3. Intenta hacer ping al servidor: `ping 127.0.0.1`
 
 ### La secuencia no avanza

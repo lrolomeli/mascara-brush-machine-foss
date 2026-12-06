@@ -18,11 +18,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.app_config import CONFIG_DIR
 from hmi.ui.theme import set_property
 from hmi.ui.widgets import IndustrialButton, SectionFrame, StatusLED
 
-
-CONFIG_DIR = Path(__file__).resolve().parents[3] / "config"
 PROFILES_DIR = CONFIG_DIR / "plc_profiles"
 
 
@@ -69,7 +68,8 @@ class SettingsView(QWidget):
         pl.addWidget(self._profile_desc)
 
         note = QLabel(
-            "El perfil elegido se guarda en app_config.json. "
+            "El perfil y la IP se guardan en la configuracion local de la "
+            "maquina (app_config.local.json) si existe. "
             "El valor de fabrica es generic_kinco."
         )
         note.setProperty("role", "muted")
@@ -106,7 +106,6 @@ class SettingsView(QWidget):
         btn_row.setSpacing(16)
         self._btn_save = IndustrialButton(
             "GUARDAR Y RECONECTAR", "start", 260, 64)
-        self._btn_save.setCheckable(False)
         self._btn_save.clicked.connect(self._on_save)
         btn_row.addWidget(self._btn_save)
 

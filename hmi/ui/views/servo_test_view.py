@@ -200,27 +200,24 @@ class ServoTestView(QWidget):
         grid = QGridLayout()
         grid.setSpacing(12)
 
-        self._btn_enable = IndustrialButton("ENABLE", "start", 200, 80)
+        self._btn_enable = IndustrialButton("ENABLE", "start", 200, 80,
+                                            checkable=True)
         self._btn_enable.toggled.connect(self.enable_requested.emit)
         grid.addWidget(self._btn_enable, 0, 0)
 
         self._btn_home = IndustrialButton("HOME", "neutral", 200, 80)
-        self._btn_home.setCheckable(False)
         self._btn_home.clicked.connect(self.home_requested.emit)
         grid.addWidget(self._btn_home, 0, 1)
 
         self._btn_move = IndustrialButton("MOVER", "neutral", 200, 80)
-        self._btn_move.setCheckable(False)
         self._btn_move.clicked.connect(self._on_move)
         grid.addWidget(self._btn_move, 1, 0)
 
         self._btn_stop = IndustrialButton("STOP", "red_stop", 200, 80)
-        self._btn_stop.setCheckable(False)
         self._btn_stop.clicked.connect(self.stop_requested.emit)
         grid.addWidget(self._btn_stop, 1, 1)
 
         self._btn_jog_rev = IndustrialButton("JOG -", "pause", 200, 80)
-        self._btn_jog_rev.setCheckable(False)
         self._btn_jog_rev.pressed.connect(
             lambda: self.jog_requested.emit("rev", True))
         self._btn_jog_rev.released.connect(
@@ -228,7 +225,6 @@ class ServoTestView(QWidget):
         grid.addWidget(self._btn_jog_rev, 2, 0)
 
         self._btn_jog_fwd = IndustrialButton("JOG +", "start", 200, 80)
-        self._btn_jog_fwd.setCheckable(False)
         self._btn_jog_fwd.pressed.connect(
             lambda: self.jog_requested.emit("fwd", True))
         self._btn_jog_fwd.released.connect(
@@ -236,7 +232,6 @@ class ServoTestView(QWidget):
         grid.addWidget(self._btn_jog_fwd, 2, 1)
 
         self._btn_reset_fault = IndustrialButton("RESET ESTADO", "neutral", 200, 64)
-        self._btn_reset_fault.setCheckable(False)
         self._btn_reset_fault.clicked.connect(self.reset_state_requested.emit)
         grid.addWidget(self._btn_reset_fault, 3, 0, 1, 2)
 
@@ -267,7 +262,6 @@ class ServoTestView(QWidget):
 
         apply_row = QHBoxLayout()
         self._btn_apply = IndustrialButton("APLICAR PARAMETROS", "neutral", 320, 70)
-        self._btn_apply.setCheckable(False)
         self._btn_apply.clicked.connect(self._on_apply_params)
         apply_row.addWidget(self._btn_apply)
         apply_row.addStretch()
@@ -301,12 +295,10 @@ class ServoTestView(QWidget):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(15)
         self._btn_sweep_start = IndustrialButton("INICIAR BARRIDO", "start", 260, 70)
-        self._btn_sweep_start.setCheckable(False)
         self._btn_sweep_start.clicked.connect(self._on_sweep_start)
         btn_row.addWidget(self._btn_sweep_start)
 
         self._btn_sweep_cancel = IndustrialButton("CANCELAR", "red_stop", 200, 70)
-        self._btn_sweep_cancel.setCheckable(False)
         self._btn_sweep_cancel.setEnabled(False)
         self._btn_sweep_cancel.clicked.connect(self.sweep_cancel_requested.emit)
         btn_row.addWidget(self._btn_sweep_cancel)

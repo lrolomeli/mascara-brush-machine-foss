@@ -9,17 +9,23 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from hmi.logic import tags  # noqa: E402
 from hmi.logic.commands import CommandRouter  # noqa: E402
+from hmi.logic.machine import MachineModel  # noqa: E402
+
+MACHINE = MachineModel.from_json(
+    PROJECT_ROOT / "config" / "machines" / "ma1.json")
 
 
 def main() -> int:
     writes: list[tuple[str, object]] = []
-    cmd = CommandRouter(lambda tag, value: writes.append((tag, value)))
+    cmd = CommandRouter(lambda tag, value: writes.append((tag, value)),
+                        MACHINE.output_commands)
 
     cmd.start()
     cmd.cycle_stop()
     cmd.reset()
     cmd.step()
-    cmd.set_output(tags.OUTPUTS[0][0], True)
+    first_output = MACHINE.output_commands[0]
+    cmd.set_output(first_output, True)
     cmd.clear_outputs()
     cmd.set_mode(True)
     cmd.set_continuous(True)
@@ -59,8 +65,8 @@ def main() -> int:
     assert has(tags.SERVO_MAXF_LO, 10000 & 0xFFFF)
     assert has(tags.SERVO_MAXF_HI, (10000 >> 16) & 0xFFFF)
     assert has(tags.SERVO_DIRC, 1) and has(tags.SERVO_MODE, 1)
-    assert has(tags.OUTPUTS[0][0], True)
-    for tag, _ in tags.OUTPUTS:
+    assert has(first_output, True)
+    for tag in MACHINE.output_commands:
         assert has(tag, False), f"clear_outputs no escribio {tag}=False"
 
     print("[OK] intenciones -> tags correctos")

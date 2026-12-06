@@ -10,9 +10,11 @@ referencia, historico y herramientas de banco. El programa activo es
 | `test_servo/` | `test_servo.il` | Test de servo por `%V` | Validado en banco |
 | `test_io/` | `test_io.il` | Comunicacion HMI <-> PLC <-> I/O | Validado en banco |
 | `test_servo_pto/` | `test_servo_pto.il` | Tren de pulsos PWM standalone | Banco |
-| `generic_main_il/` | `generic_main.il` | Programa viejo de 2 ramas (IL) | Legacy |
-| `generic_main_st/` | `generic_main.st` | Programa viejo de 2 ramas (ST) | Legacy, no mantener |
 | `delta_main/` | `delta_main.st` | Ejemplo Delta DVP | Ejemplo, no usar |
+
+Los programas antiguos (`generic_main_il`, `generic_main_st`) se conservan en
+[`../legacy/`](../legacy/) solo como referencia historica. **No usar en
+produccion.**
 
 ## Notas
 

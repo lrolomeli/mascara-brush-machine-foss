@@ -12,7 +12,8 @@
 #   --with-desktop       Crea un lanzador .desktop.
 #   --autostart          Arranca el HMI al iniciar sesion.
 #   --kiosk              Autostart + pantalla completa sin blanking.
-#   --yes                No pide confirmacion.
+#   (sin flag)           Ofrece fijar la IP de la HMI y la del PLC.
+#   --yes                No pide confirmacion (usa valores por defecto).
 #   -h, --help           Muestra esta ayuda.
 
 set -euo pipefail
@@ -258,6 +259,210 @@ EOF
 }
 
 # ------------------------------------------------------------------
+# Red del PLC (setup interactivo de una maquina nueva)
+# ------------------------------------------------------------------
+net_backend() {
+    if command -v nmcli >/dev/null 2>&1; then
+        echo "nmcli"
+    elif [ -f /etc/dhcpcd.conf ]; then
+        echo "dhcpcd"
+    else
+        echo "none"
+    fi
+}
+
+wired_connection() {
+    local name=""
+    name="$(nmcli -t -f NAME,TYPE,DEVICE connection show 2>/dev/null \
+        | awk -F: '$2 == "802-3-ethernet" && $3 != "" { print $1; exit }')" || true
+    if [ -z "$name" ]; then
+        name="$(nmcli -t -f NAME,TYPE connection show 2>/dev/null \
+            | awk -F: '$2 == "802-3-ethernet" { print $1; exit }')" || true
+    fi
+    printf '%s\n' "$name"
+}
+
+wired_device() {
+    nmcli -t -f DEVICE,TYPE device status 2>/dev/null \
+        | awk -F: '$2 == "ethernet" { print $1; exit }' || true
+}
+
+wired_device_fallback() {
+    local dev
+    for dev in eth0 end0; do
+        [ -e "/sys/class/net/$dev" ] && { printf '%s\n' "$dev"; return 0; }
+    done
+    return 1
+}
+
+default_plc_ip() {
+    local ip=""
+    ip="$(python3 -c 'import json; print(json.load(open("config/app_config.json"))["plc"]["ip"])' 2>/dev/null || true)"
+    printf '%s\n' "${ip:-192.168.0.252}"
+}
+
+write_local_plc_ip() {
+    local plc_ip="$1"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf "  would write: config/app_config.local.json (plc.ip=%s)\n" "$plc_ip"
+        return 0
+    fi
+    python3 - "$plc_ip" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path("config/app_config.local.json")
+data = {}
+if path.exists():
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        data = {}
+data.setdefault("plc", {})["ip"] = sys.argv[1]
+path.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+PY
+    ok "IP del PLC guardada en config/app_config.local.json"
+}
+
+apply_nmcli() {
+    local conn="$1" addr="$2"
+    run sudo_cmd nmcli connection modify "$conn" \
+        ipv4.method manual \
+        ipv4.addresses "$addr" \
+        ipv4.gateway "" \
+        ipv4.dns "" \
+        ipv4.never-default yes
+    run sudo_cmd nmcli connection up "$conn"
+}
+
+apply_dhcpcd() {
+    local dev="$1" addr="$2"
+    if sudo_cmd grep -q "static ip_address=$addr" /etc/dhcpcd.conf 2>/dev/null; then
+        info "dhcpcd ya tiene $addr; sin cambios"
+        return 0
+    fi
+    run sudo_cmd tee -a /etc/dhcpcd.conf >/dev/null <<EOF
+
+# >>> ma1-hmi
+interface $dev
+static ip_address=$addr
+static routers=
+static domain_name_servers=
+# <<< ma1-hmi
+EOF
+    run sudo_cmd systemctl restart dhcpcd
+}
+
+verify_plc() {
+    local dev="$1" plc_ip="$2"
+    if [ -n "$dev" ] && ip -4 addr show dev "$dev" 2>/dev/null | grep -q "inet "; then
+        ok "Interfaz $dev:"
+        ip -4 addr show dev "$dev" | grep "inet " | sed 's/^ */  /'
+    fi
+    if ping -c 2 -W 1 "$plc_ip" >/dev/null 2>&1; then
+        ok "El PLC responde en $plc_ip"
+    else
+        warn "El PLC no responde en $plc_ip (revisa cable, IP del PLC o firewall)"
+    fi
+}
+
+print_network_revert() {
+    local conn="$1"
+    info "Para volver a DHCP:"
+    echo "  sudo nmcli connection modify \"$conn\" ipv4.method auto && sudo nmcli connection up \"$conn\""
+}
+
+setup_plc_network() {
+    local backend conn dev hmi_ip plc_ip hmi_addr
+    backend="$(net_backend)"
+
+    if [ "$backend" = "none" ]; then
+        warn "No se detecto NetworkManager ni dhcpcd; se omite la red."
+        return 0
+    fi
+
+    if [ "$DRY_RUN" -eq 1 ]; then
+        info "Dry-run: se preguntaria por la IP fija de la HMI y la IP del PLC."
+        if [ "$backend" = "nmcli" ]; then
+            conn="$(wired_connection)"
+            printf '  would run: sudo nmcli connection modify "%s" ipv4.method manual ipv4.addresses 192.168.0.20/24 ipv4.gateway "" ipv4.dns "" ipv4.never-default yes\n' "${conn:-<cableada>}"
+            printf '  would run: sudo nmcli connection up "%s"\n' "${conn:-<cableada>}"
+        fi
+        printf '  would write: config/app_config.local.json (plc.ip=%s)\n' "$(default_plc_ip)"
+        return 0
+    fi
+
+    if [ "$ASSUME_YES" -eq 0 ]; then
+        if [ ! -t 0 ]; then
+            info "Sin terminal interactiva: se omite la red (usa --yes para valores por defecto)."
+            return 0
+        fi
+        confirm "Configurar IP fija para la red del PLC?" || {
+            info "Red sin cambios."
+            return 0
+        }
+        read -r -p "IP de la HMI [192.168.0.20/24]: " hmi_ip
+        hmi_ip="${hmi_ip:-192.168.0.20/24}"
+        read -r -p "IP del PLC [$(default_plc_ip)]: " plc_ip
+        plc_ip="${plc_ip:-$(default_plc_ip)}"
+    else
+        hmi_ip="192.168.0.20/24"
+        plc_ip="$(default_plc_ip)"
+    fi
+
+    case "$hmi_ip" in
+        */*) ;;
+        *) hmi_ip="$hmi_ip/24" ;;
+    esac
+
+    if ! [[ "$hmi_ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?$ ]]; then
+        warn "IP de la HMI no valida: $hmi_ip. Se omite la red."
+        return 0
+    fi
+    hmi_addr="${hmi_ip%%/*}"
+    if [ "$hmi_addr" = "$plc_ip" ]; then
+        warn "La IP de la HMI coincide con la del PLC ($plc_ip). Se omite la red."
+        return 0
+    fi
+
+    if [ -n "${SSH_CONNECTION:-}" ] && [ "$ASSUME_YES" -eq 0 ]; then
+        warn "Sesion SSH detectada: si esta interfaz es la del SSH, la conexion se cortara."
+        confirm "Continuar igualmente?" || {
+            info "Red sin cambios."
+            return 0
+        }
+    fi
+
+    case "$backend" in
+        nmcli)
+            conn="$(wired_connection)"
+            dev="$(wired_device)"
+            if [ -z "$conn" ]; then
+                warn "No hay conexion cableada en NetworkManager; se omite la red."
+                return 0
+            fi
+            info "Configurando '$conn' (dispositivo ${dev:-?}) como $hmi_ip"
+            apply_nmcli "$conn" "$hmi_ip"
+            ;;
+        dhcpcd)
+            if ! dev="$(wired_device_fallback)"; then
+                warn "No se encontro interfaz cableada; se omite la red."
+                return 0
+            fi
+            info "Configurando $dev como $hmi_ip (dhcpcd)"
+            apply_dhcpcd "$dev" "$hmi_ip"
+            ;;
+    esac
+
+    write_local_plc_ip "$plc_ip"
+    verify_plc "${dev:-}" "$plc_ip"
+    if [ "$backend" = "nmcli" ] && [ -n "${conn:-}" ]; then
+        print_network_revert "$conn"
+    fi
+}
+
+# ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 main() {
@@ -276,6 +481,8 @@ main() {
 
     [ "$WITH_DESKTOP" -eq 1 ] && install_desktop
     [ "$AUTOSTART" -eq 1 ] && install_autostart
+
+    setup_plc_network
 
     echo
     ok "Instalacion completada."

@@ -44,6 +44,11 @@ _ICONS = {
     "servo_test": (
         '<path d="M2 12h4l2-5 4 10 3-7 2 2h5"/>'
     ),
+    "diagnostics": (
+        '<circle cx="10" cy="10" r="5.5"/>'
+        '<path d="M14.2 14.2L20 20"/>'
+        '<path d="M7 10h2l1-2 1.5 4 1-2H15"/>'
+    ),
     "settings": (
         '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/>'
         '<circle cx="16" cy="7" r="2"/>'

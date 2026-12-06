@@ -1,0 +1,27 @@
+[project]
+name = "ma1-hmi"
+version = "0.1.0"
+description = "HMI industrial PLC-agnostico para la maquina Ma1"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.6,<7",
+    "pymodbus>=3.10,<4",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["hmi", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not hardware'"
+markers = [
+    "hardware: pruebas que requieren un PLC fisico (se excluyen por defecto)",
+]

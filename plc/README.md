@@ -45,6 +45,8 @@ Todo eso esta en el programa completo de referencia:
    - **Actuadores**: forzar cada salida (comando + LED REAL).
    - **Test Servo**: controlar el servo. **MOVER** usa la POS actual del campo;
      **RESET ESTADO** recupera BUSY/STOP/fallo.
+   - **Diagnostico**: leer VW/VD/Q/I sin cerrar el HMI; pausa opcional del
+     polling. `%M` no se puede leer por Modbus.
    - **Depuracion**: pasos a 0 hasta que anadas la secuencia.
 4. La IP/puerto se cambian en **Configuracion** con **Guardar y reconectar**.
 
@@ -68,8 +70,11 @@ Todo lo anterior esta en [`referencia/`](referencia/README.md):
 - `test_servo/` — test de servo validado en banco.
 - `test_io/` — test minimo de comunicacion/E-S.
 - `test_servo_pto/` — generador PWM standalone.
-- `generic_main_il/` y `generic_main_st/` — programa viejo (legacy).
 - `delta_main/` — ejemplo Delta DVP.
+
+Los programas antiguos `generic_main_il` y `generic_main_st` estan en
+[`legacy/`](legacy/), conservados solo como referencia historica. **No usar en
+produccion.**
 
 ## Seguridad
 

@@ -2,24 +2,27 @@
 
 Documento de referencia para mantener y mejorar el HMI sin romper la coherencia
 visual. La regla principal: **los colores, tamanos y estados viven en un solo
-lugar (`theme.py`)**; las vistas solo describen estructura y semantica.
+lugar (`hmi/ui/theme/`)**; las vistas solo describen estructura y semantica.
 
 ---
 
 ## 1. Orden de capas
 
 ```
-hmi/main.py ................ arranque (HiDPI + tema + composition root)
+hmi/main.py ................ arranque (valida maquina<->perfil, HiDPI + tema)
         │
         ▼
 hmi/ui/ ................... Presentacion
-   theme.py, icons.py, widgets.py   primitivos visuales
-   views/*.py                        vistas delgadas (render(state))
-   main_window.py                    shell + navegacion + wiring
+   theme/                           tokens + QSS
+   widgets/                         primitivos visuales
+   views/*.py                       vistas delgadas (render(state))
+   registry.py                      TabSpec + fabricas de vistas
+   main_window.py                   shell delgado + wiring
         │
         ▼
-hmi/logic/ ................ Dominio y mapeo (NUEVO)
+hmi/logic/ ................ Dominio y mapeo
    tags.py          constantes de tags
+   machine.py       MachineModel + validacion
    commands.py      CommandRouter: intencion -> escritura
    view_models.py   dataclasses de estado
    presenters.py    dict crudo -> view models
@@ -30,7 +33,7 @@ hmi/logic/ ................ Dominio y mapeo (NUEVO)
         │
         ▼
 hmi/comms/ ................ Modelo / transporte (sin Qt widgets)
-   plc_adapter.py, modbus_worker.py
+   plc_adapter/ (profile, base, modbus_tcp), modbus_worker.py
 ```
 
 Reglas de dependencia:
@@ -42,7 +45,7 @@ Reglas de dependencia:
 - `theme` no importa vistas ni controladores.
 
 Si una vista necesita un color nuevo, **no se escribe el color en la vista**:
-se agrega un token o una propiedad en `theme.py`.
+se agrega un token o una propiedad en `hmi/ui/theme/`.
 
 ---
 
@@ -50,11 +53,16 @@ se agrega un token o una propiedad en `theme.py`.
 
 | Archivo | Responsabilidad | Que se modifica aqui |
 |---|---|---|
-| `hmi/main.py` | Arranque: carga config, HiDPI, tema, worker y `MainWindow`. | Politica HiDPI (`main.py:51`), `apply_theme()` (`main.py:55`), config de PLC/polling, tamano de arranque. |
-| `hmi/ui/theme.py` | Fuente unica de verdad visual. | Tokens (`theme.py:13-38`), QSS global (`APP_QSS`, `theme.py:41`), helpers (`theme.py:536-545`). |
-| `hmi/ui/widgets.py` | Componentes reutilizables entre vistas. | `StatusLED` (40), `SimpleLED` (78), `IndustrialButton` (105), `ModeToggle` (148), `ValveToggle` (215), `ServoPositionDisplay` (270), `SectionFrame` (298), `AlarmIcon` (319), `AlarmCard` (429), `MachineStateDisplay` (488). |
-| `hmi/ui/main_window.py` | Shell, navegacion y **composition root** (crea router y controladores). | `AlarmBar`, `_build_ui`, header, sidebar, flechas, panel de controles, `_connect_signals` (wiring de controladores y vistas). |
-| `hmi/logic/tags.py` | Constantes de tags + listas `SENSORS`/`OUTPUTS`/`ALARMS`. | Al agregar un tag nuevo del PLC. |
+| `hmi/main.py` | Arranque: carga config, maquina y perfil, valida, HiDPI, tema, worker y `MainWindow`. | Politica HiDPI, `apply_theme()`, config de PLC/polling, validacion maquina↔perfil. |
+| `hmi/ui/theme/` | Fuente unica de verdad visual. | `tokens.py` (colores/tipografia), `qss.py` (`APP_QSS`), helpers `set_property`/`repolish`. |
+| `hmi/ui/widgets/` | Componentes reutilizables entre vistas. | `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico desde `hmi.ui.widgets`. |
+| `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. | Al agregar/quitar una pestaña o una capacidad. |
+| `hmi/ui/navigation.py` | Sidebar de navegacion con tiles, scroll y flechas. | Al cambiar el comportamiento de la navegacion. |
+| `hmi/ui/controls_panel.py` | Panel derecho de controles de maquina. | Al cambiar INICIO/PARO/RESET, modo o checkboxes. |
+| `hmi/ui/alarm_bar.py` | Barra de alarmas. | Formato y comportamiento de alarmas. |
+| `hmi/ui/main_window.py` | Shell delgado + composition root. | Wiring de señales y configuracion de conexion. |
+| `hmi/logic/tags.py` | Constantes de tags usadas por el codigo. | Al agregar un tag nuevo del PLC. |
+| `hmi/logic/machine.py` | Modelo de maquina (`MachineModel`) y validacion contra el perfil. | Sensores, salidas, alarmas, pestañas y capacidades. |
 | `hmi/logic/commands.py` | `CommandRouter`: traduce intenciones a escrituras. | Al agregar un comando nuevo. |
 | `hmi/logic/presenters.py` | Funciones puras `dict -> view model`. | Al agregar/renombrar tags de lectura. |
 | `hmi/logic/machine_mode.py` | Modo MANUAL/AUTOMATIC, hold y gating de DEBUG. | Logica de modo. |
@@ -66,7 +74,10 @@ se agrega un token o una propiedad en `theme.py`.
 | `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
 | `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, `render(ServoStatus)` (233). |
 | `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones; emite intenciones y `render(ServoTestStatus)` (383); `add_sweep_row`. |
-| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)` (153). |
+| `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
+| `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
+| `config/machines/ma1.json` | Composicion visible de la maquina. | Sensores, salidas, alarmas, pestañas, capacidades y presets. |
+| `config/plc_profiles/generic_kinco.json` | Mapa simbolico -> Modbus. | Direcciones y tipos de tag. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para navegacion y acciones. | `_ICONS`, `icon(name, color)` y `nav_icon(name, active)`. Incluye `play`, `stop` y `reset`. Sin dependencias externas (usa `PySide6.QtSvg`). |
 
 ---
@@ -86,18 +97,18 @@ se agrega un token o una propiedad en `theme.py`.
 └──────────────┴─────────────────────────────────────┴──────────────────┘
 ```
 
-- El **header** reemplaza los titulos que antes repetia cada vista. El titulo
-  se actualiza en `_on_nav_toggled()` (`main_window.py:390`).
-- La **sidebar** usa `QToolButton[variant="nav"]` de 72x72 px con icono SVG,
-  etiqueta corta y `:checked` para el estado activo. Los iconos se refrescan en
-  `_update_nav_icons()` (`main_window.py:403`).
-- El **panel de controles** mide 200 px. INICIO/PARO son de 168x96 px y
-  RESET de 168x64 px. El selector MANUAL/AUTOMATIC va en dos filas.
+- El **header** muestra el titulo de la pestana activa; se actualiza en
+  `MainWindow._on_view_selected()`.
+- La **sidebar** (`hmi/ui/navigation.py`) usa `QToolButton[variant="nav"]` de
+  72x72 px con icono SVG, etiqueta corta y `:checked` para el estado activo.
+- El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px.
+  INICIO/PARO son de 168x96 px y RESET de 168x64 px. El selector
+  MANUAL/AUTOMATIC va en dos filas.
 - Si hay mas menus de los que caben, aparecen flechas arriba/abajo y la lista
-  usa `QScrollArea` (`_update_nav_arrows`, `_scroll_nav`).
-- `TAB_NAMES` (`main_window.py:46`) define el orden de navegacion. **El orden
-  de `self._stacked.addWidget(...)` debe coincidir exactamente** porque el
-  indice se calcula con `list(self._nav_buttons.keys()).index(view_key)`.
+  usa `QScrollArea`.
+- `hmi/ui/registry.py` define el orden y las pestanas visibles. Ya no hay
+  indices manuales: `MainWindow` cambia de vista con
+  `self._stacked.setCurrentWidget(widget)`.
 
 ---
 
@@ -114,6 +125,10 @@ ModbusWorker.connection_status(bool)
         ├── MainWindow._on_connection
         └── MachineModeController.set_connected
 ```
+
+`ModbusWorker` es un puente `QObject` sobre `hmi/core` (`MachineRuntime`): ya no
+posee el hilo. Los eventos llegan del actor Modbus y se reemiten como señales Qt
+en el hilo grafico. Con `runtime=` comparte el mismo enlace con la API web.
 
 Reglas para no perder fluidez:
 
@@ -132,7 +147,7 @@ Reglas para no perder fluidez:
 
 ## 5. Convencion de estilos (propiedades dinamicas)
 
-En `theme.py` el QSS selecciona widgets por propiedades. En los archivos de UI
+En `theme/qss.py` el QSS selecciona widgets por propiedades. En los archivos de UI
 solo se declaran esas propiedades:
 
 | Propiedad | Valores | Uso |
@@ -155,7 +170,7 @@ set_property(self._conn_label, "role", "success")
 ```
 
 Contenedores transparentes: cualquier `QWidget` intermedio debe llevar
-`role="container"` para no pintar el fondo global (`theme.py:64`).
+`role="container"` para no pintar el fondo global (`theme/qss.py`).
 
 ---
 
@@ -201,15 +216,15 @@ Reglas:
 
 | Quiero... | Modificar |
 |---|---|
-| Cambiar colores o radios | `hmi/ui/theme.py` (tokens y `APP_QSS`). |
-| Cambiar tamano/estilo de un boton | `IndustrialButton` en `widgets.py` + selector `[variant=...]` en `theme.py`. |
-| Agregar una pantalla | Crear `views/mi_view.py`, importarla en `main_window.py`, agregarla a `TAB_NAMES` y al `QStackedWidget` **en el mismo orden**. |
-| Agregar un widget reutilizable | `widgets.py`; usar propiedades, nunca colores literales. |
-| Agregar una alarma | `_on_data()` en `main_window.py` y la lista de `AlarmBar`. |
-| Agregar un dato del PLC | Perfil JSON + `update_data()` de la vista correspondiente. |
-| Cambiar el panel de controles | `_build_controls_panel()` (`main_window.py:330`). |
-| Cambiar el header | `_build_header()` (`main_window.py:194`). |
-| Cambiar la navegacion | `TAB_NAMES` (`main_window.py:46`), `NAV_LABELS` (57) y `_build_sidebar()` (216). |
+| Cambiar colores o radios | `hmi/ui/theme/tokens.py` y `hmi/ui/theme/qss.py`. |
+| Cambiar tamano/estilo de un boton | `hmi/ui/widgets/buttons.py` + selector `[variant=...]` en `theme/qss.py`. |
+| Agregar una pantalla | Crear `views/mi_view.py`, registrar un `TabSpec` en `registry.py` y añadir la key a `config/machines/ma1.json`. |
+| Agregar un widget reutilizable | `hmi/ui/widgets/`; usar propiedades, nunca colores literales. |
+| Agregar una alarma | `config/machines/ma1.json` (`alarms`) + tag en el perfil PLC. |
+| Agregar un sensor o salida | `config/machines/ma1.json` + tags en el perfil PLC. |
+| Cambiar el panel de controles | `hmi/ui/controls_panel.py`. |
+| Cambiar el header | `_build_header()` en `main_window.py`. |
+| Cambiar la navegacion | `hmi/ui/navigation.py` y el orden de `TAB_SPECS` en `registry.py`. |
 
 ---
 
@@ -226,9 +241,17 @@ Hecho en esta iteracion:
 - Eliminacion de reconstruccion de alarmas y reaplicacion de QSS en cada poll.
 - Corregidos tamanos verticales de `SectionFrame`/`ServoPositionDisplay`
   (`Maximum`) y alineacion superior de las secciones.
-- Refactor por capas: `hmi/logic/` (tags, commands, presenters, controladores)
-  y vistas delgadas con `render(view_model)`; se eliminaron `auto_view.py` y
-  `debug_view.py` (codigo muerto).
+- Refactor por capas: `hmi/logic/` (tags, machine, commands, presenters,
+  controladores) y vistas delgadas con `render(view_model)`; se eliminaron
+  `auto_view.py`, `debug_view.py` y widgets sin uso.
+- Modelo de maquina en `config/machines/ma1.json` con validacion contra el
+  perfil PLC al arrancar.
+- Registro de pestanas (`hmi/ui/registry.py`): añadir una vista ya no obliga a
+  tocar indices ni el orden del `QStackedWidget`.
+- Shell dividido en `navigation.py`, `controls_panel.py`, `alarm_bar.py` y
+  `main_window.py` (<= ~300 lineas).
+- `widgets.py` y `theme.py` partidos en paquetes; `plc_adapter.py` partido en
+  `profile.py`, `base.py` y `modbus_tcp.py`.
 
 Pendientes sugeridos:
 
@@ -254,15 +277,17 @@ from PySide6.QtWidgets import QApplication
 from hmi.ui.theme import apply_theme
 from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile
 from hmi.comms.modbus_worker import ModbusWorker
+from hmi.logic.machine import MachineModel
 from hmi.ui.main_window import MainWindow
 
 app = QApplication(sys.argv)
 apply_theme(app)
 p = Path("config/plc_profiles/generic_kinco.json")
+machine = MachineModel.from_json(Path("config/machines/ma1.json"))
 adapter = ModbusTCPAdapter(profile=PLCProfile.from_json(p), host="127.0.0.1",
                            port=502, unit_id=1, timeout=0.5)
 worker = ModbusWorker(adapter=adapter, poll_interval_ms=1000)
-win = MainWindow(worker, profile_name="generic_kinco")
+win = MainWindow(worker, profile_name="generic_kinco", machine=machine)
 win.resize(1920, 1080)
 win.show()
 app.processEvents()

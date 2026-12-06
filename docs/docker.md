@@ -10,7 +10,7 @@ XWayland) y usa `network_mode: host` para hablar Modbus TCP con el PLC.
 |---|---|
 | `Dockerfile` | Imagen Debian slim con libs Qt/X11 y la app. |
 | `.dockerignore` | Excluye venv, git y estado local. |
-| `docker-compose.yml` | Servicios `hmi` y `simulator` (perfil `sim`). |
+| `docker-compose.yml` | Servicios `hmi`, `core` (perfil `web`) y `simulator` (perfil `sim`). |
 | `run_hmi_docker.sh` | Autoriza X11 y arranca compose. |
 
 ## Uso rapido (X11)
@@ -31,8 +31,31 @@ docker compose up --build
 xhost -si:localuser:$USER
 ```
 
-El volumen `./config:/app/config` conserva `app_config.json` y los perfiles;
-no hace falta rebuild para cambiar IP, perfil o reconectar.
+El volumen `./config:/app/config` conserva `app_config.json`,
+`app_config.local.json`, los perfiles y la definicion de maquina; no hace falta
+rebuild para cambiar IP, perfil o reconectar.
+
+## Servicio web headless (sin Qt)
+
+El servicio `core` (perfil `web`) expone la API y la interfaz web sin HMI.
+Es **excluyente con `hmi`**: solo un proceso puede ser dueno del PLC (cerrojo
+de instancia), asi que no levantes los dos a la vez.
+
+```bash
+docker compose --profile web up -d --build core
+# http://<ip-de-la-maquina>:8080
+```
+
+Primera vez, para definir el PIN de operario (se guarda hasheado en
+`config/app_config.local.json`):
+
+```bash
+docker compose run --rm core python -m hmi.api --set-pin
+```
+
+Nota: el contenedor `hmi` **tambien** sirve la web en el puerto 8080 mientras
+esta encendido (la lleva embebida y comparte el runtime); no hace falta el
+servicio `core` en ese caso. Detalles: [`web.md`](web.md).
 
 ## Wayland nativo
 

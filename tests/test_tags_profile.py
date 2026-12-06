@@ -9,8 +9,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from hmi.logic import tags  # noqa: E402
+from hmi.logic.machine import MachineModel  # noqa: E402
 
 PROFILES_DIR = PROJECT_ROOT / "config" / "plc_profiles"
+MACHINE = MachineModel.from_json(
+    PROJECT_ROOT / "config" / "machines" / "ma1.json")
 
 
 def main() -> int:
@@ -27,7 +30,10 @@ def main() -> int:
         print("[FAIL] constantes sin perfil:", missing)
         return 1
 
-    list_tags = {tag for tag, _ in tags.SENSORS} | {tag for tag, _ in tags.OUTPUTS}
+    list_tags = {sensor.tag for sensor in MACHINE.sensors}
+    list_tags |= {output.command for output in MACHINE.outputs}
+    list_tags |= {output.feedback for output in MACHINE.outputs}
+    list_tags |= {alarm.tag for alarm in MACHINE.alarms}
     missing_lists = sorted(list_tags - known)
     if missing_lists:
         print("[FAIL] tags de listas sin perfil:", missing_lists)

@@ -9,6 +9,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from hmi.logic import presenters, tags  # noqa: E402
 from hmi.logic.encoding import split_dint  # noqa: E402
+from hmi.logic.machine import MachineModel  # noqa: E402
+
+MACHINE = MachineModel.from_json(
+    PROJECT_ROOT / "config" / "machines" / "ma1.json")
 
 
 def main() -> int:
@@ -35,12 +39,12 @@ def main() -> int:
     alambre, pinza = presenters.steps_state(data)
     assert (alambre, pinza) == (20, 30)
 
-    sensors = presenters.sensors_state(data)
+    sensors = presenters.sensors_state(data, MACHINE.sensor_items)
     by_tag = {item.tag: item for item in sensors}
     assert by_tag["S8"].on is True
     assert by_tag["S9"].on is False
 
-    outputs = presenters.outputs_state(data)
+    outputs = presenters.outputs_state(data, MACHINE.outputs)
     assert {o.tag: o.on for o in outputs}["CMD_Y1"] is True
     assert {o.tag: o.actual for o in outputs}["CMD_Y1"] is True
 

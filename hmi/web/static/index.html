@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Ma1 · Control</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">MA1 <span>Cepilladora</span></div>
+    <div class="status">
+      <span id="conn" class="pill">PLC</span>
+      <span id="mode" class="pill">—</span>
+      <span id="steps" class="pill">paso —/—</span>
+      <span id="servo" class="pill">servo —</span>
+    </div>
+  </header>
+
+  <div id="alarms" class="alarms hidden"></div>
+
+  <main>
+    <section id="control" class="card">
+      <h2>Mando</h2>
+
+      <div class="row">
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off"
+               placeholder="PIN de operario" aria-label="PIN de operario">
+        <button id="login" class="primary">Entrar</button>
+        <button id="logout">Salir</button>
+        <span id="who" class="muted">solo lectura</span>
+      </div>
+
+      <div class="row">
+        <button id="take" class="primary">TOMAR CONTROL</button>
+        <button id="release">SOLTAR</button>
+      </div>
+      <p id="lease" class="muted">Conectando…</p>
+
+      <div class="grid">
+        <button id="start" class="big start">INICIO</button>
+        <button id="stop" class="big stop">PARO</button>
+        <button id="reset">RESET</button>
+        <button id="step">PASO</button>
+      </div>
+
+      <div class="row">
+        <button id="mode-auto">AUTOMÁTICO</button>
+        <button id="mode-manual">MANUAL</button>
+        <label><input type="checkbox" id="continuous"> CONTINUO</label>
+        <label><input type="checkbox" id="debug"> DEBUG</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Servo</h2>
+      <p class="muted">Posición actual: <strong id="servo-pos">—</strong></p>
+      <div class="row">
+        <input id="delta" type="number" step="100" value="1000"
+               aria-label="Desplazamiento en pulsos">
+        <button id="move">MOVER</button>
+        <button id="servo-stop">PARAR SERVO</button>
+        <button id="servo-reset">RESET FALLO</button>
+      </div>
+      <p class="muted">El servo solo se mueve con la rutina en RESET y sin fallo.</p>
+    </section>
+
+    <section class="card">
+      <h2>Sensores</h2>
+      <div id="sensors" class="leds"></div>
+    </section>
+
+    <section class="card">
+      <h2>Actuadores</h2>
+      <p class="muted">Clic para forzar en MANUAL. El punto azul es la salida física real.</p>
+      <div id="outputs" class="leds"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

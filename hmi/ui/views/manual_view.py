@@ -5,7 +5,7 @@ Muestra el estado de los pasos de la secuencia y permite avanzar paso a paso.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QVBoxLayout,
@@ -40,7 +40,6 @@ class ManualView(QWidget):
         step_row.addWidget(self._step_pinza)
 
         self._btn_step_next = IndustrialButton("PASO SIGUIENTE", "primary", 240, 96)
-        self._btn_step_next.setCheckable(False)
         self._btn_step_next.clicked.connect(self.step_next.emit)
         step_row.addWidget(self._btn_step_next)
         step_row.addStretch()

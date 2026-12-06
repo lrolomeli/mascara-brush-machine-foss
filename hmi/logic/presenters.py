@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hmi.logic import tags
 from hmi.logic.encoding import join_dint
+from hmi.logic.machine import OutputDef
 from hmi.logic.view_models import (
     OutputItem,
     SensorItem,
@@ -26,25 +27,26 @@ def steps_state(data: dict) -> tuple[int, int]:
             int(data.get(tags.PASO_PINZA, 0)))
 
 
-def sensors_state(data: dict) -> list[SensorItem]:
+def sensors_state(data: dict,
+                  sensors: list[tuple[str, str]]) -> list[SensorItem]:
     return [
         SensorItem(tag=tag, label=label, on=bool(data.get(tag, False)))
-        for tag, label in tags.SENSORS
+        for tag, label in sensors
     ]
 
 
-def outputs_state(data: dict) -> list[OutputItem]:
-    items = []
-    for tag, label in tags.OUTPUTS:
-        actual_tag = tag[4:] if tag.startswith("CMD_") else ""
-        items.append(OutputItem(
-            tag=tag,
-            label=label,
-            on=bool(data.get(tag, False)),
-            actual=bool(data.get(actual_tag, False)) if actual_tag else False,
-            actual_tag=actual_tag,
-        ))
-    return items
+def outputs_state(data: dict,
+                  outputs: list[OutputDef]) -> list[OutputItem]:
+    return [
+        OutputItem(
+            tag=output.command,
+            label=output.label,
+            on=bool(data.get(output.command, False)),
+            actual=bool(data.get(output.feedback, False)) if output.feedback else False,
+            actual_tag=output.feedback,
+        )
+        for output in outputs
+    ]
 
 
 def servo_status(data: dict) -> ServoStatus:

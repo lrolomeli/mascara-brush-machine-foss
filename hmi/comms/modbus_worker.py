@@ -1,101 +1,136 @@
-"""Modbus Worker - Hilo de comunicacion no bloqueante.
+"""Puente Qt sobre el nucleo de comunicaciones.
 
-QThread que ejecuta el ciclo de polling Modbus TCP y emite signal Qt
-con el diccionario de datos simbolicos completo en cada ciclo.
+``ModbusWorker`` conserva la API publica historica (signals y metodos) que
+usan ``hmi.main`` y ``MainWindow``, pero ya no posee el hilo ni el
+adaptador: delega todo el trafico Modbus en ``hmi.core.MachineRuntime``.
+
+Asi la misma comunicacion sirve al HMI de Qt y al servicio web sin que
+haya nunca dos duenos del enlace con el PLC.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QThread, Signal, Slot
+from PySide6.QtCore import QObject, Signal
 
-from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile
+from hmi.comms.plc_adapter import PLCAdapter
+from hmi.core.events import (
+    EVENT_CONNECTION,
+    EVENT_DATA,
+    EVENT_ERROR,
+    EVENT_PAUSED,
+    EVENT_RAW,
+)
+from hmi.core.runtime import MachineRuntime
 
 logger = logging.getLogger(__name__)
 
 
-class ModbusWorker(QThread):
-    """Hilo dedicado a leer/escribir el PLC via Modbus TCP."""
+class ModbusWorker(QObject):
+    """Adaptador Qt del ``MachineRuntime`` (un solo hilo para todo el PLC).
+
+    Los eventos del nucleo llegan desde el hilo del actor; las signals se
+    emiten desde ahi y Qt las entrega encoladas al hilo de la interfaz.
+    """
 
     data_ready = Signal(dict)
     connection_status = Signal(bool)
     error_occurred = Signal(str)
+    raw_data_ready = Signal(object)
+    paused_changed = Signal(bool)
 
-    def __init__(self, adapter: ModbusTCPAdapter, poll_interval_ms: int = 100,
-                 reconnect_ms: int = 5000, parent=None):
+    def __init__(self, adapter: PLCAdapter | None = None, poll_interval_ms: int = 100,
+                 reconnect_ms: int = 5000, parent=None,
+                 runtime: MachineRuntime | None = None,
+                 before_write: Callable[[], None] | None = None):
         super().__init__(parent)
-        self._adapter = adapter
-        self._poll_interval_ms = poll_interval_ms
-        self._reconnect_ms = reconnect_ms
-        self._running = False
-        self._write_queue: list[tuple[str, Any]] = []
+        self._reconnect_ms = max(50, int(reconnect_ms))
+        self._before_write = before_write
+        if runtime is None:
+            if adapter is None:
+                raise TypeError("ModbusWorker necesita adapter o runtime")
+            runtime = MachineRuntime(
+                adapter,
+                poll_interval_ms=poll_interval_ms,
+                reconnect_ms=self._reconnect_ms,
+            )
+        self._runtime = runtime
+        self._runtime.subscribe(self._on_core_event)
 
     @property
-    def adapter(self) -> ModbusTCPAdapter:
-        return self._adapter
+    def runtime(self) -> MachineRuntime:
+        """Runtime compartido (el HMI y la API web usan el mismo)."""
+        return self._runtime
+
+    # ------------------------------------------------------------------
+    # Acceso al adaptador
+    # ------------------------------------------------------------------
+    @property
+    def adapter(self) -> PLCAdapter:
+        return self._runtime.adapter
 
     def is_connected(self) -> bool:
-        """API publica: evita que la UI acceda a internals del adapter."""
-        return self._adapter.is_connected()
+        """API publica: evita que la UI acceda a internals del adaptador."""
+        return self._runtime.is_connected()
 
+    # ------------------------------------------------------------------
+    # API publica (thread-safe)
+    # ------------------------------------------------------------------
     def configure(self, host: str, port: int, unit_id: int,
                   poll_interval_ms: int = 100) -> None:
-        self._adapter.set_connection(host, port, unit_id)
-        self._poll_interval_ms = poll_interval_ms
+        """Solicita cambiar la conexion; se aplica en el hilo del actor."""
+        self._runtime.configure(host, port, unit_id, poll_interval_ms)
 
     def load_new_profile(self, profile_path: str) -> None:
-        self._adapter.load_profile(profile_path)
+        """Solicita cargar otro perfil; se aplica en el hilo del actor."""
+        self._runtime.load_profile(profile_path)
 
     def enqueue_write(self, tag_name: str, value: Any) -> None:
-        self._write_queue.append((tag_name, value))
+        # El panel fisico reclama el mando antes de tocar nada, para que la
+        # web vea quien manda realmente y no haya dos operadores a la vez.
+        if self._before_write is not None:
+            try:
+                self._before_write()
+            except Exception:  # noqa: BLE001 - nunca bloquea una escritura
+                logger.exception("Error al reclamar el mando local")
+        self._runtime.write(tag_name, value)
+
+    def enqueue_raw_read(self, requests: list[dict]) -> None:
+        self._runtime.raw_read(requests)
+
+    def is_paused(self) -> bool:
+        return self._runtime.is_paused()
+
+    def set_paused(self, paused: bool) -> None:
+        self._runtime.set_paused(paused)
+
+    # ------------------------------------------------------------------
+    # Ciclo de vida (nombres estilo QThread por compatibilidad)
+    # ------------------------------------------------------------------
+    def isRunning(self) -> bool:  # noqa: N802 - API historica de QThread
+        return self._runtime.is_running()
+
+    def start(self) -> None:
+        self._runtime.start()
 
     def stop(self) -> None:
-        self._running = False
-        self.wait(3000)
+        # Margen suficiente para no cortar una reconexion en curso.
+        self._runtime.stop(timeout=max(3.0, self._reconnect_ms / 1000.0 + 1.0))
 
-    def run(self) -> None:
-        self._running = True
-        logger.info("ModbusWorker iniciado (poll=%dms)", self._poll_interval_ms)
-
-        if not self._adapter.is_connected():
-            connected = self._adapter.connect()
-            self.connection_status.emit(connected)
-            if not connected:
-                logger.warning("No se pudo conectar. Reintentando en el loop...")
-
-        while self._running:
-            if not self._adapter.is_connected():
-                connected = self._adapter.connect()
-                self.connection_status.emit(connected)
-                if not connected:
-                    self.msleep(self._reconnect_ms)
-                    continue
-
-            while self._write_queue:
-                tag_name, value = self._write_queue.pop(0)
-                try:
-                    ok = self._adapter.write_tag(tag_name, value)
-                except Exception as e:
-                    logger.error("Error escribiendo %s: %s", tag_name, e)
-                    self.error_occurred.emit(
-                        f"Tag no valido para el perfil activo: {tag_name}")
-                    continue
-                if not ok:
-                    self.error_occurred.emit(f"Error escribiendo {tag_name}")
-
-            try:
-                data = self._adapter.read_all_inputs()
-                self.data_ready.emit(data)
-            except Exception as e:
-                logger.error("Error en ciclo de lectura: %s", e)
-                self.error_occurred.emit(str(e))
-                self._adapter.disconnect()
-                self.connection_status.emit(False)
-
-            self.msleep(self._poll_interval_ms)
-
-        self._adapter.disconnect()
-        self.connection_status.emit(False)
-        logger.info("ModbusWorker detenido")
+    # ------------------------------------------------------------------
+    # Puente de eventos
+    # ------------------------------------------------------------------
+    def _on_core_event(self, event: str, payload: Any) -> None:
+        if event == EVENT_DATA:
+            self.data_ready.emit(payload)
+        elif event == EVENT_CONNECTION:
+            self.connection_status.emit(bool(payload))
+        elif event == EVENT_ERROR:
+            self.error_occurred.emit(str(payload))
+        elif event == EVENT_RAW:
+            self.raw_data_ready.emit(payload)
+        elif event == EVENT_PAUSED:
+            self.paused_changed.emit(bool(payload))

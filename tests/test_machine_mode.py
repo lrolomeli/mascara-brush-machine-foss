@@ -7,11 +7,10 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from PySide6.QtCore import QCoreApplication  # noqa: E402
-
 from hmi.logic import tags  # noqa: E402
 from hmi.logic.commands import CommandRouter  # noqa: E402
 from hmi.logic.machine_mode import MachineModeController  # noqa: E402
+from PySide6.QtCore import QCoreApplication  # noqa: E402
 
 
 def main() -> int:

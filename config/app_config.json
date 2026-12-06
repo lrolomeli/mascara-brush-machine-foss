@@ -1,4 +1,5 @@
 {
+    "machine": "ma1",
     "plc": {
         "profile": "generic_kinco",
         "ip": "192.168.0.252",
@@ -8,12 +9,28 @@
         "reconnect_ms": 5000
     },
     "polling": {
-        "interval_ms": 100,
-        "batch_reads": true
+        "interval_ms": 100
     },
     "hmi": {
         "fullscreen": true,
         "screen_width": 1920,
         "screen_height": 1080
+    },
+    "web": {
+        "enabled": true,
+        "bind": "0.0.0.0",
+        "port": 8080
+    },
+    "control": {
+        "remote_start_enabled": false,
+        "servo_max_delta": 20000,
+        "servo_max_speed": 400,
+        "lease_timeout_s": 10,
+        "lease_request_timeout_s": 30
+    },
+    "auth": {
+        "session_hours": 12,
+        "max_attempts": 5,
+        "lockout_seconds": 300
     }
 }

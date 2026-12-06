@@ -315,8 +315,8 @@ dREV | retorno | ratio | estado` fila a fila; `CANCELAR` detiene y hace `STOP`.
 
 ## 12. Restaurar la configuracion
 
-- `config/app_config.json` se ajusto a `192.168.0.252` para esta prueba; al
-  terminar, restaurar el backup `config/app_config.json.pre_plc_test.bak` si se
-  desea volver al valor anterior.
+- La IP/puerto se guardan en `config/app_config.local.json`, no en la
+  plantilla versionada. Para volver a la configuracion anterior, edita el local
+  o borralo.
 - El perfil `test_kinco.json` es **solo para pruebas**; en produccion usar
   `generic_kinco`.

@@ -63,53 +63,6 @@ SERVO_TIME = "SERVO_TIME"
 SERVO_DIRC = "SERVO_DIRC"
 SERVO_MODE = "SERVO_MODE"
 
-# --- Listas de E/S con etiqueta para las vistas ---
-SENSORS = [
-    ("S8", "FALTA CERDA"),
-    ("S9", "ORIENTADOR LISTO"),
-    ("S10", "CAMINO LIBRE RASURADORA"),
-    ("S11", "RASURADORA BAJANDO"),
-    ("S12", "TIJERA ARRIBA LISTO"),
-    ("S13", "CEPILLO CORTADO FIN DE CICLO"),
-    ("S14", "PINZA ABAJO"),
-    ("S15", "CENTRADO DE PINZA"),
-    ("S16", "PINZA ARRIBA"),
-    ("S17", "PINZA ADELANTE"),
-    ("S18", "ENTRA CIZALLA"),
-    ("S19", "REGRESA CUCHILLA DOBLADORA"),
-    ("S20", "ALAMBRE EN POS. FINAL LENGÜETA"),
-    ("S21", "PEINE CARGADO DE NYLON"),
-    ("S22", "ALAMBRE EN POS. INICIAL LENGÜETA"),
-    ("S23", "PRESION NEUMATICA DE MAQUINA"),
-]
-
-OUTPUTS = [
-    ("CMD_Y1", "Y1 Orientadores"),
-    ("CMD_Y3", "Y3 Chucks"),
-    ("CMD_Y5", "Y5 Sale Pinza"),
-    ("CMD_Y6", "Y6 Sube Pinza"),
-    ("CMD_Y7", "Y7 Sube Tijera"),
-    ("CMD_Y8", "Y8 Cierra Tijera"),
-    ("CMD_Y9", "Y9 Pinza"),
-    ("CMD_Y10", "Y10 Abre Pinza"),
-    ("CMD_Y11", "Y11 Orienta"),
-    ("CMD_Y12", "Y12 Cachador"),
-    ("CMD_Y14", "Y14 Baja Pinza"),
-    ("CMD_Y15", "Y15 P/Dobladora"),
-    ("CMD_Y16", "Y16 Lengueta"),
-    ("CMD_Y17", "Y17 Cizalla"),
-    ("CMD_Y18", "Y18 Empuja Alambre"),
-    ("CMD_Y24", "Y24 Cachador"),
-    ("CMD_Y25", "Y25 Cachador Atras"),
-    ("CMD_M1", "M1 Retorcido"),
-    ("CMD_M2", "M2 Rasurado"),
-    ("CMD_M3", "M3 Aspirado"),
-]
-
-# Alarmas por defecto (tag, nombre visible)
-ALARMS = [
-    (H3, "Falta Nylon Alarma"),
-    (H8, "Alarma Presion Baja"),
-    (SERVO_FAULT, "Fallo Servomotor"),
-    (STEP_TIMEOUT, "Timeout de Paso"),
-]
+# Las listas de sensores/salidas/alarmas visibles viven en
+# ``config/machines/<maquina>.json`` para no obligar a tocar codigo al
+# cambiar la composicion de la maquina.

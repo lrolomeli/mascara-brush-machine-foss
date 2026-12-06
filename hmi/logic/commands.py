@@ -7,7 +7,7 @@ las traduce a escrituras y las delega en un callable (`write`).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from hmi.logic import tags
@@ -17,8 +17,10 @@ from hmi.logic.encoding import split_dint
 class CommandRouter:
     """Traduce acciones de UI a escrituras de tags."""
 
-    def __init__(self, write: Callable[[str, Any], None]):
+    def __init__(self, write: Callable[[str, Any], None],
+                 output_tags: Iterable[str] = ()):
         self._write = write
+        self._output_tags = list(output_tags)
 
     # --- Maquina ---
     def start(self) -> None:
@@ -55,7 +57,7 @@ class CommandRouter:
 
     def clear_outputs(self) -> None:
         """Apaga todos los CMD_* de las salidas de maquina."""
-        for tag, _ in tags.OUTPUTS:
+        for tag in self._output_tags:
             self._write(tag, False)
 
     # --- Servo (control general) ---

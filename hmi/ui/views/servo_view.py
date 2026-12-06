@@ -133,7 +133,6 @@ class ServoView(QWidget):
         buttons_row.setSpacing(40)
 
         self._btn_jog_rev = IndustrialButton("<<< JOG", "stop", 200, 96)
-        self._btn_jog_rev.setCheckable(False)
         self._btn_jog_rev.pressed.connect(lambda: self.jog_rev.emit(True))
         self._btn_jog_rev.released.connect(lambda: self.jog_rev.emit(False))
         buttons_row.addWidget(self._btn_jog_rev)
@@ -141,7 +140,6 @@ class ServoView(QWidget):
         buttons_row.addStretch()
 
         self._btn_jog_fwd = IndustrialButton("JOG >>>", "start", 200, 96)
-        self._btn_jog_fwd.setCheckable(False)
         self._btn_jog_fwd.pressed.connect(lambda: self.jog_fwd.emit(True))
         self._btn_jog_fwd.released.connect(lambda: self.jog_fwd.emit(False))
         buttons_row.addWidget(self._btn_jog_fwd)

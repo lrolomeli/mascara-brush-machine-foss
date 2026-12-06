@@ -1,42 +1,38 @@
-"""Tema visual unico del HMI.
-
-Tokens de color y una hoja de estilos global. Los widgets solo declaran
-propiedades semanticas (`variant`, `role`, `state`, `active`) y este modulo
-decide como se ven.
-"""
+"""Hoja de estilos global y helpers de repolish."""
 
 from __future__ import annotations
 
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QWidget
 
-BG = "#0b0f14"
-SURFACE = "#11161d"
-SURFACE_ALT = "#171e27"
-SURFACE_HOVER = "#1e2733"
-BORDER = "#222b36"
-BORDER_STRONG = "#2f3a48"
-TEXT = "#e6edf3"
-MUTED = "#8b98a8"
-DISABLED = "#55616f"
-
-ACCENT = "#4c8dff"
-ACCENT_HOVER = "#6ba1ff"
-ACCENT_PRESSED = "#3a78e0"
-ACCENT_SOFT = "#16243d"
-
-SUCCESS = "#22c55e"
-SUCCESS_SOFT = "#12251a"
-WARNING = "#f59e0b"
-WARNING_SOFT = "#2a2110"
-DANGER = "#ef4444"
-DANGER_STRONG = "#dc2626"
-DANGER_PRESSED = "#b91c1c"
-DANGER_SOFT = "#2a1416"
-
-FONT_FAMILY = "'Inter', 'Noto Sans', 'Segoe UI', sans-serif"
-MONO_FAMILY = "'JetBrains Mono', 'Consolas', monospace"
-
+from hmi.ui.theme.tokens import (
+    ACCENT,
+    ACCENT_HOVER,
+    ACCENT_PRESSED,
+    ACCENT_SOFT,
+    BG,
+    BORDER,
+    BORDER_STRONG,
+    DANGER,
+    DANGER_PRESSED,
+    DANGER_SOFT,
+    DANGER_STRONG,
+    DISABLED,
+    FONT_FAMILY,
+    MONO_FAMILY,
+    MUTED,
+    SUCCESS,
+    SUCCESS_SOFT,
+    SURFACE,
+    SURFACE_ALT,
+    SURFACE_HOVER,
+    TEXT,
+    WARNING,
+    WARNING_PRESSED,
+    WARNING_SOFT,
+    WARNING_STRONG,
+    WHITE,
+)
 
 APP_QSS = f"""
 * {{
@@ -201,7 +197,7 @@ QPushButton:disabled {{
 
 QPushButton[variant="primary"] {{
     background-color: {ACCENT};
-    color: #ffffff;
+    color: {WHITE};
     border: 1px solid {ACCENT};
     border-radius: 10px;
     padding: 0 20px;
@@ -227,7 +223,7 @@ QPushButton[variant="primary"]:disabled {{
 
 QPushButton[variant="danger"] {{
     background-color: {DANGER_STRONG};
-    color: #ffffff;
+    color: {WHITE};
     border: 1px solid {DANGER_STRONG};
     border-radius: 10px;
     padding: 0 20px;
@@ -252,9 +248,9 @@ QPushButton[variant="danger"]:disabled {{
 }}
 
 QPushButton[variant="warning"] {{
-    background-color: #b45309;
-    color: #ffffff;
-    border: 1px solid #b45309;
+    background-color: {WARNING_STRONG};
+    color: {WHITE};
+    border: 1px solid {WARNING_STRONG};
     border-radius: 10px;
     padding: 0 20px;
 }}
@@ -263,8 +259,8 @@ QPushButton[variant="warning"]:hover {{
     border-color: {WARNING};
 }}
 QPushButton[variant="warning"]:pressed {{
-    background-color: #92400e;
-    border-color: #92400e;
+    background-color: {WARNING_PRESSED};
+    border-color: {WARNING_PRESSED};
 }}
 
 QPushButton[variant="secondary"] {{
@@ -430,7 +426,7 @@ QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit {{
     padding: 8px 12px;
     min-height: 28px;
     selection-background-color: {ACCENT};
-    selection-color: #ffffff;
+    selection-color: {WHITE};
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
 QDoubleSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
@@ -564,3 +560,4 @@ def apply_theme(app: QApplication) -> None:
     app.setStyle("Fusion")
     app.setFont(QFont("Inter", 10))
     app.setStyleSheet(APP_QSS)
+

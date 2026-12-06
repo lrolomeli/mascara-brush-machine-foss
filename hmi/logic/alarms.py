@@ -7,8 +7,6 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from hmi.logic import tags
-
 
 def _default_clock() -> str:
     return datetime.now().strftime("%H:%M:%S")
@@ -22,7 +20,7 @@ class AlarmController(QObject):
     def __init__(self, definitions: list[tuple[str, str]] | None = None,
                  clock: Callable[[], str] = _default_clock, parent=None):
         super().__init__(parent)
-        self._definitions = definitions if definitions is not None else tags.ALARMS
+        self._definitions = list(definitions or [])
         self._clock = clock
         self._since: dict[str, str] = {}
         self._signature: tuple[str, ...] | None = None
@@ -44,3 +42,7 @@ class AlarmController(QObject):
         alarms = [{"name": name, "timestamp": self._since[name]}
                   for name in active]
         self.alarms_changed.emit(alarms)
+
+    def dismiss(self) -> None:
+        """Oculta el estado actual; el proximo poll reemite si sigue activo."""
+        self._signature = None

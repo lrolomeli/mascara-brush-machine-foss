@@ -11,4 +11,4 @@ Fuente original en **Structured Text** de la secuencia de 2 ramas:
 - **Uso:** solo como referencia de diseno. El proyecto ya no mantiene ST; la
   version actual es IL en [`../../ma1_main.il`](../../ma1_main.il) y el
   completo de referencia en
-  [`../ma1_completo/ma1_main_completo.il`](../ma1_completo/ma1_main_completo.il).
+  [`../../referencia/ma1_completo/ma1_main_completo.il`](../../referencia/ma1_completo/ma1_main_completo.il).

@@ -54,13 +54,13 @@ class OutputsDebugView(QWidget):
             vt = ValveToggle(idx + 1)
             vt.set_button_text(tag)
             vt.set_label_text(label)
-            vt.toggled_signal.connect(self._on_toggled)
+            vt.toggled_signal.connect(
+                lambda _index, state, tag=tag: self._on_toggled(tag, state))
             self._toggle_widgets[tag] = vt
             grid.addWidget(vt, idx // COLS, idx % COLS)
         outl.addLayout(grid)
 
         self._btn_clear = IndustrialButton("APAGAR SALIDAS", "stop", 260, 64)
-        self._btn_clear.setCheckable(False)
         self._btn_clear.clicked.connect(self.clear_outputs_requested.emit)
         outl.addWidget(self._btn_clear, alignment=Qt.AlignmentFlag.AlignHCenter)
 
@@ -69,8 +69,7 @@ class OutputsDebugView(QWidget):
         root.addStretch()
         self._warning_label.hide()
 
-    def _on_toggled(self, index: int, state: bool) -> None:
-        tag = list(self._toggle_widgets.keys())[index - 1]
+    def _on_toggled(self, tag: str, state: bool) -> None:
         self._hold_until = time.monotonic() + 0.35
         self.output_command.emit(tag, state)
 

@@ -1,6 +1,6 @@
 # HMI Industrial — Máquina Ma1 (Cepilladora / Brush Mask)
 
-> **Para agentes de desarrollo (vibe coding):** lee primero [`VCG.md`](VCG.md) —
+> **Para agentes de desarrollo (vibe coding):** lee primero [`AGENTS.md`](AGENTS.md) —
 > contiene la guía del proyecto con qué archivo modificar según la tarea.
 
 HMI industrial **PLC-agnóstico** (Python + PySide6 + pymodbus) para la reprogramación
@@ -20,13 +20,19 @@ independiente que se puede controlar en cualquier momento.
 - **HMI PLC-agnóstico**: perfiles de direccionamiento cargados desde JSON.
   Perfil actual: `generic_kinco` (Kinco K5s / **K615S 16DT**).
 - **Comunicación Modbus TCP** con polling configurable (100 ms por defecto),
-  reconexión automática y worker en hilo (`QThread`).
-- **6 pestañas de operación** (ver [Interfaz](#interfaz-hmi)).
+  reconexión automática y **un único dueño del enlace** (núcleo sin Qt).
+- **7 pestañas de operación** en el HMI Qt (ver [Interfaz](#interfaz-hmi)).
+- **Interfaz web y API REST/WebSocket** para móvil/tablet: lectura libre, mando
+  con PIN y un solo operador. Ver [`docs/web.md`](docs/web.md).
+- **Núcleo headless** (`python -m hmi.core`) y servicio web sin Qt
+  (`./run_web.sh`) para controlar la máquina con el HMI apagado.
 - **Fuerza manual individual** de cada salida física (~20 salidas) con panel de
   sensores en vivo para depuración. Muestra comando + LED **REAL** (`Y*`/`M*`),
   botón **APAGAR SALIDAS** y, en manual, permite forzar aunque haya alarma
   (solo el E-stop bloquea).
 - **Alarmas dinámicas** con timestamp en barra superior central.
+- **Lector de diagnóstico Modbus** integrado (VW/VD/Q/I) con presets, AUTO y
+  pausa del polling; solo lectura.
 - **Selector de modo** MANUAL/AUTOMATIC en panel de controles.
 - **Programa IL por etapas** en `plc/ma1_main.il`; programa completo de
   referencia en `plc/referencia/ma1_completo/ma1_main_completo.il` y flujo en
@@ -39,15 +45,19 @@ independiente que se puede controlar en cualquier momento.
 
 ```
 ┌────────────────────────────  HMI (Python/Qt)  ────────────────────────────┐
-│  hmi/main.py        → entrada, carga config, arranca QApplication          │
-│  hmi/ui/main_window.py → ventana principal + AlarmBar + pestañas            │
-│  hmi/logic/*        → tags, commands, presenters, controladores              │
+│  hmi/main.py        → entrada, valida maquina+perfil, arranca QApplication  │
+│  hmi/ui/main_window.py → shell delgado + composicion de controladores      │
+│  hmi/ui/registry.py → registro de pestanas (TabSpec + fabricas de vistas)   │
+│  hmi/logic/*        → tags, machine, commands, presenters, controladores     │
 │  hmi/ui/views/*     → ManualView, ServoView, OutputsDebugView,             │
-│                       SensorsView, ServoTestView, SettingsView               │
-│  hmi/ui/widgets.py  → ModeToggle, ValveToggle, IndustrialButton,            │
-│                       ServoPositionDisplay, AlarmCard, SimpleLED             │
-│  hmi/comms/plc_adapter.py → capa Modbus TCP + PLCProfile (lee perfil JSON) │
-│  hmi/comms/modbus_worker.py → hilo de polling y cola de lecturas/escritas   │
+│                       SensorsView, ServoTestView, DiagnosticsView,           │
+│                       SettingsView                                           │
+│  hmi/ui/widgets/    → LEDs, botones, toggles, frames y displays             │
+│  hmi/ui/controls_panel.py / navigation.py / alarm_bar.py → shell            │
+│  hmi/core/          → núcleo sin Qt: actor Modbus, estado, lease, servicio   │
+│  hmi/api/ + hmi/web/ → API REST/WebSocket e interfaz web (sin build)        │
+│  hmi/comms/plc_adapter/ → perfiles + capa Modbus TCP                        │
+│  hmi/comms/modbus_worker.py → puente Qt sobre el núcleo                     │
 └────────────────────────────────────────────────────────────────────────────┘
                                   │  Modbus TCP
 ┌─────────────────────────────────▼──────────────────────────────────────────┐
@@ -77,8 +87,14 @@ independiente que se puede controlar en cualquier momento.
 
 ```
 PySide6 >= 6.6
-pymodbus >= 3.6
+pymodbus >= 3.10
+fastapi >= 0.115
+uvicorn >= 0.30
 ```
+
+> `pymodbus>=3.10` es necesario porque el codigo usa `device_id=` (antes
+> `slave=`). Para desarrollo: `pip install -r requirements-dev.txt` (incluye
+> pytest y ruff).
 
 ---
 
@@ -88,6 +104,8 @@ pymodbus >= 3.6
 
 `install.sh` detecta la distribución (Debian/Ubuntu, Fedora/RHEL, Arch),
 instala las dependencias del sistema, crea `.venv` y verifica la instalación.
+Al final ofrece configurar la **IP fija de la HMI y del PLC** (ver
+[`docs/instalacion_linux.md`](docs/instalacion_linux.md#red-del-plc-maquina-nueva)).
 
 ```bash
 git clone git@github.com:lrolomeli/mascara-brush-machine-foss.git
@@ -144,12 +162,37 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 ./run_hmi.sh
 ```
 
-> Al arrancar, el HMI carga el perfil de `config/app_config.json` (`plc.profile`,
-> por defecto `generic_kinco`) y **conecta automáticamente** a la IP/puerto
-> configurados. Si el PLC no responde, reintenta cada `plc.reconnect_ms`.
-> Puedes cambiar de perfil en **Configuración**; se guarda en `app_config.json`.
+> Al arrancar, el HMI carga la maquina de `config/machines/ma1.json`, valida
+> sus tags contra `config/plc_profiles/generic_kinco.json` y **conecta
+> automáticamente** a la IP/puerto configurados. Si el PLC no responde,
+> reintenta cada `plc.reconnect_ms`.
+> Puedes cambiar de perfil en **Configuración**; se guarda en
+> `config/app_config.local.json` (nunca en el fichero versionado).
 > Para probar contra el simulador, cambia la IP/puerto a `127.0.0.1:5020` y pulsa
-> **GUARDAR Y RECONECTAR** (o edita el JSON).
+> **GUARDAR Y RECONECTAR**.
+
+### 3. Interfaz web (sin Qt)
+
+La web funciona de dos formas, y **nunca las dos a la vez**: un cerrojo de
+instancia impide que dos procesos sean dueños del PLC.
+
+- **Con el HMI encendido**: el propio HMI expone la API web en un hilo.
+  Móvil y panel comparten estado y enlace Modbus.
+- **Con el HMI apagado**: `./run_web.sh` arranca un servicio headless con la
+  API y la web.
+
+```bash
+# Primera vez: definir el PIN de operario (se guarda hasheado en el local)
+.venv/bin/python -m hmi.api --set-pin
+
+./run_web.sh              # http://<ip-de-la-maquina>:8080
+```
+
+La lectura es libre en la LAN. Para mandar hace falta el PIN y **tomar el
+control**: solo hay un operador a la vez; el resto ve la máquina en solo
+lectura. El arranque de ciclo desde web está **desactivado por defecto**
+(`control.remote_start_enabled`). Detalles, API y seguridad:
+[`docs/web.md`](docs/web.md).
 
 ---
 
@@ -181,6 +224,7 @@ simulador: `e` (E-Stop), `h3`/`h8` (toggle alarmas), `s` (estado), `q` (salir).
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
 | **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
 | **Test Servo**       | Prueba de servo (pulsos/dir/enable): Parámetros, Control (estado, comandos, RESET ESTADO) y Barrido. |
+| **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
 
 ### Panel de Controles (lado derecho)
@@ -242,7 +286,11 @@ Perfiles incluidos:
 
 Selecciona el perfil activo en la pestaña Configuración. El valor por defecto es
 `generic_kinco` (`plc.profile` en `config/app_config.json`); al arrancar el HMI
-conecta automáticamente.
+valida la maquina y el perfil y conecta automáticamente.
+
+La composicion de la maquina (sensores, salidas, alarmas, pestañas y presets de
+diagnostico) vive en `config/machines/ma1.json`. Añadir o quitar elementos de
+esas listas no requiere tocar Python.
 
 ---
 
@@ -295,6 +343,9 @@ por Modbus TCP en el K615S.
 ## Test
 
 ```bash
+# Bateria offline completa (pytest + scripts; excluye hardware)
+./tests/run_all.sh
+
 # Levanta un simulador interno y valida escritura/lectura del adapter
 .venv/bin/python tests/test_adapter.py
 
@@ -326,25 +377,24 @@ Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_pl
 
 ---
 
-## Estado del Proyecto (Septiembre 2026)
+## Estado del Proyecto (Diciembre 2026)
 
 ### Completado
-- [x] Interfaz HMI con tema oscuro industrial
-- [x] Comunicación Modbus TCP con polling
-- [x] Vista de Sensores con LEDs y nombres completos
-- [x] Vista de Actuadores con toggles para forzar salidas
-- [x] Vista Depuracion por pasos (Paso Alambre, Paso Pinza, botón PASO SIGUIENTE)
-- [x] AlarmBar dinámica con timestamps y botón limpiar
-- [x] ModeToggle MANUAL/AUTOMATIC con lógica de visibilidad
-- [x] Panel de controles con RESET, PARO (rojo), INICIO, CONTINUO, DEBUG
-- [x] Conexión desconexión visual en sidebar
-- [x] Perfil generic_kinco con mapeo completo de tags
+- [x] Interfaz HMI Qt con tema oscuro industrial (7 pestañas)
+- [x] Comunicación Modbus TCP con polling, reconexión y cerrojo de instancia
+- [x] Sensores, Actuadores (comando + LED real), Depuración por pasos, Servo,
+      Test Servo y Diagnóstico
+- [x] AlarmBar dinámica con timestamps
+- [x] Modelo de máquina JSON (`config/machines/ma1.json`) validado contra el perfil
+- [x] Núcleo sin Qt: runtime, estado, lease y servicio de mando
+- [x] API REST/WebSocket + interfaz web con PIN y mando único
+- [x] Simulador Modbus TCP y batería offline/CI
 
 ### En Progreso
 - [ ] Pruebas de integración con PLC físico
-- [ ] Ajuste fino de tiempos de polling
+- [ ] Recolección de datos (SQLite) para análisis posterior
 
 ### Pendiente
-- [ ] Vista Servo (reservada para future implementation)
-- [ ] Validación de seguridad E-Stop en HMI
-- [ ] Historial de alarmas (persistencia)
+- [ ] TLS para la web en WiFi
+- [ ] Diagnóstico y Configuración en la interfaz web
+- [ ] Historial de alarmas persistente
