@@ -49,7 +49,8 @@ def _crear_servicio(config: dict, runtime, machine):
             remote_start_enabled=bool(
                 control.get("remote_start_enabled", False)),
             servo_max_delta=int(control.get("servo_max_delta", 20000)),
-            servo_max_speed=int(control.get("servo_max_speed", 400)),
+            servo_min_speed=int(control.get("servo_min_speed", 5000)),
+            servo_max_speed=int(control.get("servo_max_speed", 30000)),
         ),
     )
     service.bind()
@@ -165,6 +166,7 @@ def main() -> int:
     from hmi.comms.plc_adapter import ModbusTCPAdapter
     from hmi.core.instance_lock import InstanceLock
     from hmi.core.runtime import MachineRuntime
+    from hmi.logic.tags import CRITICAL_TAGS
 
     lock = InstanceLock()
     if not lock.acquire():
@@ -193,8 +195,12 @@ def main() -> int:
 
         runtime = MachineRuntime(
             adapter,
-            poll_interval_ms=poll_cfg.get("interval_ms", 100),
+            poll_interval_ms=poll_cfg.get("interval_ms", 250),
             reconnect_ms=plc_cfg.get("reconnect_ms", 5000),
+            display_interval_ms=poll_cfg.get("display_ms", 1000),
+            critical_tags=list(CRITICAL_TAGS),
+            display_tags=[nombre for nombre in profile.tags
+                          if nombre not in set(CRITICAL_TAGS)],
         )
         service = _crear_servicio(config, runtime, machine)
         worker = ModbusWorker(runtime=runtime,

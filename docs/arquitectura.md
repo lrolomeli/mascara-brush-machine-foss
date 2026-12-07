@@ -51,6 +51,11 @@ Vista Qt --senal--> CommandRouter --> MachineRuntime.write
 
 - `ModbusActor` es el unico que toca el adaptador; escrituras, lecturas
   crudas, cambios de conexion y de perfil se encolan y se aplican en su hilo.
+- El actor lee en **dos grupos** y fusiona antes de publicar: **critico**
+  (`polling.interval_ms`, 250 ms: alarmas, estado, pasos y servo) y
+  **visualizacion** (`polling.display_ms`, 1 s: sensores, salidas y feedback).
+  Las lecturas parciales se mezclan con el ultimo diccionario completo para que
+  las vistas nunca pierdan valores.
 - `MachineState` convierte el dict crudo de tags en estado interpretado
   (modo, pasos, sensores, salidas, servo, alarmas) sin Qt.
 - `MachineService` valida el mando en servidor (lease + reglas de modo,

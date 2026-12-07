@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Ejecuta la bateria de pruebas offline (sin PLC fisico).
 #
-# Las pruebas de hardware viven en tests/test_io_hardware.py,
-# tests/test_servo_hardware.py y tests/test_servo_sweep.py y se excluyen.
+# Las pruebas de hardware viven en tests/test_io_hardware.py y
+# tests/test_servo_hardware.py y se excluyen.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -27,7 +27,6 @@ for test in \
     test_io_map_consistency \
     test_machine_mode \
     test_presenters \
-    test_servo_sweep_controller \
     test_sim_server \
     test_tags_profile \
     test_worker_raw

@@ -7,5 +7,4 @@ from __future__ import annotations
 collect_ignore = [
     "test_io_hardware.py",
     "test_servo_hardware.py",
-    "test_servo_sweep.py",
 ]

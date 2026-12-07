@@ -41,6 +41,8 @@ def main() -> int:
     cmd.servo_reset_fault()
     cmd.servo_reset_state()
     cmd.apply_servo_params(500, 200, 10000, 4000, 1, 1)
+    cmd.set_servo_maxf(12000)
+    cmd.apply_servo_extra(600, 250, 0, 0)
 
     def has(tag: str, value: object) -> bool:
         return (tag, value) in writes
@@ -65,6 +67,10 @@ def main() -> int:
     assert has(tags.SERVO_MAXF_LO, 10000 & 0xFFFF)
     assert has(tags.SERVO_MAXF_HI, (10000 >> 16) & 0xFFFF)
     assert has(tags.SERVO_DIRC, 1) and has(tags.SERVO_MODE, 1)
+    assert has(tags.SERVO_MAXF_LO, 12000 & 0xFFFF)
+    assert has(tags.SERVO_MAXF_HI, (12000 >> 16) & 0xFFFF)
+    assert has(tags.SERVO_MINF, 600) and has(tags.SERVO_TIME, 250)
+    assert has(tags.SERVO_DIRC, 0) and has(tags.SERVO_MODE, 0)
     assert has(first_output, True)
     for tag in MACHINE.output_commands:
         assert has(tag, False), f"clear_outputs no escribio {tag}=False"

@@ -72,6 +72,13 @@ def main() -> int:
     assert data["S8"] is False
     print(f"[OK] read_all_inputs: {len(data)} tags")
 
+    subset = ad.read_tags(["S8", "CMD_START", "SERVO_STATUS", "NO_EXISTE"])
+    assert subset["CMD_START"] == 1
+    assert subset["S8"] is False
+    assert subset["SERVO_STATUS"] == 0
+    assert "NO_EXISTE" not in subset
+    print("[OK] read_tags por tipo")
+
     ad.disconnect()
     print("TEST PASADO CORRECTAMENTE")
     return 0

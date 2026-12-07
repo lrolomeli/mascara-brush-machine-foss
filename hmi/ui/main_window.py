@@ -24,7 +24,6 @@ from hmi.logic.alarms import AlarmController
 from hmi.logic.commands import CommandRouter
 from hmi.logic.machine import MachineModel
 from hmi.logic.machine_mode import MachineModeController
-from hmi.logic.servo_sweep import ServoSweepController
 from hmi.ui.alarm_bar import AlarmBar
 from hmi.ui.controls_panel import ControlsPanel
 from hmi.ui.navigation import NavigationSidebar
@@ -49,7 +48,6 @@ class MainWindow(QMainWindow):
                                        self._machine.output_commands)
         self._mode_ctrl = MachineModeController(self._commands)
         self._alarm_ctrl = AlarmController(self._machine.alarm_items)
-        self._sweep_ctrl = ServoSweepController(self._commands)
         self._ip = ip
         self._port = port
         self._profile_name = profile_name
@@ -197,12 +195,8 @@ class MainWindow(QMainWindow):
         view.stop_requested.connect(self._commands.servo_stop)
         view.reset_state_requested.connect(self._commands.servo_reset_state)
         view.jog_requested.connect(self._commands.servo_jog_test)
-        view.apply_params_requested.connect(self._commands.apply_servo_params)
-        view.sweep_start_requested.connect(self._sweep_ctrl.start)
-        view.sweep_cancel_requested.connect(self._sweep_ctrl.cancel)
-        self._sweep_ctrl.status_changed.connect(view.set_sweep_status)
-        self._sweep_ctrl.row_recorded.connect(view.add_sweep_row)
-        self._sweep_ctrl.running_changed.connect(view.set_sweep_running)
+        view.speed_apply_requested.connect(self._commands.set_servo_maxf)
+        view.advanced_params_requested.connect(self._commands.apply_servo_extra)
 
     # ------------------------------------------------------------------
     # Slots
@@ -229,7 +223,6 @@ class MainWindow(QMainWindow):
         servo_test = presenters.servo_test_status(data)
         if self._servo_test_view is not None:
             self._servo_test_view.render(servo_test)
-        self._sweep_ctrl.update_position(servo_test.position)
         if self._sensors_view is not None:
             self._sensors_view.render(
                 presenters.sensors_state(data, self._machine.sensor_items))

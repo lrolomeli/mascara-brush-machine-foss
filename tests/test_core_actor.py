@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -136,3 +137,79 @@ def test_stop_sin_arrancar_resuelve_peticiones_pendientes():
 
     with pytest.raises(RuntimeError):
         future.result(timeout=1)
+
+
+class SplitAdapter:
+    """Adaptador que registra lecturas por grupo."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._connected = False
+        self.calls: list[tuple[str, ...]] = []
+
+    def connect(self) -> bool:
+        self._connected = True
+        return True
+
+    def disconnect(self) -> None:
+        self._connected = False
+
+    def is_connected(self) -> bool:
+        return self._connected
+
+    def read_tags(self, names: list[str]) -> dict:
+        with self._lock:
+            self.calls.append(tuple(names))
+        return {name: 1 for name in names}
+
+    def read_all_inputs(self) -> dict:
+        with self._lock:
+            self.calls.append(("ALL",))
+        return {"ALL": 1}
+
+    def write_tag(self, name: str, value: object) -> bool:
+        return True
+
+    def read_raw(self, area: str, address: int, count: int = 1) -> list:
+        return [0] * count
+
+    def set_connection(self, host: str, port: int, unit_id: int) -> None:
+        pass
+
+    def load_profile(self, path) -> None:
+        pass
+
+
+def test_polling_separado_fusiona_critico_y_visualizacion():
+    adapter = SplitAdapter()
+    recorder = Recorder()
+    bus = EventBus()
+    bus.subscribe(recorder)
+    critico = ["H8", "VW120"]
+    visual = ["S8", "Y1"]
+
+    act = ModbusActor(
+        adapter, poll_interval_ms=20, reconnect_ms=50, bus=bus,
+        display_interval_ms=200,
+        critical_tags=critico,
+        display_tags=visual,
+    )
+    act.start()
+    try:
+        assert wait_until(
+            lambda: any("H8" in datos and "S8" in datos
+                        for datos in recorder.of(EVENT_DATA)),
+            timeout=2.0,
+        )
+        assert act.snapshot()["H8"] == 1
+        assert act.snapshot()["S8"] == 1
+
+        def cuenta(grupo: tuple[str, ...]) -> int:
+            return sum(1 for llamada in adapter.calls if llamada == grupo)
+
+        assert wait_until(lambda: cuenta(tuple(critico)) >= 4, timeout=2.0)
+        assert cuenta(tuple(critico)) > cuenta(tuple(visual))
+        # La primera lectura es completa para no pintar valores a cero.
+        assert adapter.calls.count(("ALL",)) == 1
+    finally:
+        act.stop()

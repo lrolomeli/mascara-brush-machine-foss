@@ -28,7 +28,6 @@ hmi/logic/ ................ Dominio y mapeo
    presenters.py    dict crudo -> view models
    machine_mode.py  MachineModeController
    alarms.py        AlarmController
-   servo_sweep.py   ServoSweepController
    encoding.py      join_dint / split_dint
         │
         ▼
@@ -67,13 +66,12 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/presenters.py` | Funciones puras `dict -> view model`. | Al agregar/renombrar tags de lectura. |
 | `hmi/logic/machine_mode.py` | Modo MANUAL/AUTOMATIC, hold y gating de DEBUG. | Logica de modo. |
 | `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
-| `hmi/logic/servo_sweep.py` | Maquina de estados del barrido de frecuencia. | Logica del barrido. |
-| `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `SweepRow`, `MachineMode`. | Al cambiar el estado que consume una vista. |
+| `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
 | `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
 | `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
 | `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, `render(ServoStatus)` (233). |
-| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable + barrido). | 3 secciones; emite intenciones y `render(ServoTestStatus)` (383); `add_sweep_row`. |
+| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable). | 2 secciones; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
 | `config/machines/ma1.json` | Composicion visible de la maquina. | Sensores, salidas, alarmas, pestañas, capacidades y presets. |

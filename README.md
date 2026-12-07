@@ -19,8 +19,9 @@ independiente que se puede controlar en cualquier momento.
 
 - **HMI PLC-agnóstico**: perfiles de direccionamiento cargados desde JSON.
   Perfil actual: `generic_kinco` (Kinco K5s / **K615S 16DT**).
-- **Comunicación Modbus TCP** con polling configurable (100 ms por defecto),
-  reconexión automática y **un único dueño del enlace** (núcleo sin Qt).
+- **Comunicación Modbus TCP** con polling en dos ritmos (250 ms para alarmas,
+  estado y servo; 1 s para sensores y salidas), reconexión automática y
+  **un único dueño del enlace** (núcleo sin Qt).
 - **7 pestañas de operación** en el HMI Qt (ver [Interfaz](#interfaz-hmi)).
 - **Interfaz web y API REST/WebSocket** para móvil/tablet: lectura libre, mando
   con PIN y un solo operador. Ver [`docs/web.md`](docs/web.md).
@@ -77,7 +78,8 @@ independiente que se puede controlar en cualquier momento.
 1. El HMI referencia **nombres simbólicos** (`CMD_Y3`, `Paso_Pinza`, `S8`, …).
 2. El archivo de perfil (`config/plc_profiles/*.json`) define la **dirección física**
    Modbus de cada nombre.
-3. El `ModbusWorker` hace polling de las entradas y encola las escrituras.
+3. El `ModbusWorker` hace polling en dos grupos: crítico (alarmas, estado y
+   servo) y visualización (sensores y salidas), y encola las escrituras.
 4. El PLC calcula cada salida como un multiplexor `SEL(MANUAL, Auto_Yn, CMD_Yn)`:
    automático (secuencia) o forzado manual (desde el HMI).
 
@@ -229,7 +231,7 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 | **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
 | **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
-| **Test Servo**       | Prueba de servo (pulsos/dir/enable): Parámetros, Control (estado, comandos, RESET ESTADO) y Barrido. |
+| **Test Servo**       | Control (ENABLE/STOP/RESET), movimiento relativo por pulsos (±1000, dirección), velocidad MAXF 5000–30000 y Avanzado. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
 
@@ -363,8 +365,7 @@ por Modbus TCP en el K615S.
 .venv/bin/python tests/test_servo_hardware.py --ip 192.168.0.252 --scan
 .venv/bin/python tests/test_servo_hardware.py --ip 192.168.0.252 --status
 
-# Barrido de frecuencia del servo (def. 30 kHz..40 kHz, paso 500 Hz)
-.venv/bin/python tests/test_servo_sweep.py --ip 192.168.0.252
+# Servo: prueba contra PLC fisico (enable, move, jog)
 ```
 
 Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_plc_fisico.md).

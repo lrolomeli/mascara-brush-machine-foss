@@ -195,6 +195,21 @@ def test_servo_respeta_el_limite_de_delta():
     assert error.value.code == "bad_param"
 
 
+def test_servo_maxf_respeta_el_rango():
+    servicio, _runtime, estado = crear()
+    tomar_local(servicio)
+    estado.update({tags.SERVO_POS_ACTUAL: 0})
+
+    for maxf in (4000, 30001):
+        with pytest.raises(CommandRejected) as error:
+            servicio.execute("panel", "servo_move_relative",
+                             {"delta": 100, "maxf": maxf})
+        assert error.value.code == "bad_param"
+
+    servicio.execute("panel", "servo_move_relative",
+                     {"delta": 100, "maxf": 10000})
+
+
 def test_servo_exige_rutina_parada():
     servicio, _runtime, estado = crear()
     tomar_local(servicio)

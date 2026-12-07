@@ -7,31 +7,27 @@ Pensada para el programa `plc/referencia/test_servo/test_servo.il`:
   - Parametros: SERVO_MINF/MAXF/TIME/POS/DIRC/MODE (holding registers).
 
 Solo presentacion: emite intenciones semanticas y renderiza el estado
-recibido. La maquina de estados del barrido vive en `ServoSweepController`.
+recibido.
 
-Secciones navegables: Parametros, Control (estado + comandos), Barrido.
+Secciones navegables: Control (estado, comandos, movimiento relativo y MAXF)
+y Avanzado (MINF/TIME/DIRC/MODE/HOME/JOG).
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
+    QComboBox,
     QGridLayout,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
-    QLineEdit,
     QPushButton,
     QSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from hmi.logic.view_models import ServoTestStatus, SweepRow
-from hmi.ui import theme
+from hmi.logic.view_models import ServoTestStatus
 from hmi.ui.widgets import (
     IndustrialButton,
     SectionFrame,
@@ -41,7 +37,7 @@ from hmi.ui.widgets import (
 
 
 class ServoTestView(QWidget):
-    """Vista de prueba de servo (comandos + parametros + estado + barrido)."""
+    """Vista de prueba de servo (estado + comandos + parametros)."""
 
     enable_requested = Signal(bool)
     home_requested = Signal()
@@ -49,17 +45,18 @@ class ServoTestView(QWidget):
     stop_requested = Signal()
     reset_state_requested = Signal()
     jog_requested = Signal(str, bool)
-    apply_params_requested = Signal(int, int, int, int, int, int)
-    sweep_start_requested = Signal(list, int, int)
-    sweep_cancel_requested = Signal()
+    speed_apply_requested = Signal(int)
+    advanced_params_requested = Signal(int, int, int, int)
 
-    FREQS_DEFAULT = ("5000, 7500, 10000, 15000, 20000, 30000, 40000, "
-                     "50000, 70000, 100000, 150000, 200000")
+    MAXF_MIN = 5000
+    MAXF_MAX = 30000
+    STEP = 1000
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._current_section = 0
         self._sections: list[QWidget] = []
+        self._position = 0
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -77,7 +74,7 @@ class ServoTestView(QWidget):
         self._btn_up.clicked.connect(self._on_nav_up)
         nav_layout.addWidget(self._btn_up)
 
-        self._section_title = QLabel("PARAMETROS")
+        self._section_title = QLabel("CONTROL")
         self._section_title.setProperty("role", "itemTitle")
         self._section_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         nav_layout.addWidget(self._section_title, stretch=1)
@@ -92,9 +89,8 @@ class ServoTestView(QWidget):
         self._container.setSpacing(15)
         root.addLayout(self._container, stretch=1)
 
-        self._build_params_section()
         self._build_control_section()
-        self._build_sweep_section()
+        self._build_params_section()
 
         self._show_section(0)
         root.addStretch()
@@ -123,7 +119,14 @@ class ServoTestView(QWidget):
         status_column.addStretch()
 
         layout.addLayout(status_column, 1)
-        layout.addWidget(self._build_control_frame(), 1)
+
+        right = QVBoxLayout()
+        right.setSpacing(12)
+        right.addWidget(self._build_control_frame())
+        right.addWidget(self._build_move_frame())
+        right.addWidget(self._build_speed_frame())
+        right.addStretch()
+        layout.addLayout(right, 1)
 
         self._sections.append(section)
         self._container.addWidget(section)
@@ -135,16 +138,6 @@ class ServoTestView(QWidget):
         layout.setSpacing(15)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self._build_params_frame())
-        self._sections.append(section)
-        self._container.addWidget(section)
-
-    def _build_sweep_section(self) -> None:
-        section = QWidget(self)
-        section.setVisible(False)
-        layout = QVBoxLayout(section)
-        layout.setSpacing(15)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(self._build_sweep_frame())
         self._sections.append(section)
         self._container.addWidget(section)
 
@@ -205,118 +198,128 @@ class ServoTestView(QWidget):
         self._btn_enable.toggled.connect(self.enable_requested.emit)
         grid.addWidget(self._btn_enable, 0, 0)
 
-        self._btn_home = IndustrialButton("HOME", "neutral", 200, 80)
-        self._btn_home.clicked.connect(self.home_requested.emit)
-        grid.addWidget(self._btn_home, 0, 1)
-
-        self._btn_move = IndustrialButton("MOVER", "neutral", 200, 80)
-        self._btn_move.clicked.connect(self._on_move)
-        grid.addWidget(self._btn_move, 1, 0)
-
         self._btn_stop = IndustrialButton("STOP", "red_stop", 200, 80)
         self._btn_stop.clicked.connect(self.stop_requested.emit)
-        grid.addWidget(self._btn_stop, 1, 1)
-
-        self._btn_jog_rev = IndustrialButton("JOG -", "pause", 200, 80)
-        self._btn_jog_rev.pressed.connect(
-            lambda: self.jog_requested.emit("rev", True))
-        self._btn_jog_rev.released.connect(
-            lambda: self.jog_requested.emit("rev", False))
-        grid.addWidget(self._btn_jog_rev, 2, 0)
-
-        self._btn_jog_fwd = IndustrialButton("JOG +", "start", 200, 80)
-        self._btn_jog_fwd.pressed.connect(
-            lambda: self.jog_requested.emit("fwd", True))
-        self._btn_jog_fwd.released.connect(
-            lambda: self.jog_requested.emit("fwd", False))
-        grid.addWidget(self._btn_jog_fwd, 2, 1)
+        grid.addWidget(self._btn_stop, 0, 1)
 
         self._btn_reset_fault = IndustrialButton("RESET ESTADO", "neutral", 200, 64)
         self._btn_reset_fault.clicked.connect(self.reset_state_requested.emit)
-        grid.addWidget(self._btn_reset_fault, 3, 0, 1, 2)
+        grid.addWidget(self._btn_reset_fault, 1, 0, 1, 2)
 
         layout.addLayout(grid)
         return frame
 
-    def _build_params_frame(self) -> SectionFrame:
-        frame = SectionFrame("Parametros (holding registers)")
+    def _build_move_frame(self) -> SectionFrame:
+        frame = SectionFrame("Movimiento relativo")
         layout = frame.content_layout
+        layout.setSpacing(10)
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(self._label("Pulsos"))
+        self._sp_pulses = self._spin(0, 10_000_000, 0)
+        self._sp_pulses.setSuffix(" pulsos")
+        self._sp_pulses.valueChanged.connect(self._update_target)
+        row.addWidget(self._sp_pulses)
+        self._btn_pulses_minus = IndustrialButton("-1000", "neutral", 110, 52)
+        self._btn_pulses_minus.clicked.connect(
+            lambda: self._step_pulses(-self.STEP))
+        row.addWidget(self._btn_pulses_minus)
+        self._btn_pulses_plus = IndustrialButton("+1000", "neutral", 110, 52)
+        self._btn_pulses_plus.clicked.connect(
+            lambda: self._step_pulses(self.STEP))
+        row.addWidget(self._btn_pulses_plus)
+        row.addStretch()
+        layout.addLayout(row)
+
+        dir_row = QHBoxLayout()
+        dir_row.setSpacing(10)
+        dir_row.addWidget(self._label("Direccion"))
+        self._dir_combo = QComboBox()
+        self._dir_combo.addItem("+ (adelante)", 1)
+        self._dir_combo.addItem("- (atras)", -1)
+        self._dir_combo.currentIndexChanged.connect(self._update_target)
+        self._dir_combo.setMinimumHeight(44)
+        dir_row.addWidget(self._dir_combo)
+        self._target_label = self._label("Destino: 0 pulsos")
+        dir_row.addWidget(self._target_label, stretch=1)
+        layout.addLayout(dir_row)
+
+        self._btn_move = IndustrialButton("MOVER", "start", 220, 64)
+        self._btn_move.setEnabled(False)
+        self._btn_move.clicked.connect(self._on_move)
+        layout.addWidget(self._btn_move)
+        return frame
+
+    def _build_speed_frame(self) -> SectionFrame:
+        frame = SectionFrame("Velocidad maxima (MAXF)")
+        layout = frame.content_layout
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(self._label("MAXF"))
+        self._sp_maxf = self._spin(self.MAXF_MIN, self.MAXF_MAX, self.MAXF_MIN)
+        self._sp_maxf.setSuffix(" Hz")
+        row.addWidget(self._sp_maxf)
+        self._btn_maxf_minus = IndustrialButton("-1000", "neutral", 110, 52)
+        self._btn_maxf_minus.clicked.connect(
+            lambda: self._step_maxf(-self.STEP))
+        row.addWidget(self._btn_maxf_minus)
+        self._btn_maxf_plus = IndustrialButton("+1000", "neutral", 110, 52)
+        self._btn_maxf_plus.clicked.connect(
+            lambda: self._step_maxf(self.STEP))
+        row.addWidget(self._btn_maxf_plus)
+        self._btn_speed_apply = IndustrialButton("APLICAR", "neutral", 180, 56)
+        self._btn_speed_apply.clicked.connect(self._on_speed_apply)
+        row.addWidget(self._btn_speed_apply)
+        row.addStretch()
+        layout.addLayout(row)
+        return frame
+
+    def _build_params_frame(self) -> SectionFrame:
+        frame = SectionFrame("Avanzado (parametros del PLC)")
+        layout = frame.content_layout
+        layout.setSpacing(10)
 
         grid = QGridLayout()
         grid.setSpacing(10)
 
-        self._sp_minf = self._spin(125, 65535, 500)
-        self._sp_maxf = self._spin(125, 200000, 5000)
+        self._sp_minf = self._spin(125, self.MAXF_MAX, 500)
         self._sp_time = self._spin(1, 60000, 200)
-        self._sp_pos = self._spin(-1000000, 1000000, 0)
         self._sp_dirc = self._spin(0, 1, 0)
         self._sp_mode = self._spin(0, 1, 1)
 
         self._add_param(grid, 0, 0, "MINF (Hz)", self._sp_minf)
-        self._add_param(grid, 0, 1, "MAXF (Hz)", self._sp_maxf)
-        self._add_param(grid, 0, 2, "TIME (ms)", self._sp_time)
-        self._add_param(grid, 1, 0, "POS (pulsos)", self._sp_pos)
-        self._add_param(grid, 1, 1, "DIRC (home)", self._sp_dirc)
-        self._add_param(grid, 1, 2, "MODE (home)", self._sp_mode)
+        self._add_param(grid, 0, 1, "TIME (rampa, ms)", self._sp_time)
+        self._add_param(grid, 0, 2, "DIRC (home)", self._sp_dirc)
+        self._add_param(grid, 0, 3, "MODE (home)", self._sp_mode)
         layout.addLayout(grid)
 
-        apply_row = QHBoxLayout()
-        self._btn_apply = IndustrialButton("APLICAR PARAMETROS", "neutral", 320, 70)
-        self._btn_apply.clicked.connect(self._on_apply_params)
-        apply_row.addWidget(self._btn_apply)
-        apply_row.addStretch()
-        layout.addLayout(apply_row)
-        return frame
+        row = QHBoxLayout()
+        row.setSpacing(10)
 
-    def _build_sweep_frame(self) -> SectionFrame:
-        frame = SectionFrame("Barrido de frecuencia (buscar limite fiable)")
-        layout = frame.content_layout
-        layout.setSpacing(15)
+        self._btn_home = IndustrialButton("HOME", "neutral", 170, 56)
+        self._btn_home.clicked.connect(self.home_requested.emit)
+        row.addWidget(self._btn_home)
 
-        cfg_row = QHBoxLayout()
-        cfg_row.setSpacing(15)
-        cfg_row.addWidget(self._label("Frecuencias (Hz, separadas por coma)"))
+        self._btn_jog_rev = IndustrialButton("JOG -", "pause", 150, 56)
+        self._btn_jog_rev.pressed.connect(
+            lambda: self.jog_requested.emit("rev", True))
+        self._btn_jog_rev.released.connect(
+            lambda: self.jog_requested.emit("rev", False))
+        row.addWidget(self._btn_jog_rev)
 
-        self._sweep_freqs_edit = QLineEdit(self.FREQS_DEFAULT)
-        cfg_row.addWidget(self._sweep_freqs_edit, stretch=1)
-        layout.addLayout(cfg_row)
+        self._btn_jog_fwd = IndustrialButton("JOG +", "start", 150, 56)
+        self._btn_jog_fwd.pressed.connect(
+            lambda: self.jog_requested.emit("fwd", True))
+        self._btn_jog_fwd.released.connect(
+            lambda: self.jog_requested.emit("fwd", False))
+        row.addWidget(self._btn_jog_fwd)
 
-        time_row = QHBoxLayout()
-        time_row.setSpacing(15)
-        time_row.addWidget(self._label("Tiempo por JOG (ms)"))
-        self._sweep_jog_ms = self._spin(100, 10000, 1200)
-        time_row.addWidget(self._sweep_jog_ms)
-        time_row.addWidget(self._label("Asentamiento (ms)"))
-        self._sweep_settle_ms = self._spin(50, 5000, 300)
-        time_row.addWidget(self._sweep_settle_ms)
-        time_row.addStretch()
-        layout.addLayout(time_row)
-
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(15)
-        self._btn_sweep_start = IndustrialButton("INICIAR BARRIDO", "start", 260, 70)
-        self._btn_sweep_start.clicked.connect(self._on_sweep_start)
-        btn_row.addWidget(self._btn_sweep_start)
-
-        self._btn_sweep_cancel = IndustrialButton("CANCELAR", "red_stop", 200, 70)
-        self._btn_sweep_cancel.setEnabled(False)
-        self._btn_sweep_cancel.clicked.connect(self.sweep_cancel_requested.emit)
-        btn_row.addWidget(self._btn_sweep_cancel)
-
-        self._sweep_status = self._label("Listo.")
-        btn_row.addWidget(self._sweep_status, stretch=1)
-        layout.addLayout(btn_row)
-
-        self._sweep_table = QTableWidget(0, 7)
-        self._sweep_table.setHorizontalHeaderLabels(
-            ["MAXF (Hz)", "POS ini", "dFWD", "dREV", "retorno",
-             "|dFWD|/esp", "estado"])
-        self._sweep_table.verticalHeader().setVisible(False)
-        self._sweep_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self._sweep_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch)
-        self._sweep_table.setMinimumHeight(220)
-        layout.addWidget(self._sweep_table)
+        self._btn_apply = IndustrialButton("APLICAR AVANZADO", "neutral", 240, 56)
+        self._btn_apply.clicked.connect(self._on_advanced_apply)
+        row.addWidget(self._btn_apply)
+        row.addStretch()
+        layout.addLayout(row)
         return frame
 
     def _label(self, text: str) -> QLabel:
@@ -345,7 +348,7 @@ class ServoTestView(QWidget):
         for i, section in enumerate(self._sections):
             section.setVisible(i == index)
 
-        titles = ["PARAMETROS", "CONTROL", "BARRIDO"]
+        titles = ["CONTROL", "AVANZADO"]
         self._section_title.setText(titles[index])
         self._current_section = index
 
@@ -361,32 +364,37 @@ class ServoTestView(QWidget):
     # Acciones
     # ------------------------------------------------------------------
     def _on_move(self) -> None:
-        self.move_requested.emit(self._sp_pos.value())
+        pulsos = self._sp_pulses.value()
+        if pulsos <= 0:
+            return
+        signo = int(self._dir_combo.currentData() or 1)
+        self.move_requested.emit(self._position + signo * pulsos)
 
-    def _on_apply_params(self) -> None:
-        self.apply_params_requested.emit(
-            self._sp_minf.value(),
+    def _step_pulses(self, delta: int) -> None:
+        self._sp_pulses.setValue(max(0, self._sp_pulses.value() + delta))
+
+    def _step_maxf(self, delta: int) -> None:
+        self._sp_maxf.setValue(
+            max(self.MAXF_MIN,
+                min(self.MAXF_MAX, self._sp_maxf.value() + delta)))
+
+    def _update_target(self, *_args) -> None:
+        signo = int(self._dir_combo.currentData() or 1)
+        destino = self._position + signo * self._sp_pulses.value()
+        self._target_label.setText(f"Destino: {destino} pulsos")
+
+    def _on_speed_apply(self) -> None:
+        self.speed_apply_requested.emit(self._sp_maxf.value())
+
+    def _on_advanced_apply(self) -> None:
+        minf = min(self._sp_minf.value(), self._sp_maxf.value())
+        self._sp_minf.setValue(minf)
+        self.advanced_params_requested.emit(
+            minf,
             self._sp_time.value(),
-            self._sp_maxf.value(),
-            self._sp_pos.value(),
             self._sp_dirc.value(),
             self._sp_mode.value(),
         )
-
-    def _on_sweep_start(self) -> None:
-        try:
-            freqs = [int(x) for x in self._sweep_freqs_edit.text().split(",")
-                     if x.strip()]
-        except ValueError:
-            self._sweep_status.setText("Lista de frecuencias invalida.")
-            return
-        if not freqs:
-            self._sweep_status.setText("Introduce al menos una frecuencia.")
-            return
-
-        self._sweep_table.setRowCount(0)
-        self.sweep_start_requested.emit(
-            freqs, self._sweep_jog_ms.value(), self._sweep_settle_ms.value())
 
     # ------------------------------------------------------------------
     # Render (llamado por el presentador / controladores)
@@ -402,23 +410,6 @@ class ServoTestView(QWidget):
         self._status_label.setText(
             f"ESTADO: {names.get(status.status, '?')}")
         self._display_pos.set_value(status.position)
-
-    def set_sweep_status(self, text: str) -> None:
-        self._sweep_status.setText(text)
-
-    def set_sweep_running(self, running: bool) -> None:
-        self._btn_sweep_start.setEnabled(not running)
-        self._btn_sweep_cancel.setEnabled(running)
-
-    def add_sweep_row(self, row: SweepRow) -> None:
-        index = self._sweep_table.rowCount()
-        self._sweep_table.insertRow(index)
-        values = [row.maxf, row.pos_ini, row.d_fwd, row.d_rev, row.retorno,
-                  f"{row.ratio:.2f}", row.estado]
-        for col, val in enumerate(values):
-            item = QTableWidgetItem(str(val))
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            if row.revisar:
-                item.setForeground(QBrush(QColor(theme.DANGER)))
-            self._sweep_table.setItem(index, col, item)
-        self._sweep_table.scrollToBottom()
+        self._position = status.position
+        self._update_target()
+        self._btn_move.setEnabled(status.status == 1 and not status.fault)

@@ -116,17 +116,19 @@ class CommandRouter:
         self._write(tags.SERVO_DIRC, dirc)
         self._write(tags.SERVO_MODE, mode)
 
-    # --- Barrido de frecuencia ---
+    def apply_servo_extra(self, minf: int, time_ms: int, dirc: int,
+                          mode: int) -> None:
+        """Parametros avanzados sin tocar MAXF ni POS."""
+        self._write(tags.SERVO_MINF, minf)
+        self._write(tags.SERVO_TIME, time_ms)
+        self._write(tags.SERVO_DIRC, dirc)
+        self._write(tags.SERVO_MODE, mode)
+
+    # --- Velocidad y parametros ---
     def set_servo_maxf(self, value: int) -> None:
         lo, hi = split_dint(value)
         self._write(tags.SERVO_MAXF_LO, lo)
         self._write(tags.SERVO_MAXF_HI, hi)
-
-    def set_servo_mode(self, value: int) -> None:
-        self._write(tags.SERVO_MODE, value)
-
-    def set_servo_dirc(self, value: int) -> None:
-        self._write(tags.SERVO_DIRC, value)
 
     def _pulse(self, tag: str) -> None:
         """Escribe un 1; el PLC limpia el registro al aceptar el comando."""

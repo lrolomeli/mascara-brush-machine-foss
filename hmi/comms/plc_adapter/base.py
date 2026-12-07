@@ -83,6 +83,32 @@ class PLCAdapter(ABC):
             return False
         return self.write_register(name, int(value))
 
+    def read_tags(self, names: list[str]) -> dict[str, bool | int]:
+        """Lee solo los tags indicados, agrupados por tipo Modbus."""
+        grupos: dict[str, list[str]] = {
+            "coil": [],
+            "discrete_input": [],
+            "holding_register": [],
+            "input_register": [],
+        }
+        for name in names:
+            tag = self._profile.tags.get(name)
+            if tag is None:
+                logger.warning("Tag '%s' no existe en el perfil; se ignora", name)
+                continue
+            grupos.setdefault(tag.modbus_type, []).append(name)
+
+        data: dict[str, bool | int] = {}
+        if grupos["coil"]:
+            data.update(self.read_coils(grupos["coil"]))
+        if grupos["discrete_input"]:
+            data.update(self.read_discrete_inputs(grupos["discrete_input"]))
+        if grupos["holding_register"]:
+            data.update(self.read_holding_registers(grupos["holding_register"]))
+        if grupos["input_register"]:
+            data.update(self.read_input_registers(grupos["input_register"]))
+        return data
+
     def read_all_inputs(self) -> dict[str, bool | int]:
         """Lee todos los tags del PLC en un solo ciclo (optimizado)."""
         data: dict[str, bool | int] = {}

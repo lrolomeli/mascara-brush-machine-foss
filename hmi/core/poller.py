@@ -65,12 +65,26 @@ class ModbusActor(threading.Thread):
     """
 
     def __init__(self, adapter: PLCAdapter, poll_interval_ms: int = 100,
-                 reconnect_ms: int = 5000, bus: EventBus | None = None):
+                 reconnect_ms: int = 5000, bus: EventBus | None = None,
+                 display_interval_ms: int = 0,
+                 critical_tags: list[str] | None = None,
+                 display_tags: list[str] | None = None):
         super().__init__(name="modbus-actor", daemon=True)
         self._adapter = adapter
         self._poll_interval_ms = max(10, int(poll_interval_ms))
         self._reconnect_ms = max(50, int(reconnect_ms))
         self._bus = bus if bus is not None else EventBus()
+        if critical_tags and display_tags:
+            self._critical_tags: list[str] | None = list(critical_tags)
+            self._display_tags: list[str] | None = list(display_tags)
+        else:
+            self._critical_tags = None
+            self._display_tags = None
+        self._display_interval_ms = max(
+            self._poll_interval_ms,
+            int(display_interval_ms or self._poll_interval_ms))
+        self._last_display = float("-inf")
+        self._primed = False
         self._control_queue: queue.Queue[_Job] = queue.Queue()
         self._io_queue: queue.Queue[_Job] = queue.Queue()
         self._running = threading.Event()
@@ -178,7 +192,20 @@ class ModbusActor(threading.Thread):
                 break
 
             if not self._paused.is_set():
-                self._poll_once()
+                if not self._primed:
+                    # Primera lectura completa para que las vistas no vean
+                    # valores a cero mientras llega el grupo de visualizacion.
+                    self._poll_group(None)
+                    self._last_display = time.monotonic()
+                    self._primed = True
+                else:
+                    self._poll_group(self._critical_tags)
+                    ahora = time.monotonic()
+                    if (self._display_tags is not None
+                            and ahora - self._last_display
+                            >= self._display_interval_ms / 1000.0):
+                        self._poll_group(self._display_tags)
+                        self._last_display = ahora
 
             self._sleep_ms(self._poll_interval_ms)
 
@@ -273,9 +300,12 @@ class ModbusActor(threading.Thread):
             self._sleep_ms(self._reconnect_ms)
         return connected
 
-    def _poll_once(self) -> None:
+    def _poll_group(self, names: list[str] | None) -> None:
         try:
-            data = self._adapter.read_all_inputs()
+            if names is None:
+                data = self._adapter.read_all_inputs()
+            else:
+                data = self._adapter.read_tags(names)
         except Exception as exc:  # noqa: BLE001 - se desconecta y reintenta
             logger.error("Error en ciclo de lectura: %s", exc)
             self._bus.emit(EVENT_ERROR, str(exc))
@@ -286,8 +316,9 @@ class ModbusActor(threading.Thread):
             self._set_connected(False)
             return
         with self._data_lock:
-            self._last_data = data
-        self._bus.emit(EVENT_DATA, data)
+            self._last_data.update(data)
+            merged = dict(self._last_data)
+        self._bus.emit(EVENT_DATA, merged)
 
     def _set_connected(self, connected: bool) -> None:
         """Publica el estado de conexion solo cuando cambia."""

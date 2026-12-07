@@ -42,18 +42,6 @@ class ServoTestStatus:
 
 
 @dataclass
-class SweepRow:
-    maxf: int
-    pos_ini: int
-    d_fwd: int
-    d_rev: int
-    retorno: int
-    ratio: float
-    estado: str
-    revisar: bool
-
-
-@dataclass
 class MachineMode:
     is_manual: bool = True
     in_reset: bool = True

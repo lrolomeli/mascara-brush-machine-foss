@@ -98,7 +98,8 @@ En `config/app_config.json` (valores por máquina, en el local):
 "control": {
   "remote_start_enabled": false,
   "servo_max_delta": 20000,
-  "servo_max_speed": 400,
+  "servo_min_speed": 5000,
+  "servo_max_speed": 30000,
   "lease_timeout_s": 10,
   "lease_request_timeout_s": 30
 },

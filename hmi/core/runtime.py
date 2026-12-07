@@ -29,13 +29,18 @@ class MachineRuntime:
     """
 
     def __init__(self, adapter: PLCAdapter, poll_interval_ms: int = 100,
-                 reconnect_ms: int = 5000):
+                 reconnect_ms: int = 5000, display_interval_ms: int = 0,
+                 critical_tags: list[str] | None = None,
+                 display_tags: list[str] | None = None):
         self._bus = EventBus()
         self._actor = ModbusActor(
             adapter,
             poll_interval_ms=poll_interval_ms,
             reconnect_ms=reconnect_ms,
             bus=self._bus,
+            display_interval_ms=display_interval_ms,
+            critical_tags=critical_tags,
+            display_tags=display_tags,
         )
 
     # ------------------------------------------------------------------

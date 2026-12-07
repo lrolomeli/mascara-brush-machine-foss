@@ -78,7 +78,6 @@ verificacion en hardware/KincoBuilder.
 - [x] Mapeo Modbus confirmado: `holding = 100 + VW/2`; `Q->coils` desde 0;
       `I->discrete` desde 0; `%M` no expuesto.
 - [x] Prueba de servo por script: ENABLE, MOVE absoluto, JOG.
-- [x] Barrido de frecuencia: `tests/test_servo_sweep.py`.
 - [ ] Probar el programa completo de referencia
       `plc/referencia/ma1_completo/ma1_main_completo.il` en el PLC real.
 - [x] Config local separada: la UI y `install.sh` escriben en

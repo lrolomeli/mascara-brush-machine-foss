@@ -34,6 +34,7 @@ from hmi.core.state import MachineState
 from hmi.db import build_telemetry
 from hmi.diag_log import build_diagnostics_log
 from hmi.logic.machine import MachineModel
+from hmi.logic.tags import CRITICAL_TAGS
 
 
 def construir_servicio(cfg: dict) -> MachineService:
@@ -59,8 +60,12 @@ def construir_servicio(cfg: dict) -> MachineService:
     )
     runtime = MachineRuntime(
         adapter,
-        poll_interval_ms=int(polling.get("interval_ms", 100)),
+        poll_interval_ms=int(polling.get("interval_ms", 250)),
         reconnect_ms=int(plc.get("reconnect_ms", 5000)),
+        display_interval_ms=int(polling.get("display_ms", 1000)),
+        critical_tags=list(CRITICAL_TAGS),
+        display_tags=[nombre for nombre in profile.tags
+                      if nombre not in set(CRITICAL_TAGS)],
     )
     lease = LeaseManager(
         timeout_s=float(control.get("lease_timeout_s", 10)),
@@ -69,7 +74,8 @@ def construir_servicio(cfg: dict) -> MachineService:
     policy = ControlPolicy(
         remote_start_enabled=bool(control.get("remote_start_enabled", False)),
         servo_max_delta=int(control.get("servo_max_delta", 20000)),
-        servo_max_speed=int(control.get("servo_max_speed", 400)),
+        servo_min_speed=int(control.get("servo_min_speed", 5000)),
+        servo_max_speed=int(control.get("servo_max_speed", 30000)),
     )
     service = MachineService(
         runtime, MachineState(model), model, lease=lease, policy=policy)

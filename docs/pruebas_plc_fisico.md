@@ -262,42 +262,14 @@ El script confirma que `VW200` aparece en el registro **200** (`holding = 100 + 
 .venv/bin/python tests/test_servo_hardware.py --ip 192.168.0.252 --jog fwd --watch 3
 ```
 
-Con el **HMI**: pestana **Test Servo** -> `ENABLE`, `HOME`, fijar `POS` y `MOVER`,
-`JOG +/-`, `STOP`. Los LEDs muestran `IN POSITION`, `HOME`, `DIR`, `ENABLE` y el
-display la **posicion actual**.
+Con el **HMI**: pestana **Test Servo** -> `ENABLE`, `HOME`, fijar pulsos y
+direccion, `MOVER`, `JOG +/-` (Avanzado), `STOP`. Los LEDs muestran
+`IN POSITION`, `HOME`, `DIR`, `ENABLE` y el display la **posicion actual**.
 
-### 11.4.1 Barrido de frecuencia (buscar el limite fiable)
+### 11.4.1 Barrido de frecuencia (eliminado)
 
-`MAXF` admite **125 Hz .. 200 kHz**. Para encontrar donde la frecuencia deja de
-ser fiable se hace un barrido progresivo: por cada frecuencia se ajusta `MAXF`,
-se pulsa `JOG+` 1.2 s, se lee la posicion, se pulsa `JOG-` 1.2 s y se vuelve a
-leer. El criterio orientativo es `|dFWD| ~= MAXF * t_jog`; si el delta se
-desploma (ratio < 0.85) o no retorna al origen, se marca `REVISAR`
-(ademas hay que **mirar el motor**).
-
-**Por script** (`tests/test_servo_sweep.py`):
-
-```bash
-# Barrido por defecto 30 kHz .. 40 kHz (paso 500 Hz)
-.venv/bin/python tests/test_servo_sweep.py --ip 192.168.0.252
-
-# Generar la secuencia con --from/--to/--step
-.venv/bin/python tests/test_servo_sweep.py --ip 192.168.0.252 \
-    --from 30000 --to 40000 --step 500
-
-# Lista explicita y tiempos personalizados
-.venv/bin/python tests/test_servo_sweep.py --ip 192.168.0.252 \
-    --freqs "5000,10000,20000,40000,80000,160000,200000" --jog-time 0.5
-```
-
-Opciones: `--freqs` (lista explicita, tiene prioridad), `--from/--to/--step`
-(secuencia por codigo), `--jog-time` (s), `--settle` (s), `--minf`, `--mode`,
-`--dirc`, `--threshold` (ratio minimo), `--no-disable` (no apagar el servo).
-
-**Por HMI**: pestana **Test Servo** -> seccion **BARRIDO** (flechas ▲/▼ hasta
-llegar a `BARRIDO`). Editar la lista de frecuencias, fijar el tiempo de JOG y el
-asentamiento, pulsar `INICIAR BARRIDO`. La tabla muestra `MAXF | POS ini | dFWD |
-dREV | retorno | ratio | estado` fila a fila; `CANCELAR` detiene y hace `STOP`.
+Se retiro el barrido de frecuencia: el drive no acepta valores por encima de
+30 kHz. Usa `MAXF` entre 5 000 y 30 000 Hz desde **Test Servo**.
 
 > Requiere un perfil con los tags de servo: **`generic_kinco`** (produccion) o
 > **`test_kinco`** (banco) y conexion a `192.168.0.252`.

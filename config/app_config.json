@@ -9,7 +9,8 @@
         "reconnect_ms": 5000
     },
     "polling": {
-        "interval_ms": 100
+        "interval_ms": 250,
+        "display_ms": 1000
     },
     "hmi": {
         "fullscreen": true,
@@ -24,7 +25,8 @@
     "control": {
         "remote_start_enabled": false,
         "servo_max_delta": 20000,
-        "servo_max_speed": 400,
+        "servo_min_speed": 5000,
+        "servo_max_speed": 30000,
         "lease_timeout_s": 10,
         "lease_request_timeout_s": 30
     },

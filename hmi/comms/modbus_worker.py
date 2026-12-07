@@ -45,7 +45,10 @@ class ModbusWorker(QObject):
     def __init__(self, adapter: PLCAdapter | None = None, poll_interval_ms: int = 100,
                  reconnect_ms: int = 5000, parent=None,
                  runtime: MachineRuntime | None = None,
-                 before_write: Callable[[], None] | None = None):
+                 before_write: Callable[[], None] | None = None,
+                 display_interval_ms: int = 0,
+                 critical_tags: list[str] | None = None,
+                 display_tags: list[str] | None = None):
         super().__init__(parent)
         self._reconnect_ms = max(50, int(reconnect_ms))
         self._before_write = before_write
@@ -56,6 +59,9 @@ class ModbusWorker(QObject):
                 adapter,
                 poll_interval_ms=poll_interval_ms,
                 reconnect_ms=self._reconnect_ms,
+                display_interval_ms=display_interval_ms,
+                critical_tags=critical_tags,
+                display_tags=display_tags,
             )
         self._runtime = runtime
         self._runtime.subscribe(self._on_core_event)

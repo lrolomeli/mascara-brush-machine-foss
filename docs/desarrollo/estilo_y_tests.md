@@ -34,8 +34,8 @@ Los tests de API usan `TestClient` y necesitan `httpx`, incluido en
 `requirements-dev.txt`. No requieren PLC ni navegador.
 
 Las pruebas que necesitan PLC fisico (`test_io_hardware.py`,
-`test_servo_hardware.py`, `test_servo_sweep.py`) se excluyen por defecto con
-`tests/conftest.py` y se ejecutan a mano.
+`test_servo_hardware.py`) se excluyen por defecto con `tests/conftest.py` y se
+ejecutan a mano.
 
 ## CI
 

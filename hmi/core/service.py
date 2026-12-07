@@ -43,7 +43,8 @@ class ControlPolicy:
 
     remote_start_enabled: bool = False
     servo_max_delta: int = 20000
-    servo_max_speed: int = 400
+    servo_min_speed: int = 5000
+    servo_max_speed: int = 30000
 
 
 # Acciones que se permiten sin tener el mando: siempre son seguras (parar o
@@ -343,9 +344,11 @@ class MachineService:
         maxf = params.get("maxf")
         if maxf is not None:
             maxf = self._int_param(params, "maxf")
-            if not 0 < maxf <= self._policy.servo_max_speed:
+            if not (self._policy.servo_min_speed
+                    <= maxf <= self._policy.servo_max_speed):
                 raise CommandRejected(
-                    f"maxf fuera de rango (1..{self._policy.servo_max_speed})",
+                    f"maxf fuera de rango "
+                    f"({self._policy.servo_min_speed}..{self._policy.servo_max_speed})",
                     "bad_param")
             self._router.set_servo_maxf(maxf)
         destino = self._state.snapshot.servo.position + delta

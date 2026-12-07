@@ -30,6 +30,7 @@ SERVO_FAULT = "SERVO_FAULT"
 SERVO_NOT_HOMED = "SERVO_NOT_HOMED"
 STEP_TIMEOUT = "STEP_TIMEOUT"
 SERVO_STATUS = "SERVO_STATUS"
+SERVO_ERRID = "SERVO_ERRID"
 
 # --- Servo (general) ---
 SERVO_POSACT_LO = "SERVO_POSACT_LO"
@@ -66,3 +67,28 @@ SERVO_MODE = "SERVO_MODE"
 # Las listas de sensores/salidas/alarmas visibles viven en
 # ``config/machines/<maquina>.json`` para no obligar a tocar codigo al
 # cambiar la composicion de la maquina.
+
+# Bucle critico: alarmas, estado de la maquina y servo. El resto de tags
+# (sensores, salidas, feedback) se leen en el bucle de visualizacion.
+CRITICAL_TAGS = [
+    H3,
+    H8,
+    SERVO_FAULT,
+    SERVO_NOT_HOMED,
+    STEP_TIMEOUT,
+    MACHINE_STATE,
+    PASO_ALAMBRE,
+    PASO_PINZA,
+    SERVO_STATUS,
+    SERVO_ERRID,
+    SERVO_POSACT_LO,
+    SERVO_POSACT_HI,
+    SERVO_ENABLE,
+    SERVO_DIR,
+    IN_POSITION,
+    HOME_SENSOR,
+    MODE_MANUAL,
+    S4_CONTINUOUS,
+    MODE_STEP,
+    MODE_DEBUG,
+]
