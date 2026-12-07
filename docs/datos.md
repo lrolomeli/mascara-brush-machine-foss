@@ -48,6 +48,10 @@ aplicarlo. La carpeta `data/` es local y esta en `.gitignore`.
 Los eventos de comando guardan `actor` (cliente), `target` (accion), `value`
 (parametros JSON) y `detail` (motivo del rechazo o `ok`).
 
+> El **diagnostico** no va a esta base de datos: se escribe en texto plano en
+> `data/logs/diagnostics.log` (con rotacion), para leerlo con `tail`/`grep`.
+> Ver [`diagnostico.md`](diagnostico.md).
+
 ## Esquema
 
 ```text

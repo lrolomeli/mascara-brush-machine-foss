@@ -65,6 +65,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/core/` | **Nucleo sin Qt** (prohibido importar PySide6; hay test). `poller.py` (actor Modbus, unico dueno del adapter), `runtime.py` (`MachineRuntime`), `state.py` (`MachineState`: modo/pasos/alarmas/JSON), `lease.py` (mando unico + preempcion del panel), `service.py` (`MachineService`: validacion de comandos), `instance_lock.py` (un solo proceso dueno del PLC), `events.py`, `__main__.py` (consola headless). |
 | `hmi/api/` | **API web**: `app.py` (REST + WebSocket + estaticos), `auth.py` (PIN PBKDF2, sesion HMAC, bloqueo por IP), `server.py` (`EmbeddedServer` para el HMI), `__main__.py` (servicio headless). |
 | `hmi/db/` | **Persistencia opcional sin Qt**: `schema.sql`, `store.py` (SQLite WAL + hilo escritor), `collector.py` (eventos/ciclos/telemetria desde el bus), `retention.py`, `export.py`, `setup.py` (`build_telemetry`). Se activa con `telemetry.enabled`. |
+| `hmi/diag_log.py` | **Log de texto del diagnostico** en `data/logs/diagnostics.log` (rotacion). Se suscribe a `EVENT_RAW`; modos `changes`/`all`/`off` y captura forzada desde la pestana. |
 | `hmi/web/static/` | Interfaz web sin build: `index.html`, `style.css` (tokens replicados de `theme/tokens.py`, con test de paridad) y `app.js` (WebSocket + comandos). |
 | `hmi/app_config.py` | Carga/guardado de la config efectiva: `app_config.json` + override `app_config.local.json` (merge recursivo). `save_app_config` escribe siempre en el local y de forma atomica. |
 | `hmi/comms/plc_adapter/` | Paquete Modbus: `profile.py` (`TagInfo`, `PLCProfile`, validacion), `base.py` (`PLCAdapter` ABC), `modbus_tcp.py` (`ModbusTCPAdapter`, lectura en batch por chunks, escritura por tag). Import publico: `from hmi.comms.plc_adapter import ...`. |
@@ -79,7 +80,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets/` | Paquete de componentes reutilizables: `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico: `from hmi.ui.widgets import ...`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `hmi/ui/theme/`. |
 | `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
-| `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling, `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos) y `telemetry` (recoleccion SQLite). |
+| `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling, `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos), `telemetry` (recoleccion SQLite) y `diagnostics_log` (texto). |
 | `config/app_config.local.json` | Override por máquina (gitignored): lo escribe `install.sh` con la IP del PLC y la UI al guardar. Tiene prioridad sobre el base. |
 | `config/machines/ma1.json` | **Modelo de maquina**: perfil PLC por defecto, capacidades, pestañas, sensores, salidas, alarmas y presets de diagnostico. Cambiar estos elementos no requiere tocar Python. |
 | `config/plc_profiles/generic_kinco.json` | **Perfil por defecto** (118 tags): mapeo simbólico→Modbus real. Comandos HMI en holding; servo en `135..161`; pasos en `300/301`. |
@@ -126,6 +127,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | Nueva pestaña del HMI Qt | `hmi/ui/views/` + `TabSpec` en `hmi/ui/registry.py` |
 | Nuevo campo en el estado | `hmi/core/state.py` (`MachineSnapshot.to_dict`) + `app.js` |
 | Nueva tabla/campo de datos | `hmi/db/schema.sql` + `hmi/db/store.py` + `hmi/db/collector.py` |
+| Log de diagnóstico | `hmi/diag_log.py` + `hmi/ui/views/diagnostics_view.py` |
 | Cambio de protocolo PLC | `hmi/comms/plc_adapter/` (implementación de `PLCAdapter`) |
 | Lógica de PLC / secuencia | `plc/ma1_main.il` + `docs/ma1_flujo.md` |
 
@@ -478,6 +480,9 @@ curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o evento
   histórico; ver `docs/datos.md`.
 - La purga de retención corre dentro del hilo escritor; no la muevas al hilo
   del PLC.
+- El **log de diagnóstico** va aparte, en `data/logs/diagnostics.log` (texto
+  plano con rotación); no está en SQLite ni depende de `telemetry.enabled`.
+  El modo por defecto es `changes` para no inundar con AUTO.
 
 ---
 

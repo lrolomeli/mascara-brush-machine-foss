@@ -215,6 +215,9 @@ def create_app(service: MachineService, auth: AuthConfig | None = None,
                 "area": area,
                 "address": address,
                 "count": count,
+                "dtype": "bool" if area in ("coil", "discrete") else "word",
+                "source": "api",
+                "client": _client_id,
             }])[0]
         except TimeoutError:
             raise HTTPException(504, "el PLC no ha respondido") from None

@@ -29,6 +29,9 @@ independiente que se puede controlar en cualquier momento.
 - **Recolección opcional en SQLite** de eventos, ciclos y telemetría, con
   retención configurable, API de historial y exportación CSV. Ver
   [`docs/datos.md`](docs/datos.md).
+- **Log de diagnóstico** en texto plano con rotación y captura desde la
+  pestaña (REGISTRAR / GUARDAR AHORA). Ver
+  [`docs/diagnostico.md`](docs/diagnostico.md).
 - **Fuerza manual individual** de cada salida física (~20 salidas) con panel de
   sensores en vivo para depuración. Muestra comando + LED **REAL** (`Y*`/`M*`),
   botón **APAGAR SALIDAS** y, en manual, permite forzar aunque haya alarma

@@ -32,6 +32,7 @@ from hmi.core.runtime import MachineRuntime
 from hmi.core.service import ControlPolicy, MachineService
 from hmi.core.state import MachineState
 from hmi.db import build_telemetry
+from hmi.diag_log import build_diagnostics_log
 from hmi.logic.machine import MachineModel
 
 
@@ -140,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         servicio = construir_servicio(cfg)
         telemetria = build_telemetry(cfg, servicio.runtime, servicio.model,
                                      CONFIG_DIR.parent)
+        diag_log = build_diagnostics_log(cfg, servicio.runtime, CONFIG_DIR.parent)
         app = create_app(
             servicio, auth=auth,
             telemetry=telemetria.store if telemetria is not None else None)
@@ -152,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             servicio.stop()
             if telemetria is not None:
                 telemetria.stop()
+            if diag_log is not None:
+                diag_log.close()
     finally:
         lock.release()
     return 0

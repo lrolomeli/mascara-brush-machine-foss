@@ -101,9 +101,24 @@ class DiagnosticsView(QWidget):
         opt_row.addWidget(self._status_label, stretch=1)
         layout.addLayout(opt_row)
 
+        log_row = QHBoxLayout()
+        log_row.setSpacing(10)
+        self._record_check = QCheckBox("REGISTRAR EN LOG")
+        log_row.addWidget(self._record_check)
+        self._note_edit = QLineEdit()
+        self._note_edit.setPlaceholderText("Nota para el log (opcional)")
+        self._note_edit.setMinimumHeight(44)
+        log_row.addWidget(self._note_edit, stretch=1)
+        self._btn_save = IndustrialButton("GUARDAR AHORA", "neutral", 190, 52)
+        self._btn_save.clicked.connect(self._save_now)
+        log_row.addWidget(self._btn_save)
+        layout.addLayout(log_row)
+
         note = self._label(
             "M/MB no se exponen por Modbus: para %M usa KincoBuilder. "
-            "PAUSAR HMI detiene el polling normal; el PLC sigue ejecutando."
+            "PAUSAR HMI detiene el polling normal; el PLC sigue ejecutando. "
+            "REGISTRAR guarda cada lectura en data/logs/diagnostics.log; "
+            "GUARDAR AHORA captura la tabla con la nota actual."
         )
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -139,12 +154,14 @@ class DiagnosticsView(QWidget):
                 self._area_combo.findData("VW"))
         self._request_read()
 
-    def _request_read(self) -> None:
+    def _request_read(self, force_record: bool = False) -> None:
         try:
             requests = parse_tokens(self._addr_edit.text(), self._current_area())
         except ValueError as exc:
             self._status_label.setText(str(exc))
             return
+        record = bool(force_record) or self._record_check.isChecked()
+        nota = self._note_edit.text().strip()
         payload = [
             {
                 "label": r.label,
@@ -152,11 +169,18 @@ class DiagnosticsView(QWidget):
                 "address": r.address,
                 "count": r.count,
                 "dtype": r.dtype,
+                "record": record,
+                "note": nota,
+                "source": "qt",
             }
             for r in requests
         ]
         self._status_label.setText(f"Leyendo {len(payload)} direccion(es)...")
         self.read_requested.emit(payload)
+
+    def _save_now(self, *_args) -> None:
+        """Captura la tabla actual en el log, aunque no este en modo registrar."""
+        self._request_read(force_record=True)
 
     def _on_auto(self, checked: bool) -> None:
         if checked:

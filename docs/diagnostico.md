@@ -55,6 +55,40 @@ holding = 100 + VW / 2
 
 `VW`/`VD` deben ser pares; Kinco no admite impares (`Error 041`).
 
+## Log de texto
+
+Las lecturas se pueden guardar en `data/logs/diagnostics.log` (texto plano,
+rotacion 5 MB x 5). Una linea por valor:
+
+```text
+2026-12-07 10:15:23.123 [qt]  VW100    holding:150      word=42  0x002A  0b00101010
+2026-12-07 10:15:26.501 [api:op-9f58] VW999 holding:599 word ERROR timeout de lectura
+```
+
+- `[qt]` o `[api:cliente]`: de donde vino la lectura.
+- **REGISTRAR EN LOG** guarda todas las lecturas (tambien las de AUTO).
+- **GUARDAR AHORA** guarda la tabla actual con la nota que escribas.
+- Sin registrar, el modo `changes` solo guarda cuando cambian los valores.
+
+Configuracion (`config/app_config.json`):
+
+```json
+"diagnostics_log": {
+  "enabled": true,
+  "path": "data/logs/diagnostics.log",
+  "mode": "changes",
+  "max_bytes": 5242880,
+  "backups": 5
+}
+```
+
+`mode`: `changes`, `all` u `off`. Para seguirlo en vivo:
+
+```bash
+tail -f data/logs/diagnostics.log
+grep VW100 data/logs/diagnostics.log
+```
+
 ## Seguridad
 
 - La pestana es **solo lectura**: no escribe coils, holdings ni fuerza `%M`.

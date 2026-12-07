@@ -69,6 +69,10 @@ docker compose exec core sqlite3 /app/data/ma1.db ".backup '/app/data/copia.db'"
 
 Detalles: [`datos.md`](datos.md).
 
+El **diagnostico** se guarda aparte en `data/logs/diagnostics.log` (texto plano,
+rotacion 5 MB x 5) y tambien persiste gracias al volumen `./data`. Ver
+[`diagnostico.md`](diagnostico.md).
+
 ## Wayland nativo
 
 Si prefieres el plugin Wayland (sin XWayland):

@@ -66,6 +66,16 @@ def _crear_telemetria(config: dict, runtime, machine, logger):
         return None
 
 
+def _crear_diag_log(config: dict, runtime, logger):
+    """Arranca el log de texto del diagnostico si esta habilitado."""
+    try:
+        from hmi.diag_log import build_diagnostics_log
+        return build_diagnostics_log(config, runtime, CONFIG_DIR.parent)
+    except Exception:  # noqa: BLE001 - la maquina arranca igual
+        logger.exception("No se pudo iniciar el log de diagnostico")
+        return None
+
+
 def _arrancar_web(config: dict, service, logger):
     """Expone la API web en un hilo sobre el servicio ya creado.
 
@@ -190,6 +200,7 @@ def main() -> int:
         worker = ModbusWorker(runtime=runtime,
                               before_write=service.claim_local)
         telemetria = _crear_telemetria(config, runtime, machine, logger)
+        diag_log = _crear_diag_log(config, runtime, logger)
         web_server = _arrancar_web(config, service, logger)
 
         window = MainWindow(
@@ -215,6 +226,8 @@ def main() -> int:
         worker.stop()
         if telemetria is not None:
             telemetria.stop()
+        if diag_log is not None:
+            diag_log.close()
         adapter.disconnect()
         return exit_code
     finally:

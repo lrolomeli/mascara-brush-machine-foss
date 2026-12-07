@@ -41,5 +41,12 @@
         "events_retention_days": 365,
         "cycles_retention_days": 365,
         "queue_max": 20000
+    },
+    "diagnostics_log": {
+        "enabled": true,
+        "path": "data/logs/diagnostics.log",
+        "mode": "changes",
+        "max_bytes": 5242880,
+        "backups": 5
     }
 }

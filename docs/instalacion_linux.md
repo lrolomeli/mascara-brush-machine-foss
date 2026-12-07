@@ -159,6 +159,10 @@ sqlite3 data/ma1.db ".backup 'data/copia.db'"
 
 Retencion, esquema y consultas: [`datos.md`](datos.md).
 
+El **diagnostico** se guarda aparte, sin base de datos, en
+`data/logs/diagnostics.log` (texto plano, rotacion 5 MB x 5). Ver
+[`diagnostico.md`](diagnostico.md).
+
 ## Desinstalacion
 
 ```bash
