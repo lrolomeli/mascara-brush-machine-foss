@@ -53,7 +53,7 @@
 (*   %M4.7 OUTPUT_ENABLE (E-stop AND (sin alarma OR manual))                     *)
 (*   %M12..%M15 CMD_*  %M25.x CMD_M*  %M40..%M42 Auto_*  %M50..%M52 deseadas   *)
 (*   %M70.0..%M70.6 Q de timers  %M22/%M23 estado interno del servo             *)
-(*   %M90.0/1 PHOME DONE/ERR  .2/3 PABS  .4/5 PJOG  .6 PSTOP DONE               *)
+(*   %M90.0/1 PHOME DONE/ERR  .2/3 PABS  .4/5 PJOG  .6 PSTOP ERR                *)
 (*   T30 timeout movimiento  T32 watchdog BUSY  T33 watchdog STOP              *)
 (* ============================================================================ *)
 
@@ -598,6 +598,7 @@ R %M22.1
 LD %M90.1
 OR %M90.3
 OR %M90.5
+OR %M90.6
 S %M22.7
 R %M22.1
 R %M22.6
@@ -649,10 +650,6 @@ R %M23.2
 R %M22.4
 R %M22.5
 
-LD %M90.6
-R %M23.3
-R %M22.5
-
 
 (* NETWORK 42: Servo - timeout de movimiento/stop y watchdog de BUSY *)
 LD %M22.2
@@ -683,6 +680,14 @@ LD %M24.1
 R %M23.3
 R %M22.5
 S %M22.7
+
+(* PSTOP no tiene DONE: el stop es un pulso de 2 ticks (flanco de subida). *)
+LD %M23.3
+TON T34, 2
+ST %M24.2
+LD %M24.2
+R %M23.3
+R %M22.5
 
 
 (* NETWORK 43: Servo - instrucciones de posicion *)

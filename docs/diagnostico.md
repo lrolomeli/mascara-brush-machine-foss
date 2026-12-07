@@ -80,6 +80,10 @@ un arranque/descarga con una operacion a medias, porque `%M` es memoria
 retenida. Desde la red 1 el estado del servo se limpia en el primer ciclo y
 `RESET ESTADO` hace un reset completo; si vuelve a salir `91`, es un BUSY real.
 
+`92` es el watchdog de STOP. `PSTOP` no tiene DONE: la parada es un pulso de
+2 ticks y su error real se lee en `%MB83`. Con la correccion, una parada normal
+no debe generar `92`; si vuelve a salir, el stop se quedo pegado.
+
 Configuracion (`config/app_config.json`):
 
 ```json

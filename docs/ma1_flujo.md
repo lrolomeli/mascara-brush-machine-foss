@@ -174,6 +174,9 @@ movimiento / watchdog BUSY / watchdog STOP. Se limpia con `RESET_FAULT`.
 > en el primer ciclo y en `RESET_FAULT`: `%M` es memoria retenida y, sin esto,
 > un BUSY o un EXEC viejo puede provocar un fallo falso (codigo 91) o un
 > movimiento al arrancar.
+>
+> `PSTOP` no tiene salida DONE (solo ERR): la parada se pide con un pulso de
+> 2 ticks y su error real, si lo hay, se lee en `%MB83` -> `VW122`.
 
 ### 4.4 Estado y alarmas
 
@@ -270,7 +273,7 @@ stateDiagram-v2
     IDLE --> STOPPING: STOP / E-stop / disable
     HOMING --> FAULT: ERR / timeout
     MOVING --> FAULT: ERR / timeout
-    STOPPING --> IDLE: PSTOP done
+    STOPPING --> IDLE: fin del pulso PSTOP
     FAULT --> DISABLED: RESET_FAULT
     STOPPING --> DISABLED: E-stop
 ```
@@ -279,7 +282,7 @@ Pseudocodigo:
 
 ```text
 si E-stop o fallo:
-    Q0.3 = 0; PSTOP; estado = DISABLED/FAULT
+    Q0.3 = 0; PSTOP (pulso); estado = DISABLED/FAULT
 
 si flanco ENABLE y E-stop libre y sin fallo:
     latch_enable = 1
