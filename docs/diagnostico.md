@@ -75,6 +75,11 @@ fallo del servo: `1..5` parametros de la instruccion, `80..83`
 `PHOME/PABS/PJOG/PSTOP` y `90..92` timeout/watchdogs. Se limpia al pulsar
 **RESET FALLO**.
 
+`91` es el watchdog de BUSY: `%M22.5` activo sin operacion en curso. Tipico de
+un arranque/descarga con una operacion a medias, porque `%M` es memoria
+retenida. Desde la red 1 el estado del servo se limpia en el primer ciclo y
+`RESET ESTADO` hace un reset completo; si vuelve a salir `91`, es un BUSY real.
+
 Configuracion (`config/app_config.json`):
 
 ```json

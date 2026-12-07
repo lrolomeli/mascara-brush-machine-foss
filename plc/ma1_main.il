@@ -100,6 +100,19 @@ LD %SM0.1
 R %M22.6
 LD %SM0.1
 R %M22.7
+
+(* Estado del servo: M es memoria retenida; limpiar bits al arrancar. *)
+LD %SM0.1
+R %M22.0
+R %M22.2
+R %M22.3
+R %M22.4
+R %M22.5
+R %M23.0
+R %M23.1
+R %M23.2
+R %M23.3
+
 LD %SM0.1
 R %M9.0
 LD %SM0.1
@@ -600,6 +613,14 @@ LD %M4.6
 ANDN %M22.0
 AND %M0.3
 R %M22.7
+R %M22.5
+R %M23.0
+R %M23.1
+R %M23.2
+R %M23.3
+R %M22.2
+R %M22.3
+R %M22.4
 R %M90.0
 R %M90.1
 R %M90.2
@@ -642,6 +663,7 @@ ST %M24.4
 LD %M24.4
 S %M22.7
 S %M23.3
+R %M22.5
 
 LD %M22.5
 ANDN %M22.2
@@ -659,6 +681,7 @@ TON T33, 30
 ST %M24.1
 LD %M24.1
 R %M23.3
+R %M22.5
 S %M22.7
 
 

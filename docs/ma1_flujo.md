@@ -170,6 +170,11 @@ aunque la rutina este en marcha. Solo el E-stop y un fallo del servo lo paran.
 posicion, `80..83` error de `PHOME/PABS/PJOG/PSTOP`, `90..92` timeout de
 movimiento / watchdog BUSY / watchdog STOP. Se limpia con `RESET_FAULT`.
 
+> El estado interno del servo (`%M22.2..%M22.5` y `%M23.0..%M23.3`) se limpia
+> en el primer ciclo y en `RESET_FAULT`: `%M` es memoria retenida y, sin esto,
+> un BUSY o un EXEC viejo puede provocar un fallo falso (codigo 91) o un
+> movimiento al arrancar.
+
 ### 4.4 Estado y alarmas
 
 | `%VW` | Holding | Tag |
