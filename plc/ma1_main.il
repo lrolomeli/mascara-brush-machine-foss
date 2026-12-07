@@ -696,6 +696,26 @@ LD %M22.7
 MOVE 9, %VW120
 
 
+(* NETWORK 44b: Servo - codigo de error para diagnostico (VW122 = holding 161) *)
+(* VB122 es el byte bajo de VW122 (Kinco: VB0 = byte bajo de VW0).            *)
+LD %M4.6
+MOVE 0, %VW122
+LD %M24.4
+MOVE 90, %VW122
+LD %M24.0
+MOVE 91, %VW122
+LD %M24.1
+MOVE 92, %VW122
+LD %M90.1
+MOVE %MB80, %VB122
+LD %M90.3
+MOVE %MB81, %VB122
+LD %M90.5
+MOVE %MB82, %VB122
+LD %M90.6
+MOVE %MB83, %VB122
+
+
 (* NETWORK 45: Multiplexor Auto/Manual - valvulas *)
 LD %M3.6
 AND %M12.4

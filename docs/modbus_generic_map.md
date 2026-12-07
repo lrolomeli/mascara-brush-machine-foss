@@ -139,7 +139,7 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | SERVO_MODE | 114 | 157 | Modo de homing |
 | SERVO_POS_ACT | 116/118 | 158/159 | Posicion actual (`VD116`) |
 | SERVO_STATUS | 120 | 160 | 0 off, 1 idle, 2 home, 3 move, 4 jog, 5 stop, 9 fault |
-| SERVO_ERRID | 122 | 161 | Codigo de error |
+| SERVO_ERRID | 122 | 161 | Codigo de error: 1-5 parametros, 80-83 PHOME/PABS/PJOG/PSTOP, 90-92 timeout/watchdog |
 | SERVO_SPEED | 124 | 162 | Legacy (vista "Servo"); reservado |
 | SERVO_POS_TARGET | 126 | 163 | Legacy (vista "Servo"); reservado |
 | SERVO_ACTUAL_SPEED | 130 | 165 | Reservado (0) |

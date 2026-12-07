@@ -21,7 +21,7 @@ y sin abrir un segundo cliente. Usa la misma conexion del `ModbusWorker`.
 2. Elige el area (`VW`, `VD`, `Q`, `I`).
 3. Escribe una lista separada por comas, espacios o saltos de linea:
    ```text
-   VW404, VW420, VW422, VW424, VW428, VW120
+   VW404, VW420, VW422, VW424, VW428, VW120, VW122
    ```
    Tambien acepta prefijos mezclados:
    ```text
@@ -36,7 +36,7 @@ y sin abrir un segundo cliente. Usa la misma conexion del `ModbusWorker`.
 
 ## Presets
 
-- **Alarmas**: `VW404, VW420, VW422, VW424, VW428, VW120`
+- **Alarmas**: `VW404, VW420, VW422, VW424, VW428, VW120, VW122`
 - **Servo**: `VW120, VW122, VD116, VW70, VW72, VW74, VW76, VW78, VW80, VW82`
 - **E/S**: `I0.0, I0.1, I0.2, I0.3, Q1.0, Q1.1, Q2.0, Q3.0`
 
@@ -69,6 +69,11 @@ rotacion 5 MB x 5). Una linea por valor:
 - **REGISTRAR EN LOG** guarda todas las lecturas (tambien las de AUTO).
 - **GUARDAR AHORA** guarda la tabla actual con la nota que escribas.
 - Sin registrar, el modo `changes` solo guarda cuando cambian los valores.
+
+`VW122` (`SERVO_ERRID`, incluido en el preset **Alarmas**) da la causa del
+fallo del servo: `1..5` parametros de la instruccion, `80..83`
+`PHOME/PABS/PJOG/PSTOP` y `90..92` timeout/watchdogs. Se limpia al pulsar
+**RESET FALLO**.
 
 Configuracion (`config/app_config.json`):
 

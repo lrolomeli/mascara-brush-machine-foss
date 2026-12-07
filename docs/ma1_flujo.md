@@ -166,6 +166,10 @@ aunque la rutina este en marcha. Solo el E-stop y un fallo del servo lo paran.
 | 120 | 160 | SERVO_STATUS |
 | 122 | 161 | SERVO_ERRID |
 
+`SERVO_ERRID` (VW122): `1..5` error de parametros de la instruccion de
+posicion, `80..83` error de `PHOME/PABS/PJOG/PSTOP`, `90..92` timeout de
+movimiento / watchdog BUSY / watchdog STOP. Se limpia con `RESET_FAULT`.
+
 ### 4.4 Estado y alarmas
 
 | `%VW` | Holding | Tag |

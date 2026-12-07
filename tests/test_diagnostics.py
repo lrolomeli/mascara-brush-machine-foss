@@ -50,6 +50,10 @@ def main() -> int:
     for name, text in PRESETS.items():
         assert parse_tokens(text, "VW"), f"preset vacio: {name}"
 
+    alarmas = {r.label: r for r in parse_tokens(PRESETS["Alarmas"], "VW")}
+    assert "VW122" in alarmas
+    assert alarmas["VW122"].address == 161
+
     word = result_from_values(by_label["VW420"], [0x1234])
     assert word.value == 0x1234
     assert word.hex_text == "0x1234"

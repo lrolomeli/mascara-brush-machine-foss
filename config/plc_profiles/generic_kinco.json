@@ -526,7 +526,7 @@
         "SERVO_ERRID": {
             "type": "holding_register",
             "address": 161,
-            "description": "Servo: codigo de error (%VW122)"
+            "description": "Servo: error 1-5 parametros, 80-83 PHOME/PABS/PJOG/PSTOP, 90-92 timeout/watchdog (%VW122)"
         },
         "SERVO_SPEED": {
             "type": "holding_register",

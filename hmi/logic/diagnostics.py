@@ -43,7 +43,7 @@ AREA_LABELS = {
 AREA_KEYS = tuple(AREA_LABELS.keys())
 
 PRESETS = {
-    "Alarmas": "VW404, VW420, VW422, VW424, VW428, VW120",
+    "Alarmas": "VW404, VW420, VW422, VW424, VW428, VW120, VW122",
     "Servo": "VW120, VW122, VD116, VW70, VW72, VW74, VW76, VW78, VW80, VW82",
     "E/S": "I0.0, I0.1, I0.2, I0.3, Q1.0, Q1.1, Q2.0, Q3.0",
 }

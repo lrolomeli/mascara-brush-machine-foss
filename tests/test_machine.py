@@ -17,6 +17,7 @@ MACHINE = MachineModel.from_json(
 
 def test_maquina_valida_contra_perfil():
     assert MACHINE.validate(PROFILE) == []
+    assert "VW122" in MACHINE.diagnostics_presets["Alarmas"]
 
 
 def test_detecta_tag_inexistente():
