@@ -37,6 +37,25 @@ class AlarmDef:
     label: str
 
 
+@dataclass(frozen=True)
+class StepDef:
+    value: int
+    label: str
+
+
+@dataclass(frozen=True)
+class SubroutineDef:
+    id: int
+    label: str
+    register: str
+    steps: tuple[StepDef, ...]
+    release_step: int | None = None
+
+    @property
+    def values(self) -> tuple[int, ...]:
+        return tuple(step.value for step in self.steps)
+
+
 @dataclass
 class MachineModel:
     id: str
@@ -47,6 +66,7 @@ class MachineModel:
     sensors: list[SensorDef] = field(default_factory=list)
     outputs: list[OutputDef] = field(default_factory=list)
     alarms: list[AlarmDef] = field(default_factory=list)
+    subroutines: list[SubroutineDef] = field(default_factory=list)
     diagnostics_presets: dict[str, str] = field(default_factory=dict)
 
     @classmethod
@@ -62,6 +82,7 @@ class MachineModel:
         sensors = cls._parse_sensors(path, raw.get("sensors", []))
         outputs = cls._parse_outputs(path, raw.get("outputs", []))
         alarms = cls._parse_alarms(path, raw.get("alarms", []))
+        subroutines = cls._parse_steps(path, raw.get("steps", {}) or {})
         diagnostics = raw.get("diagnostics", {}) or {}
         presets = diagnostics.get("presets", {}) if isinstance(diagnostics, dict) else {}
         if not isinstance(presets, dict):
@@ -76,6 +97,7 @@ class MachineModel:
             sensors=sensors,
             outputs=outputs,
             alarms=alarms,
+            subroutines=subroutines,
             diagnostics_presets={str(k): str(v) for k, v in presets.items()},
         )
 
@@ -109,6 +131,86 @@ class MachineModel:
             result.append(AlarmDef(str(item["tag"]), str(item.get("label", item["tag"]))))
         return result
 
+    @staticmethod
+    def _parse_steps(path: Path, raw: dict) -> list[SubroutineDef]:
+        if not raw:
+            return []
+        if not isinstance(raw, dict):
+            raise MachineError(f"{path.name}: 'steps' debe ser un objeto")
+        items = raw.get("subroutines", [])
+        if not isinstance(items, list):
+            raise MachineError(f"{path.name}: steps.subroutines debe ser una lista")
+
+        result: list[SubroutineDef] = []
+        ids: set[int] = set()
+        valores: dict[int, int] = {}
+        for item in items:
+            if not isinstance(item, dict):
+                raise MachineError(f"{path.name}: subrutina invalida: {item!r}")
+            try:
+                sub_id = int(item["id"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise MachineError(
+                    f"{path.name}: subrutina sin 'id' valido: {item!r}") from exc
+            if sub_id <= 0:
+                raise MachineError(f"{path.name}: id de subrutina debe ser > 0")
+            if sub_id in ids:
+                raise MachineError(f"{path.name}: subrutina {sub_id} duplicada")
+            ids.add(sub_id)
+
+            register = str(item.get("register", "")).strip()
+            if not register:
+                raise MachineError(
+                    f"{path.name}: subrutina {sub_id} sin 'register'")
+            etiqueta = str(item.get("label", f"Subrutina {sub_id}"))
+
+            raw_steps = item.get("steps", item.get("items", []))
+            if not isinstance(raw_steps, list) or not raw_steps:
+                raise MachineError(
+                    f"{path.name}: subrutina {sub_id} sin pasos")
+            pasos: list[StepDef] = []
+            anterior: int | None = None
+            for paso in raw_steps:
+                if not isinstance(paso, dict) or "value" not in paso:
+                    raise MachineError(
+                        f"{path.name}: paso invalido en sub {sub_id}: {paso!r}")
+                try:
+                    valor = int(paso["value"])
+                except (TypeError, ValueError) as exc:
+                    raise MachineError(
+                        f"{path.name}: paso no numerico en sub {sub_id}") from exc
+                if anterior is not None and valor <= anterior:
+                    raise MachineError(
+                        f"{path.name}: pasos de sub {sub_id} deben ser crecientes")
+                if valor in valores:
+                    raise MachineError(
+                        f"{path.name}: paso {valor} repetido "
+                        f"(sub {valores[valor]} y sub {sub_id})")
+                valores[valor] = sub_id
+                anterior = valor
+                pasos.append(StepDef(valor, str(paso.get("label", valor))))
+
+            release = item.get("release")
+            if release is not None:
+                try:
+                    release = int(release)
+                except (TypeError, ValueError) as exc:
+                    raise MachineError(
+                        f"{path.name}: release no numerico en sub {sub_id}") from exc
+                if release not in [step.value for step in pasos]:
+                    raise MachineError(
+                        f"{path.name}: release {release} no es un paso "
+                        f"de la sub {sub_id}")
+
+            result.append(SubroutineDef(
+                id=sub_id,
+                label=etiqueta,
+                register=register,
+                steps=tuple(pasos),
+                release_step=release,
+            ))
+        return result
+
     # ------------------------------------------------------------------
     # Vistas derivadas
     # ------------------------------------------------------------------
@@ -127,6 +229,52 @@ class MachineModel:
     @property
     def output_commands(self) -> list[str]:
         return [output.command for output in self.outputs]
+
+    # ------------------------------------------------------------------
+    # Catalogo de pasos
+    # ------------------------------------------------------------------
+    def subroutine(self, sub_id: int) -> SubroutineDef | None:
+        for sub in self.subroutines:
+            if sub.id == sub_id:
+                return sub
+        return None
+
+    def is_valid_target(self, sub_id: int, step: int) -> bool:
+        sub = self.subroutine(sub_id)
+        return sub is not None and step in sub.values
+
+    def step_label(self, sub_id: int, step: int) -> str:
+        sub = self.subroutine(sub_id)
+        if sub is not None:
+            for item in sub.steps:
+                if item.value == step:
+                    return item.label
+        return str(step)
+
+    def _flat_steps(self) -> list[tuple[int, int]]:
+        return [(sub.id, step.value)
+                for sub in self.subroutines
+                for step in sub.steps]
+
+    def previous_target(self, sub_id: int,
+                        step: int) -> tuple[int, int] | None:
+        """Paso anterior en el orden global Sub1 -> Sub2 -> Sub3."""
+        plano = self._flat_steps()
+        try:
+            indice = plano.index((sub_id, step))
+        except ValueError:
+            return None
+        return plano[indice - 1] if indice > 0 else None
+
+    def next_target(self, sub_id: int, step: int) -> tuple[int, int] | None:
+        plano = self._flat_steps()
+        try:
+            indice = plano.index((sub_id, step))
+        except ValueError:
+            return None
+        if indice + 1 < len(plano):
+            return plano[indice + 1]
+        return None
 
     def has_capability(self, name: str) -> bool:
         return name in self.capabilities
@@ -167,5 +315,23 @@ class MachineModel:
             elif tag.modbus_type != "holding_register":
                 problems.append(
                     f"alarma '{alarm.tag}': es {tag.modbus_type}, "
+                    "se esperaba holding_register")
+        for sub in self.subroutines:
+            tag = profile.tags.get(sub.register)
+            if tag is None:
+                problems.append(
+                    f"subrutina {sub.id}: registro '{sub.register}' "
+                    "falta en el perfil PLC")
+            elif tag.modbus_type != "holding_register":
+                problems.append(
+                    f"subrutina {sub.id}: '{sub.register}' es "
+                    f"{tag.modbus_type}, se esperaba holding_register")
+        if self.subroutines:
+            tag = profile.tags.get("SUB_ID")
+            if tag is None:
+                problems.append("subrutinas: falta 'SUB_ID' en el perfil PLC")
+            elif tag.modbus_type != "holding_register":
+                problems.append(
+                    f"subrutinas: 'SUB_ID' es {tag.modbus_type}, "
                     "se esperaba holding_register")
         return problems

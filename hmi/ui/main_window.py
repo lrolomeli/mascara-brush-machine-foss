@@ -170,6 +170,8 @@ class MainWindow(QMainWindow):
 
         if self._manual_view is not None:
             self._manual_view.step_next.connect(self._commands.step)
+            self._manual_view.step_jump.connect(self._commands.step_jump)
+            self._manual_view.reset_sequence.connect(self._commands.reset)
 
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.output_command.connect(
@@ -211,9 +213,8 @@ class MainWindow(QMainWindow):
 
     @Slot(dict)
     def _on_data(self, data: dict) -> None:
-        alambre, pinza = presenters.steps_state(data)
         if self._manual_view is not None:
-            self._manual_view.render(alambre, pinza)
+            self._manual_view.render(presenters.steps_state(data))
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.render(
                 presenters.outputs_state(data, self._machine.outputs))
@@ -236,6 +237,9 @@ class MainWindow(QMainWindow):
         self._is_manual = mode.is_manual
         self._controls.apply_mode(mode)
         self._update_outputs_mode()
+        if self._manual_view is not None:
+            self._manual_view.set_enabled(
+                not mode.is_manual and mode.step_mode and not mode.continuous)
 
     @Slot()
     def _on_alarms_cleared(self) -> None:

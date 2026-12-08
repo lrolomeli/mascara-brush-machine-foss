@@ -42,6 +42,13 @@ def main() -> int:
     assert states[-1].debug_enabled is False
     assert "AUTOMATIC" in modes
 
+    ctrl.update_data({tags.MODE_MANUAL: False, tags.PASO_ALAMBRE: 10,
+                      tags.PASO_PINZA: 0, tags.PASO_SUB3: 330,
+                      tags.MODE_STEP: True, tags.MODE_DEBUG: True})
+    assert states[-1].step_mode is True
+    assert states[-1].debug is True
+    assert states[-1].in_reset is False
+
     # request_mode aplica hold: ignora el PLC durante HOLD_SECONDS
     clock[0] = 1.0
     ctrl.request_mode("MANUAL")

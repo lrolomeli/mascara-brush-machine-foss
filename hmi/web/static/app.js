@@ -145,7 +145,9 @@ function pintar() {
   $("conn").textContent = maquina.connected ? "PLC EN LÍNEA" : "PLC SIN CONEXIÓN";
   $("conn").className = "pill " + (maquina.connected ? "ok" : "bad");
   $("mode").textContent = maquina.mode;
-  $("steps").textContent = `paso ${maquina.steps.wire}/${maquina.steps.grip}`;
+  $("steps").textContent =
+    `paso ${maquina.steps.wire}/${maquina.steps.grip}/${maquina.steps.sub3}` +
+    ` · sub ${maquina.steps.sub}`;
   $("servo").textContent = `servo ${maquina.servo.position}`;
   $("servo-pos").textContent = maquina.servo.position;
 

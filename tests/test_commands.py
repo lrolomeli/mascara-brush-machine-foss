@@ -24,6 +24,7 @@ def main() -> int:
     cmd.cycle_stop()
     cmd.reset()
     cmd.step()
+    cmd.step_jump(2, 210)
     first_output = MACHINE.output_commands[0]
     cmd.set_output(first_output, True)
     cmd.clear_outputs()
@@ -50,6 +51,8 @@ def main() -> int:
     assert has(tags.CMD_CYCLE_STOP, True)
     assert has(tags.CMD_PAUSE, True)
     assert has(tags.BTN_STEP, True)
+    assert has(tags.SUB_SELECT, 2) and has(tags.STEP_TARGET, 210)
+    assert has(tags.CMD_STEP_JUMP, True)
     assert has(tags.MODE_AUTO, False) and has(tags.MODE_MANUAL, True)
     assert has(tags.S4_CONTINUOUS, True)
     assert has(tags.MODE_STEP, True)

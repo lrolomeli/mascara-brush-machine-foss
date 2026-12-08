@@ -47,3 +47,15 @@ class MachineMode:
     in_reset: bool = True
     continuous: bool = False
     debug_enabled: bool = True
+    step_mode: bool = False
+    debug: bool = False
+
+
+@dataclass
+class StepsState:
+    """Pasos actuales de las subrutinas y subrutina activa en debug."""
+
+    wire: int = 0
+    grip: int = 0
+    sub3: int = 0
+    sub_id: int = 0

@@ -14,6 +14,9 @@
 - Forzado manual de las 20 salidas (valvulas + motores) desde **Actuadores**.
 - E-stop fisico `I0.2` + `CMD_ESTOP`.
 - Alarma de fallo de servo.
+- **Debug de pasos**: registros `Paso_Sub3` y `SUB_ID`, comandos
+  `CMD_STEP_JUMP`/`STEP_TARGET`/`SUB_SELECT` y saltos validados por rango.
+  El catalogo de pasos vive en `config/machines/ma1.json`.
 - Sin secuencia automatica, sin timers de produccion, sin H8/H3/timeout.
 
 ### Que no incluye todavia
@@ -43,24 +46,33 @@ Todo eso esta en el programa completo de referencia:
 3. Pestanas:
    - **Sensores**: ver entradas.
    - **Actuadores**: forzar cada salida (comando + LED REAL).
-   - **Test Servo**: controlar el servo. **MOVER** usa la POS actual del campo;
+   - **Servo**: controlar el servo. **MOVER** usa la POS actual del campo;
      **RESET ESTADO** recupera BUSY/STOP/fallo.
    - **Diagnostico**: leer VW/VD/Q/I sin cerrar el HMI; pausa opcional del
      polling. `%M` no se puede leer por Modbus.
-   - **Depuracion**: pasos a 0 hasta que anadas la secuencia.
+   - **Depuracion**: pasos Sub1/Sub2/Sub3, siguiente/atras, ir a paso y reset
+     de secuencia. Los saltos exigen AUTOMATICO + PASO A PASO y sin CONTINUO.
+     El catalogo se edita en `config/machines/ma1.json`.
 4. La IP/puerto se cambian en **Configuracion** con **Guardar y reconectar**.
 
 ## Como anadir una etapa
 
 1. Cablea la entrada y comprueba que se ve en **Sensores**.
 2. Cablea la salida y pruebala en **Actuadores**.
-3. Anade la network en `plc/ma1_main.il`, bloque `NETWORK 11-34: ETAPAS`.
-4. Patron:
+3. Documenta el paso en `docs/banco_io.md` (salidas completas, precondiciones,
+   condicion de avance, timeout y retroceso).
+4. Anade el paso al catalogo de `config/machines/ma1.json`
+   (`steps.subroutines`) con el mismo valor y etiqueta.
+5. Anade la network en `plc/ma1_main.il`, bloque `NETWORK 11-34: ETAPAS`.
+6. Patron:
    - No ejecutar en manual: `LD %M3.6` / `JMPC ETAPAS_END`.
    - Leer sensores `%M30.x` / `%M31.x`.
-   - Escribir `Auto_*` (`%M40.x` / `%M41.x` / `%M42.x`).
-   - Si hace falta, declara un `TON` propio (p. ej. `T40`) y usa `T40.Q`.
-5. Documenta la etapa en este README o en el plan de pruebas.
+   - Escribir **todas** las salidas de la subrutina (`Auto_*`: `%M40.x`,
+     `%M41.x`, `%M42.x`), encendidas y apagadas.
+   - Condicion de avance: `LDN %M3.7` / `OR %M21.2` / `AND` sensor/timer.
+   - Si hace falta, declara un `TON` propio (`T40+` Sub1, `T50+` Sub2,
+     `T60+` Sub3) y usa su salida.
+   - Al cambiar de subrutina en debug, escribe `SUB_ID` (`%VW408`).
 
 ## Referencias
 

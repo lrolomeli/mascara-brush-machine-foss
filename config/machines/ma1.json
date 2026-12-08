@@ -62,6 +62,39 @@
         { "tag": "SERVO_FAULT", "label": "Fallo Servomotor" },
         { "tag": "STEP_TIMEOUT", "label": "Timeout de Paso" }
     ],
+    "steps": {
+        "subroutines": [
+            {
+                "id": 1,
+                "label": "Subrutina 1",
+                "register": "Paso_Alambre",
+                "steps": [
+                    { "value": 100, "label": "Reposo Sub1" },
+                    { "value": 190, "label": "Fin Sub1" }
+                ]
+            },
+            {
+                "id": 2,
+                "label": "Subrutina 2",
+                "register": "Paso_Pinza",
+                "steps": [
+                    { "value": 200, "label": "Reposo Sub2" },
+                    { "value": 290, "label": "Fin Sub2" }
+                ]
+            },
+            {
+                "id": 3,
+                "label": "Subrutina 3",
+                "register": "Paso_Sub3",
+                "release": 330,
+                "steps": [
+                    { "value": 300, "label": "Reposo Sub3" },
+                    { "value": 330, "label": "Libera Sub1/Sub2" },
+                    { "value": 390, "label": "Fin Sub3" }
+                ]
+            }
+        ]
+    },
     "diagnostics": {
         "presets": {
             "Alarmas": "VW404, VW420, VW422, VW424, VW428, VW120, VW122",

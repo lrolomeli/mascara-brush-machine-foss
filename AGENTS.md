@@ -104,6 +104,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/ui/views/servo_test_view.py` | Pestana **"Servo"** (comandos y parametros en `%V`). Una sola pagina: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste fino +-1/+-10/+-100 y grueso +-1000) y MAXF 5000-30000. |
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
+| `docs/banco_io.md` | **Banco de pruebas**: inventario de sensores/valvulas, reglas antichoque, tablas de pasos, cruce de subrutinas y bitacora. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |
 | `docs/modbus_generic_map.md` | **Mapa completo** de nombres simbólicos ↔ direcciones Modbus + secuencia. |
 | `docs/maquina_referencia.md` | Referencia de diseño/depuración: I/O real, tablas de pasos, forzado manual. |
@@ -175,7 +176,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 
 | Pestaña | View | Descripción |
 |---------|------|-------------|
-| Depuracion por pasos | `manual_view` | Displays Paso Alambre/Pinza + botón PASO SIGUIENTE |
+| Depuracion por pasos | `manual_view` | Pasos Sub1/Sub2/Sub3 + PASO SIGUIENTE/ATRAS, IR A PASO y RESET SECUENCIA (AUTOMATICO + PASO A PASO) |
 | Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
 | Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |

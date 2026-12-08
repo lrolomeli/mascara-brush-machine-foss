@@ -54,6 +54,7 @@ El puerto por defecto es **8080** (`web.port`). La interfaz está en
 | PARO | operador autenticado (no exige el mando: parar nunca se bloquea) |
 | RESET | tener el mando |
 | PASO | AUTOMÁTICO + tener el mando |
+| Ir a paso / paso atrás | AUTOMÁTICO + PASO A PASO + sin CONTINUO + tener el mando |
 | Cambiar MANUAL/AUTOMÁTICO | máquina en RESET + tener el mando |
 | CONTINUO / PASO A PASO | AUTOMÁTICO + tener el mando |
 | DEBUG | MANUAL y sin CONTINUO + tener el mando |

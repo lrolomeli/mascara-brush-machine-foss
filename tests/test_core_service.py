@@ -302,3 +302,76 @@ def test_execute_audita_en_el_bus():
 
     assert eventos[0][1]["ok"] is True
     assert eventos[0][1]["reason"] == ""
+
+
+def _en_paso_a_paso(estado) -> None:
+    estado.update({
+        tags.MODE_MANUAL: 0,
+        tags.MODE_STEP: 1,
+        tags.S4_CONTINUOUS: 0,
+    })
+
+
+def test_step_jump_exige_automatico_y_paso_a_paso():
+    servicio, runtime, estado = crear()
+    tomar_local(servicio)
+    estado.update({tags.MODE_MANUAL: 1})
+
+    with pytest.raises(CommandRejected) as error:
+        servicio.execute("panel", "step_jump", {"sub": 1, "step": 100})
+    assert error.value.code == "wrong_mode"
+
+    estado.update({tags.MODE_MANUAL: 0})
+    with pytest.raises(CommandRejected) as error:
+        servicio.execute("panel", "step_jump", {"sub": 1, "step": 100})
+    assert error.value.code == "wrong_mode"
+
+    _en_paso_a_paso(estado)
+    servicio.execute("panel", "step_jump", {"sub": 1, "step": 100})
+    assert (tags.SUB_SELECT, 1) in runtime.writes
+    assert (tags.STEP_TARGET, 100) in runtime.writes
+    assert (tags.CMD_STEP_JUMP, True) in runtime.writes
+
+
+def test_step_jump_rechaza_paso_inexistente_y_continuo():
+    servicio, runtime, estado = crear()
+    tomar_local(servicio)
+    _en_paso_a_paso(estado)
+
+    with pytest.raises(CommandRejected) as error:
+        servicio.execute("panel", "step_jump", {"sub": 1, "step": 200})
+    assert error.value.code == "bad_param"
+
+    estado.update({tags.MODE_MANUAL: 0, tags.MODE_STEP: 1,
+                   tags.S4_CONTINUOUS: 1})
+    with pytest.raises(CommandRejected) as error:
+        servicio.execute("panel", "step_jump", {"sub": 1, "step": 100})
+    assert error.value.code == "wrong_mode"
+
+
+def test_step_prev_calcula_el_paso_anterior():
+    servicio, runtime, estado = crear()
+    tomar_local(servicio)
+    _en_paso_a_paso(estado)
+    estado.update({
+        tags.MODE_MANUAL: 0,
+        tags.MODE_STEP: 1,
+        tags.PASO_PINZA: 200,
+        tags.SUB_ID: 2,
+    })
+
+    servicio.execute("panel", "step_prev", {})
+
+    assert (tags.SUB_SELECT, 1) in runtime.writes
+    assert (tags.STEP_TARGET, 190) in runtime.writes
+    assert (tags.CMD_STEP_JUMP, True) in runtime.writes
+
+
+def test_step_prev_rechaza_el_primero():
+    servicio, _runtime, estado = crear()
+    tomar_local(servicio)
+    _en_paso_a_paso(estado)
+
+    with pytest.raises(CommandRejected) as error:
+        servicio.execute("panel", "step_prev", {"sub": 1, "step": 100})
+    assert error.value.code == "bad_param"

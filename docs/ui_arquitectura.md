@@ -69,7 +69,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
 | `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
-| `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
+| `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | Tres displays de subrutina + pasos siguiente/atras, ir a paso y reset; `render(StepsState)`. |
 | `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |

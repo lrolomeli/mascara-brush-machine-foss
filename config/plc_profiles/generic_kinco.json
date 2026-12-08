@@ -453,6 +453,26 @@
             "address": 141,
             "description": "Servo: reset de fallo (flanco) (%VW82)"
         },
+        "CMD_STEP_PREV": {
+            "type": "holding_register",
+            "address": 142,
+            "description": "Debug: retroceder al paso anterior (%VW84)"
+        },
+        "CMD_STEP_JUMP": {
+            "type": "holding_register",
+            "address": 143,
+            "description": "Debug: aplicar STEP_TARGET (%VW86)"
+        },
+        "STEP_TARGET": {
+            "type": "holding_register",
+            "address": 144,
+            "description": "Debug: paso destino (%VW88)"
+        },
+        "SUB_SELECT": {
+            "type": "holding_register",
+            "address": 145,
+            "description": "Debug: subrutina destino (%VW90)"
+        },
         "SERVO_JOG_FWD": {
             "type": "holding_register",
             "address": 138,
@@ -562,6 +582,16 @@
             "type": "holding_register",
             "address": 301,
             "description": "Alias de Paso_Pinza"
+        },
+        "Paso_Sub3": {
+            "type": "holding_register",
+            "address": 303,
+            "description": "Paso de la subrutina 3 (%VW406)"
+        },
+        "SUB_ID": {
+            "type": "holding_register",
+            "address": 304,
+            "description": "Subrutina activa en debug (%VW408)"
         },
         "MACHINE_STATE": {
             "type": "holding_register",

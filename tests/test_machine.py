@@ -41,3 +41,20 @@ def test_registro_filtra_por_capacidades():
                                                "diagnostics"])
     keys = [tab.key for tab in tabs_for_machine(sin_servo)]
     assert "servo" not in keys
+
+
+def test_catalogo_de_pasos():
+    assert [sub.id for sub in MACHINE.subroutines] == [1, 2, 3]
+    assert MACHINE.is_valid_target(1, 100) is True
+    assert MACHINE.is_valid_target(1, 200) is False
+    assert MACHINE.previous_target(2, 200) == (1, 190)
+    assert MACHINE.previous_target(1, 100) is None
+    assert MACHINE.next_target(3, 330) == (3, 390)
+    assert MACHINE.subroutine(3).release_step == 330
+
+
+def test_detecta_registro_de_subrutina_inexistente():
+    sub1 = replace(MACHINE.subroutine(1), register="NO_EXISTE")
+    broken = replace(MACHINE, subroutines=[sub1])
+    problems = broken.validate(PROFILE)
+    assert any("NO_EXISTE" in problem for problem in problems)

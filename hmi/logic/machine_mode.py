@@ -62,15 +62,22 @@ class MachineModeController(QObject):
             self._manual = manual
             self.mode_changed.emit("MANUAL" if manual else "AUTOMATIC")
 
-        in_reset = (int(data.get(tags.PASO_ALAMBRE, 0)) == 0 and
-                    int(data.get(tags.PASO_PINZA, 0)) == 0)
+        in_reset = all(
+            int(data.get(tag, 0)) == 0
+            for tag in (tags.PASO_ALAMBRE, tags.PASO_PINZA, tags.PASO_SUB3)
+        )
         continuous = bool(data.get(tags.S4_CONTINUOUS, False))
-        self._emit_state(in_reset, continuous)
+        step_mode = bool(data.get(tags.MODE_STEP, False))
+        debug = bool(data.get(tags.MODE_DEBUG, False))
+        self._emit_state(in_reset, continuous, step_mode, debug)
 
-    def _emit_state(self, in_reset: bool, continuous: bool) -> None:
+    def _emit_state(self, in_reset: bool, continuous: bool,
+                    step_mode: bool = False, debug: bool = False) -> None:
         self.state_changed.emit(MachineMode(
             is_manual=self._manual,
             in_reset=in_reset,
             continuous=continuous,
             debug_enabled=not continuous,
+            step_mode=step_mode,
+            debug=debug,
         ))

@@ -229,7 +229,7 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 |----------------------|-----------------------------------------------------------------------------|
 | **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
 | **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
-| **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
+| **Depuracion por pasos** | Paso actual de Sub1/Sub2/Sub3 + PASO SIGUIENTE, PASO ATRAS, IR A PASO y RESET SECUENCIA. |
 | **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |

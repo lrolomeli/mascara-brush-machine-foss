@@ -23,6 +23,8 @@ def main() -> int:
         "Y1": True,
         tags.PASO_ALAMBRE: 20,
         tags.PASO_PINZA: 30,
+        tags.PASO_SUB3: 40,
+        tags.SUB_ID: 3,
         tags.SERVO_POSACT_LO: lo,
         tags.SERVO_POSACT_HI: hi,
         tags.SERVO_POS_LO: 50,
@@ -36,8 +38,9 @@ def main() -> int:
         tags.SERVO_NOT_HOMED: 0,
     }
 
-    alambre, pinza = presenters.steps_state(data)
-    assert (alambre, pinza) == (20, 30)
+    pasos = presenters.steps_state(data)
+    assert (pasos.wire, pasos.grip, pasos.sub3) == (20, 30, 40)
+    assert pasos.sub_id == 3
 
     sensors = presenters.sensors_state(data, MACHINE.sensor_items)
     by_tag = {item.tag: item for item in sensors}

@@ -40,9 +40,11 @@
 (*   VW0..VW22   comandos de maquina (holding 100..111)                         *)
 (*   VW24..VW62  forzado manual CMD_Y*/CMD_M* (holding 112..131)                *)
 (*   VW70..VW82  comandos del servo (holding 135..141)                          *)
+(*   VW84..VW90  debug de pasos: prev/jump/target/sub (holding 142..145)        *)
 (*   VW100..VW122 parametros y estado del servo (holding 150..161)              *)
-(*   VW400/402   pasos (0 en la base; las etapas los usaran)                    *)
+(*   VW400/402/406 pasos Sub1/Sub2/Sub3 (holding 300/301/303)                    *)
 (*   VW404       estado maquina (holding 302)                                   *)
+(*   VW408       subrutina activa en debug (holding 304)                        *)
 (*   VW420..428  alarmas (H8/H3/STEP_TIMEOUT a 0 hasta cablearlos)              *)
 (* ---------------------------------------------------------------------------- *)
 (* FLAGS INTERNOS PRINCIPALES                                                    *)
@@ -64,6 +66,10 @@ LD %SM0.1
 MOVE 0, %VW400
 LD %SM0.1
 MOVE 0, %VW402
+LD %SM0.1
+MOVE 0, %VW406
+LD %SM0.1
+MOVE 0, %VW408
 LD %SM0.1
 MOVE 0, %VW404
 LD %SM0.1
@@ -377,6 +383,8 @@ LD %M3.6
 )
 MOVE 0, %VW400
 MOVE 0, %VW402
+MOVE 0, %VW406
+MOVE 0, %VW408
 R %M2.5
 R %M2.6
 R %M40.0
@@ -409,6 +417,10 @@ EQ %VW400, 0
 AND(
 LD %SM0.0
 EQ %VW402, 0
+)
+AND(
+LD %SM0.0
+EQ %VW406, 0
 )
 ST %M24.5
 
@@ -443,6 +455,86 @@ MOVE 0, %VW2
 (* BTN_STEP se consume; se usara en las etapas. *)
 LD %M21.2
 MOVE 0, %VW18
+
+
+
+
+(* NETWORK 10b: Depuracion de pasos                                        *)
+(* Solo en AUTOMATICO + PASO A PASO, sin MANUAL, CONTINUO ni alarmas.       *)
+(* El HMI envia SUB_SELECT + STEP_TARGET y pulsa CMD_STEP_JUMP.             *)
+(* El PLC valida subrutina y rango; el catalogo real vive en el HMI.         *)
+
+(* Sub1: pasos 100..190 *)
+LD %M3.7
+ANDN %M3.6
+ANDN %M1.0
+ANDN %M3.0
+AND %V86.0
+AND(
+LD %SM0.0
+EQ %VW90, 1
+)
+AND(
+LD %SM0.0
+GE %VW88, 100
+)
+AND(
+LD %SM0.0
+LE %VW88, 190
+)
+MOVE %VW88, %VW400
+MOVE %VW90, %VW408
+
+(* Sub2: pasos 200..290 *)
+LD %M3.7
+ANDN %M3.6
+ANDN %M1.0
+ANDN %M3.0
+AND %V86.0
+AND(
+LD %SM0.0
+EQ %VW90, 2
+)
+AND(
+LD %SM0.0
+GE %VW88, 200
+)
+AND(
+LD %SM0.0
+LE %VW88, 290
+)
+MOVE %VW88, %VW402
+MOVE %VW90, %VW408
+
+(* Sub3: pasos 300..390 *)
+LD %M3.7
+ANDN %M3.6
+ANDN %M1.0
+ANDN %M3.0
+AND %V86.0
+AND(
+LD %SM0.0
+EQ %VW90, 3
+)
+AND(
+LD %SM0.0
+GE %VW88, 300
+)
+AND(
+LD %SM0.0
+LE %VW88, 390
+)
+MOVE %VW88, %VW406
+MOVE %VW90, %VW408
+
+(* Consumir pulsos aunque el destino no sea valido *)
+LD %V84.0
+MOVE 0, %VW84
+LD %V86.0
+MOVE 0, %VW86
+
+(* SUB_ID (%VW408) se fija al saltar y lo mantiene la subrutina activa.      *)
+(* El encadenado automatico Sub1 -> Sub2 -> Sub3 debe escribir 2/3 aqui.     *)
 
 
 
@@ -1027,9 +1119,7 @@ MOVE 6, %VW404
 
 
 (* NETWORK 50: Estado y alarmas a %V *)
-LD %SM0.0
-MOVE 0, %VW400
-MOVE 0, %VW402
+(* Los pasos se inicializan en NETWORK 1 y se limpian en NETWORK 8. *)
 
 (* H8/H3/STEP_TIMEOUT deshabilitadas hasta cablear esos sensores. *)
 LD %SM0.0

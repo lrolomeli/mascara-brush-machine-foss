@@ -35,6 +35,12 @@ class CommandRouter:
     def step(self) -> None:
         self._write(tags.BTN_STEP, True)
 
+    def step_jump(self, sub: int, step: int) -> None:
+        """Salta a un paso concreto de una subrutina (solo debug)."""
+        self._write(tags.SUB_SELECT, sub)
+        self._write(tags.STEP_TARGET, step)
+        self._pulse(tags.CMD_STEP_JUMP)
+
     def ack_alarms(self) -> None:
         self._write(tags.ACK_ALARMS, True)
 

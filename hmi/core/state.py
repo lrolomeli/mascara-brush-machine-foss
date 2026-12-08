@@ -56,6 +56,8 @@ class MachineSnapshot:
     debug_enabled: bool = True
     step_wire: int = 0
     step_grip: int = 0
+    step_sub3: int = 0
+    sub_id: int = 0
     sensors: list[SensorItem] = field(default_factory=list)
     outputs: list[OutputItem] = field(default_factory=list)
     servo: ServoStatus = field(default_factory=ServoStatus)
@@ -77,7 +79,12 @@ class MachineSnapshot:
             "step_mode": self.step_mode,
             "debug": self.debug,
             "debug_enabled": self.debug_enabled,
-            "steps": {"wire": self.step_wire, "grip": self.step_grip},
+            "steps": {
+                "wire": self.step_wire,
+                "grip": self.step_grip,
+                "sub3": self.step_sub3,
+                "sub": self.sub_id,
+            },
             "sensors": [asdict(item) for item in self.sensors],
             "outputs": [asdict(item) for item in self.outputs],
             "servo": asdict(self.servo),
@@ -139,18 +146,24 @@ class MachineState:
     # ------------------------------------------------------------------
     def _rebuild(self) -> None:
         data = self._data
-        wire, grip = steps_state(data) if data else (0, 0)
+        pasos = steps_state(data) if data else None
+        wire = pasos.wire if pasos else 0
+        grip = pasos.grip if pasos else 0
+        sub3 = pasos.sub3 if pasos else 0
+        sub_id = pasos.sub_id if pasos else 0
         continuous = bool(data.get(tags.S4_CONTINUOUS, False))
         self._snapshot = MachineSnapshot(
             connected=self._connected,
             mode=self._mode(data),
-            in_reset=(wire == 0 and grip == 0),
+            in_reset=(wire == 0 and grip == 0 and sub3 == 0),
             continuous=continuous,
             step_mode=bool(data.get(tags.MODE_STEP, False)),
             debug=bool(data.get(tags.MODE_DEBUG, False)),
             debug_enabled=not continuous,
             step_wire=wire,
             step_grip=grip,
+            step_sub3=sub3,
+            sub_id=sub_id,
             sensors=sensors_state(data, self._model.sensor_items),
             outputs=outputs_state(data, self._model.outputs),
             servo=servo_status(data),

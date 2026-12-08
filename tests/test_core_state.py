@@ -134,7 +134,7 @@ def test_to_dict_es_serializable():
     datos = estado.snapshot.to_dict()
 
     json.dumps(datos)  # no debe lanzar
-    assert datos["steps"] == {"wire": 3, "grip": 0}
+    assert datos["steps"] == {"wire": 3, "grip": 0, "sub3": 0, "sub": 0}
     assert datos["alarms"][0]["tag"] == "H8"
     assert datos["sensors"][0]["tag"] == "S8"
     assert "servo" in datos

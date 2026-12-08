@@ -36,6 +36,8 @@ algo se duplica, se elimina o se enlaza desde aqui.
 ## PLC y maquina
 
 - [`plc/`](plc/) — indice de flujo, mapas y documentacion Kinco.
+- [`banco_io.md`](banco_io.md) — inventario del banco, reglas antichoque,
+  tablas de pasos y bitacora de pruebas.
 - [`adr/`](adr/) — decisiones de arquitectura.
 - [`../plc/legacy/`](../plc/legacy/) — programas antiguos conservados solo como
   referencia historica. **No usar en produccion.**

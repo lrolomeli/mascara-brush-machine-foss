@@ -45,7 +45,7 @@ def _outputs(ctx: ViewContext) -> QWidget:
 
 
 def _manual(ctx: ViewContext) -> QWidget:
-    return ManualView()
+    return ManualView(ctx.machine.subroutines)
 
 
 def _servo(ctx: ViewContext) -> QWidget:

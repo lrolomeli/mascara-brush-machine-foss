@@ -60,6 +60,8 @@ class MachineService:
         "stop": "_stop",
         "reset": "_reset",
         "step": "_step",
+        "step_jump": "_step_jump",
+        "step_prev": "_step_prev",
         "ack_alarms": "_ack_alarms",
         "set_mode": "_set_mode",
         "set_continuous": "_set_continuous",
@@ -272,6 +274,30 @@ class MachineService:
             raise CommandRejected("el paso a paso exige modo AUTOMATICO", "wrong_mode")
         self._router.step()
 
+    def _step_jump(self, params: dict) -> None:
+        self._require_step_debug()
+        sub = self._int_param(params, "sub")
+        step = self._int_param(params, "step")
+        if not self._model.is_valid_target(sub, step):
+            raise CommandRejected(
+                f"paso {step} no existe en la subrutina {sub}", "bad_param")
+        self._router.step_jump(sub, step)
+
+    def _step_prev(self, params: dict) -> None:
+        self._require_step_debug()
+        snapshot = self._state.snapshot
+        sub = params.get("sub", self._active_sub(snapshot))
+        if isinstance(sub, bool) or not isinstance(sub, int):
+            raise CommandRejected("'sub' debe ser entero", "bad_param")
+        step = params.get("step", self._step_of(snapshot, sub))
+        if isinstance(step, bool) or not isinstance(step, int):
+            raise CommandRejected("'step' debe ser entero", "bad_param")
+        target = self._model.previous_target(sub, step)
+        if target is None:
+            raise CommandRejected(
+                f"no hay paso anterior a {sub}/{step}", "bad_param")
+        self._router.step_jump(*target)
+
     def _ack_alarms(self, _params: dict) -> None:
         self._router.ack_alarms()
 
@@ -369,6 +395,45 @@ class MachineService:
             raise CommandRejected("el servo exige la rutina parada", "not_in_reset")
         if snapshot.servo_fault:
             raise CommandRejected("el servo esta en fallo", "servo_fault")
+
+    def _require_step_debug(self) -> None:
+        """Los saltos de paso solo existen en AUTOMATICO + PASO A PASO."""
+        snapshot = self._state.snapshot
+        if snapshot.mode != MODE_AUTOMATIC:
+            raise CommandRejected(
+                "la depuracion de pasos exige modo AUTOMATICO", "wrong_mode")
+        if not snapshot.step_mode:
+            raise CommandRejected(
+                "activa PASO A PASO para saltar de paso", "wrong_mode")
+        if snapshot.continuous:
+            raise CommandRejected(
+                "desactiva CONTINUO para saltar de paso", "wrong_mode")
+        if snapshot.alarms:
+            raise CommandRejected(
+                "hay alarmas activas: resuelvelas antes de saltar", "alarm")
+        if snapshot.servo_fault:
+            raise CommandRejected(
+                "el servo esta en fallo: resuelvelo antes de saltar",
+                "servo_fault")
+
+    @staticmethod
+    def _active_sub(snapshot) -> int:
+        if snapshot.sub_id:
+            return int(snapshot.sub_id)
+        for sub, paso in ((1, snapshot.step_wire),
+                          (2, snapshot.step_grip),
+                          (3, snapshot.step_sub3)):
+            if paso:
+                return sub
+        return 1
+
+    @staticmethod
+    def _step_of(snapshot, sub: int) -> int:
+        return {
+            1: snapshot.step_wire,
+            2: snapshot.step_grip,
+            3: snapshot.step_sub3,
+        }.get(sub, 0)
 
     def _is_local_holder(self) -> bool:
         status = self._lease.status()

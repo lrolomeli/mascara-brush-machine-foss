@@ -10,6 +10,7 @@ from hmi.logic.view_models import (
     SensorItem,
     ServoStatus,
     ServoTestStatus,
+    StepsState,
 )
 
 
@@ -22,9 +23,13 @@ def _read_dint(data: dict, lo_tag: str, hi_tag: str,
     return int(data.get(fallback_tag, 0))
 
 
-def steps_state(data: dict) -> tuple[int, int]:
-    return (int(data.get(tags.PASO_ALAMBRE, 0)),
-            int(data.get(tags.PASO_PINZA, 0)))
+def steps_state(data: dict) -> StepsState:
+    return StepsState(
+        wire=int(data.get(tags.PASO_ALAMBRE, 0)),
+        grip=int(data.get(tags.PASO_PINZA, 0)),
+        sub3=int(data.get(tags.PASO_SUB3, 0)),
+        sub_id=int(data.get(tags.SUB_ID, 0)),
+    )
 
 
 def sensors_state(data: dict,

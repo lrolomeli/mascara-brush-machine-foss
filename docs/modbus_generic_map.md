@@ -115,6 +115,14 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | CMD_M1 | 58 | 129 | nivel |
 | CMD_M2 | 60 | 130 | nivel |
 | CMD_M3 | 62 | 131 | nivel |
+| CMD_STEP_PREV | 84 | 142 | pulso |
+| CMD_STEP_JUMP | 86 | 143 | pulso |
+| STEP_TARGET | 88 | 144 | valor |
+| SUB_SELECT | 90 | 145 | valor |
+
+> `CMD_STEP_PREV`, `CMD_STEP_JUMP`, `STEP_TARGET` y `SUB_SELECT` son la
+> interfaz de depuración de subrutinas (paso atrás, salto y subrutina activa).
+> El PLC los atiende solo en STEP + DEBUG.
 
 > Los comandos de **flanco** (START, STOP, RESET, BTN_STEP, HOME, MOVE, STOP,
 > RESET_FAULT, ACK) los limpia el PLC despues de aceptarlos. El HMI solo
@@ -156,6 +164,8 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | Paso_Alambre | 400 | 300 | Paso rama alambre |
 | Paso_Pinza / STEP_NUMBER | 402 | 301 | Paso rama pinza |
 | MACHINE_STATE | 404 | 302 | 1 idle, 2 auto, 3 paso, 4 manual, 5 estop, 6 alarma |
+| Paso_Sub3 | 406 | 303 | Paso de la subrutina 3 |
+| SUB_ID | 408 | 304 | Subrutina activa en debug |
 | H8 | 420 | 310 | Baja presion (`NOT S23`) |
 | H3 | 422 | 311 | Falta nylon (`S8`) |
 | SERVO_FAULT | 424 | 312 | Fallo del servo |
