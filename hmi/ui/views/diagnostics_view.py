@@ -130,7 +130,7 @@ class DiagnosticsView(QWidget):
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch)
-        self._table.setMinimumHeight(260)
+        self._table.setMinimumHeight(220)
         layout.addWidget(self._table)
 
         root.addWidget(frame)

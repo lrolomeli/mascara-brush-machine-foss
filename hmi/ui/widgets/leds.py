@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from hmi.ui import theme
@@ -20,8 +20,12 @@ class StatusLED(QWidget):
         self._color_on = QColor(color_on)
         self._size = size
         self._label_text = label
+        self._font = QFont("Inter", 8)
 
-        self.setFixedSize(size + 10, size + 30 if label else size)
+        # El ancho debe caber la etiqueta; con un ancho fijo se recortaba.
+        ancho_etiqueta = QFontMetrics(self._font).horizontalAdvance(label)
+        ancho = max(size + 10, ancho_etiqueta + 10) if label else size + 10
+        self.setFixedSize(ancho, size + 30 if label else size)
 
     def set_on(self, on: bool) -> None:
         if on == self._on:
@@ -41,7 +45,7 @@ class StatusLED(QWidget):
         if self._label_text:
             painter2 = QPainter(self)
             painter2.setPen(QPen(QColor(theme.MUTED)))
-            painter2.setFont(QFont("Inter", 8))
+            painter2.setFont(self._font)
             painter2.drawText(0, self._size + 4, self.width(), 20,
                               Qt.AlignmentFlag.AlignHCenter, self._label_text)
             painter2.end()

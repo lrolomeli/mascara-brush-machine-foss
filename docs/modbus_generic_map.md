@@ -145,7 +145,7 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | SERVO_ACTUAL_SPEED | 130 | 165 | Reservado (0) |
 | SERVO_TORQUE | 132 | 166 | Reservado (0) |
 
-> La vista **"Test Servo"** usa los tags reales (`CMD_*`, `SERVO_*`). La vista
+> La vista **"Servo"** usa los tags reales (`CMD_*`, `SERVO_*`). La vista
 > **"Servo"** es legacy y solo conserva el jog; el resto de sus controles son
 > reservados.
 

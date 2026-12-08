@@ -30,4 +30,4 @@ servo puede declarar solo:
 "capabilities": ["steps", "manual_outputs", "diagnostics"]
 ```
 
-y el registro no construira `servo` ni `servo_test`.
+y el registro no construira `servo`.

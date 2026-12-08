@@ -79,7 +79,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/ui/alarm_bar.py` | Barra de alarmas con timestamps y boton Limpiar. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets/` | Paquete de componentes reutilizables: `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico: `from hmi.ui.widgets import ...`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `hmi/ui/theme/`. |
-| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
+| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
 | `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling (`interval_ms` critico / `display_ms` visualizacion), `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos), `telemetry` (recoleccion SQLite) y `diagnostics_log` (texto). |
 | `config/app_config.local.json` | Override por máquina (gitignored): lo escribe `install.sh` con la IP del PLC y la UI al guardar. Tiene prioridad sobre el base. |
 | `config/machines/ma1.json` | **Modelo de maquina**: perfil PLC por defecto, capacidades, pestañas, sensores, salidas, alarmas y presets de diagnostico. Cambiar estos elementos no requiere tocar Python. |
@@ -101,7 +101,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `plc/referencia/test_servo/test_servo.il` | Programa PLC de **servo** (pulsos/dir/enable, AXIS 0). CRLF. |
 | `tests/test_io_hardware.py` | Prueba contra PLC fisico: `--hmi-to-plc`, `--plc-to-hmi`, `--scan`. |
 | `tests/test_servo_hardware.py` | Prueba de servo + descubrimiento M/V (`--scan`, `--enable`, `--move`, `--jog`). |
-| `hmi/ui/views/servo_test_view.py` | Pestana **"Test Servo"** (comandos y parametros en `%V`). 2 secciones navegables: Control (estado, ENABLE/STOP/RESET, movimiento relativo por pulsos y MAXF 5000-30000) y Avanzado (MINF/TIME/DIRC/MODE/HOME/JOG). |
+| `hmi/ui/views/servo_test_view.py` | Pestana **"Servo"** (comandos y parametros en `%V`). Una sola pagina: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste fino +-1/+-10/+-100 y grueso +-1000) y MAXF 5000-30000. |
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |
@@ -176,8 +176,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 | Pestaña | View | Descripción |
 |---------|------|-------------|
 | Depuracion por pasos | `manual_view` | Displays Paso Alambre/Pinza + botón PASO SIGUIENTE |
-| Servo | `servo_view` | Posicion/Jog/Velocidad del servomotor |
-| Test Servo | `servo_test_view` | Control (pulsos relativos ± dirección, MAXF 5000-30000) y Avanzado (servo de `ma1_main.il`) |
+| Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
 | Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |
 | Diagnostico | `diagnostics_view` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling |

@@ -22,7 +22,7 @@ independiente que se puede controlar en cualquier momento.
 - **Comunicación Modbus TCP** con polling en dos ritmos (250 ms para alarmas,
   estado y servo; 1 s para sensores y salidas), reconexión automática y
   **un único dueño del enlace** (núcleo sin Qt).
-- **7 pestañas de operación** en el HMI Qt (ver [Interfaz](#interfaz-hmi)).
+- **6 pestañas de operación** en el HMI Qt (ver [Interfaz](#interfaz-hmi)).
 - **Interfaz web y API REST/WebSocket** para móvil/tablet: lectura libre, mando
   con PIN y un solo operador. Ver [`docs/web.md`](docs/web.md).
 - **Núcleo headless** (`python -m hmi.core`) y servicio web sin Qt
@@ -230,8 +230,7 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 | **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
 | **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
 | **Depuracion por pasos** | Displays de paso (Alambre/Pinza) + botón PASO SIGUIENTE               |
-| **Servo**            | Control de posición, Jog y velocidad del servomotor.                        |
-| **Test Servo**       | Control (ENABLE/STOP/RESET), movimiento relativo por pulsos (±1000, dirección), velocidad MAXF 5000–30000 y Avanzado. |
+| **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
 
@@ -387,10 +386,10 @@ Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_pl
 ## Estado del Proyecto (Diciembre 2026)
 
 ### Completado
-- [x] Interfaz HMI Qt con tema oscuro industrial (7 pestañas)
+- [x] Interfaz HMI Qt con tema oscuro industrial (6 pestañas)
 - [x] Comunicación Modbus TCP con polling, reconexión y cerrojo de instancia
 - [x] Sensores, Actuadores (comando + LED real), Depuración por pasos, Servo,
-      Test Servo y Diagnóstico
+      Servo y Diagnóstico
 - [x] AlarmBar dinámica con timestamps
 - [x] Modelo de máquina JSON (`config/machines/ma1.json`) validado contra el perfil
 - [x] Núcleo sin Qt: runtime, estado, lease y servicio de mando

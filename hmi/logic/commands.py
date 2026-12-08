@@ -116,14 +116,6 @@ class CommandRouter:
         self._write(tags.SERVO_DIRC, dirc)
         self._write(tags.SERVO_MODE, mode)
 
-    def apply_servo_extra(self, minf: int, time_ms: int, dirc: int,
-                          mode: int) -> None:
-        """Parametros avanzados sin tocar MAXF ni POS."""
-        self._write(tags.SERVO_MINF, minf)
-        self._write(tags.SERVO_TIME, time_ms)
-        self._write(tags.SERVO_DIRC, dirc)
-        self._write(tags.SERVO_MODE, mode)
-
     # --- Velocidad y parametros ---
     def set_servo_maxf(self, value: int) -> None:
         lo, hi = split_dint(value)

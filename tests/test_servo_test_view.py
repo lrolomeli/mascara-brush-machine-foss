@@ -1,4 +1,4 @@
-"""Tests de la vista Test Servo: movimiento relativo y limites de MAXF."""
+"""Tests de la vista Servo: movimiento relativo y limites de MAXF."""
 
 from __future__ import annotations
 
@@ -47,6 +47,40 @@ def test_pulsos_no_bajan_de_cero():
     assert vista._sp_pulses.value() == 0
 
 
+def test_botones_ajuste_fino_suman_y_restan():
+    from PySide6.QtWidgets import QPushButton
+
+    vista = _vista()
+    botones = {b.text(): b for b in vista.findChildren(QPushButton)}
+    assert {"-100", "-10", "-1", "+1", "+10", "+100"} <= botones.keys()
+
+    vista._sp_pulses.setValue(1000)
+    botones["+1"].click()
+    assert vista._sp_pulses.value() == 1001
+    botones["+10"].click()
+    assert vista._sp_pulses.value() == 1011
+    botones["+100"].click()
+    assert vista._sp_pulses.value() == 1111
+    botones["-1"].click()
+    assert vista._sp_pulses.value() == 1110
+    botones["-10"].click()
+    assert vista._sp_pulses.value() == 1100
+    botones["-100"].click()
+    assert vista._sp_pulses.value() == 1000
+
+
+def test_ajuste_fino_respeta_limites():
+    vista = _vista()
+
+    vista._sp_pulses.setValue(50)
+    vista._step_pulses(-100)
+    assert vista._sp_pulses.value() == 0
+
+    vista._sp_pulses.setValue(10_000_000)
+    vista._step_pulses(100)
+    assert vista._sp_pulses.value() == 10_000_000
+
+
 def test_maxf_solo_entre_5000_y_30000():
     vista = _vista()
 
@@ -88,21 +122,3 @@ def test_render_habilita_mover_solo_en_idle():
 
     vista.render(ServoTestStatus(position=500, status=4))
     assert vista._btn_move.isEnabled() is False
-
-
-def test_avanzado_limita_minf_a_maxf():
-    vista = _vista()
-    capturado: list[tuple[int, int, int, int]] = []
-    vista.advanced_params_requested.connect(
-        lambda *args: capturado.append(args))
-
-    vista._sp_maxf.setValue(10000)
-    vista._sp_minf.setValue(20000)
-    vista._sp_time.setValue(250)
-    vista._sp_dirc.setValue(1)
-    vista._sp_mode.setValue(0)
-
-    vista._on_advanced_apply()
-
-    assert capturado == [(10000, 250, 1, 0)]
-    assert vista._sp_minf.value() == 10000

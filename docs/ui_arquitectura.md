@@ -70,8 +70,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
 | `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
 | `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | `render(paso_alambre, paso_pinza)` (52). |
-| `hmi/ui/views/servo_view.py` | Control de servo por secciones. | Secciones Posicion/Jog/Velocidad, `render(ServoStatus)` (233). |
-| `hmi/ui/views/servo_test_view.py` | Test de servo (pulsos/dir/enable). | 2 secciones; emite intenciones y `render(ServoTestStatus)`. |
+| `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
 | `config/machines/ma1.json` | Composicion visible de la maquina. | Sensores, salidas, alarmas, pestañas, capacidades y presets. |
@@ -253,8 +252,7 @@ Hecho en esta iteracion:
 
 Pendientes sugeridos:
 
-1. Revisar el layout vertical de Servo/Test Servo en 1280x720 (hoy pensado
-   para 1920x1080).
+1. [x] Layout revisado a 1280x720 (150%): scroll central y sin desbordes.
 2. Revisar contraste de `ACCENT` sobre texto blanco en botones primarios.
 3. Evaluar un modo claro usando los mismos tokens (no implementado).
 4. Anadir capturas de referencia en `docs/ui/` para comparar cambios visuales.
@@ -289,7 +287,7 @@ win = MainWindow(worker, profile_name="generic_kinco", machine=machine)
 win.resize(1920, 1080)
 win.show()
 app.processEvents()
-for key in ("sensors", "outputs", "manual", "servo", "servo_test", "settings"):
+for key in ("sensors", "outputs", "manual", "servo", "settings"):
     win._nav_buttons[key].setChecked(True)
     app.processEvents()
     win.grab().save(f"/tmp/hmi_{key}.png")

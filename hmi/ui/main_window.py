@@ -7,10 +7,12 @@ from pathlib import Path
 
 from PySide6.QtCore import Slot
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -57,7 +59,7 @@ class MainWindow(QMainWindow):
         self._is_manual = True
         self._views: dict[str, QWidget] = {}
         self.setWindowTitle("HMI Industrial - Maquina Ma1")
-        self.setMinimumSize(1280, 720)
+        self.setMinimumSize(1024, 600)
         self._build_ui()
         self._connect_signals()
         self._update_outputs_mode()
@@ -93,7 +95,14 @@ class MainWindow(QMainWindow):
         self._views = build_views(self._machine, context)
         for tab in self._tabs:
             self._stacked.addWidget(self._views[tab.key])
-        center_area.addWidget(self._stacked, 1)
+
+        # Con escalado 150% (1280x720 logicos) el contenido puede no caber:
+        # un scroll evita que las vistas se amontonen o se recorten.
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setWidget(self._stacked)
+        center_area.addWidget(self._scroll, 1)
 
         main_layout.addWidget(center, 1)
 
@@ -104,7 +113,6 @@ class MainWindow(QMainWindow):
         self._outputs_debug_view = self._views.get("outputs")
         self._manual_view = self._views.get("manual")
         self._servo_view = self._views.get("servo")
-        self._servo_test_view = self._views.get("servo_test")
         self._diagnostics_view = self._views.get("diagnostics")
         self._settings_view = self._views.get("settings")
 
@@ -169,15 +177,8 @@ class MainWindow(QMainWindow):
             self._outputs_debug_view.clear_outputs_requested.connect(
                 self._commands.clear_outputs)
 
-        if self._servo_test_view is not None:
-            self._connect_servo_test()
         if self._servo_view is not None:
-            self._servo_view.jog_fwd.connect(
-                lambda value: self._commands.servo_jog("fwd", value))
-            self._servo_view.jog_rev.connect(
-                lambda value: self._commands.servo_jog("rev", value))
-            self._servo_view.speed_changed.connect(self._commands.servo_speed)
-            self._servo_view.position_changed.connect(self._commands.servo_target)
+            self._connect_servo()
 
         if self._settings_view is not None:
             self._settings_view.profile_changed.connect(self._on_profile_changed)
@@ -187,16 +188,14 @@ class MainWindow(QMainWindow):
         if self._current_view:
             self._nav.select(self._current_view)
 
-    def _connect_servo_test(self) -> None:
-        view = self._servo_test_view
+    def _connect_servo(self) -> None:
+        view = self._servo_view
         view.enable_requested.connect(self._commands.servo_enable)
         view.home_requested.connect(self._commands.servo_home)
         view.move_requested.connect(self._commands.servo_move_to)
         view.stop_requested.connect(self._commands.servo_stop)
         view.reset_state_requested.connect(self._commands.servo_reset_state)
-        view.jog_requested.connect(self._commands.servo_jog_test)
         view.speed_apply_requested.connect(self._commands.set_servo_maxf)
-        view.advanced_params_requested.connect(self._commands.apply_servo_extra)
 
     # ------------------------------------------------------------------
     # Slots
@@ -219,10 +218,7 @@ class MainWindow(QMainWindow):
             self._outputs_debug_view.render(
                 presenters.outputs_state(data, self._machine.outputs))
         if self._servo_view is not None:
-            self._servo_view.render(presenters.servo_status(data))
-        servo_test = presenters.servo_test_status(data)
-        if self._servo_test_view is not None:
-            self._servo_test_view.render(servo_test)
+            self._servo_view.render(presenters.servo_test_status(data))
         if self._sensors_view is not None:
             self._sensors_view.render(
                 presenters.sensors_state(data, self._machine.sensor_items))

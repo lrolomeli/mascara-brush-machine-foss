@@ -181,7 +181,7 @@ en un offset > 0). Confirmar con `--scan`.
 
 Programa: [`plc/referencia/test_servo/test_servo.il`](../plc/referencia/test_servo/test_servo.il). Script:
 [`tests/test_servo_hardware.py`](../tests/test_servo_hardware.py). Vista HMI:
-pestana **"Test Servo"**.
+pestana **"Servo"**.
 
 ### 11.1 Senales
 
@@ -262,14 +262,14 @@ El script confirma que `VW200` aparece en el registro **200** (`holding = 100 + 
 .venv/bin/python tests/test_servo_hardware.py --ip 192.168.0.252 --jog fwd --watch 3
 ```
 
-Con el **HMI**: pestana **Test Servo** -> `ENABLE`, `HOME`, fijar pulsos y
+Con el **HMI**: pestana **Servo** -> `ENABLE`, `HOME`, fijar pulsos y
 direccion, `MOVER`, `JOG +/-` (Avanzado), `STOP`. Los LEDs muestran
 `IN POSITION`, `HOME`, `DIR`, `ENABLE` y el display la **posicion actual**.
 
 ### 11.4.1 Barrido de frecuencia (eliminado)
 
 Se retiro el barrido de frecuencia: el drive no acepta valores por encima de
-30 kHz. Usa `MAXF` entre 5 000 y 30 000 Hz desde **Test Servo**.
+30 kHz. Usa `MAXF` entre 5 000 y 30 000 Hz desde **Servo**.
 
 > Requiere un perfil con los tags de servo: **`generic_kinco`** (produccion) o
 > **`test_kinco`** (banco) y conexion a `192.168.0.252`.

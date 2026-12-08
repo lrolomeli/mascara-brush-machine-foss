@@ -13,7 +13,6 @@ from hmi.ui.views.manual_view import ManualView
 from hmi.ui.views.outputs_debug_view import OutputsDebugView
 from hmi.ui.views.sensors_view import SensorsView
 from hmi.ui.views.servo_test_view import ServoTestView
-from hmi.ui.views.servo_view import ServoView
 from hmi.ui.views.settings_view import SettingsView
 
 
@@ -50,10 +49,6 @@ def _manual(ctx: ViewContext) -> QWidget:
 
 
 def _servo(ctx: ViewContext) -> QWidget:
-    return ServoView()
-
-
-def _servo_test(ctx: ViewContext) -> QWidget:
     return ServoTestView()
 
 
@@ -73,8 +68,6 @@ TAB_SPECS: list[TabSpec] = [
     TabSpec("manual", "Depuracion por pasos", "Pasos", "manual", _manual,
             ("steps",)),
     TabSpec("servo", "Servo", "Servo", "servo", _servo, ("servo",)),
-    TabSpec("servo_test", "Test Servo", "Test", "servo_test", _servo_test,
-            ("servo",)),
     TabSpec("diagnostics", "Diagnostico", "Diag", "diagnostics", _diagnostics,
             ("diagnostics",)),
     TabSpec("settings", "Configuracion", "Config", "settings", _settings),

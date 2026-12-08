@@ -74,7 +74,7 @@ verificacion en hardware/KincoBuilder.
 - [x] Script de comunicacion/descubrimiento: `tests/test_io_hardware.py`.
 - [x] Script de servo/descubrimiento: `tests/test_servo_hardware.py`.
 - [x] Perfil minimo HMI: `config/plc_profiles/test_kinco.json`.
-- [x] Pestana HMI **"Test Servo"** (`hmi/ui/views/servo_test_view.py`).
+- [x] Pestana HMI **"Servo"** (`hmi/ui/views/servo_test_view.py`).
 - [x] Mapeo Modbus confirmado: `holding = 100 + VW/2`; `Q->coils` desde 0;
       `I->discrete` desde 0; `%M` no expuesto.
 - [x] Prueba de servo por script: ENABLE, MOVE absoluto, JOG.

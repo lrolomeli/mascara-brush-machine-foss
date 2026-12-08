@@ -110,7 +110,7 @@ grep VW100 data/logs/diagnostics.log
 - **Aviso (modo embebido)**: la pausa del polling es del runtime compartido, asi
   que mientras el HMI la tiene activa **la web tambien deja de recibir datos**.
   Esta pendiente convertirla en una congelacion solo de la pantalla del HMI.
-- Para mover la maquina sigue usando **Actuadores** o **Test Servo**.
+- Para mover la maquina sigue usando **Actuadores** o **Servo**.
 
 ## Desde la API web
 

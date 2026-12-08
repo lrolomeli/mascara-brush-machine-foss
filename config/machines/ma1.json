@@ -13,7 +13,6 @@
         "outputs",
         "manual",
         "servo",
-        "servo_test",
         "diagnostics",
         "settings"
     ],

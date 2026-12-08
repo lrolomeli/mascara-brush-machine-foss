@@ -34,11 +34,10 @@ def test_detecta_tipo_incorrecto():
 
 def test_registro_filtra_por_capacidades():
     keys = [tab.key for tab in tabs_for_machine(MACHINE)]
-    assert keys == ["sensors", "outputs", "manual", "servo", "servo_test",
+    assert keys == ["sensors", "outputs", "manual", "servo",
                     "diagnostics", "settings"]
 
     sin_servo = replace(MACHINE, capabilities=["steps", "manual_outputs",
                                                "diagnostics"])
     keys = [tab.key for tab in tabs_for_machine(sin_servo)]
     assert "servo" not in keys
-    assert "servo_test" not in keys
