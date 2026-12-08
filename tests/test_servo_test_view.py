@@ -100,6 +100,20 @@ def test_maxf_solo_entre_5000_y_30000():
     assert vista._sp_maxf.value() == 5000
 
 
+def test_direccion_clockwise_y_counter():
+    vista = _vista()
+    etiquetas = [vista._dir_combo.itemText(i)
+                 for i in range(vista._dir_combo.count())]
+    assert etiquetas == ["Horario (CW)", "Antihorario (CCW)"]
+    assert vista._dir_combo.itemData(0) == 1
+    assert vista._dir_combo.itemData(1) == -1
+
+
+def test_maxf_arranca_en_30000():
+    vista = _vista()
+    assert vista._sp_maxf.value() == 30000
+
+
 def test_aplicar_velocidad_emite_maxf():
     vista = _vista()
     capturado: list[int] = []

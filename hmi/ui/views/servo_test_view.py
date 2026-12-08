@@ -45,6 +45,7 @@ class ServoTestView(QWidget):
 
     MAXF_MIN = 5000
     MAXF_MAX = 30000
+    MAXF_DEFAULT = 30000
     STEP = 1000
 
     def __init__(self, parent=None):
@@ -187,8 +188,8 @@ class ServoTestView(QWidget):
         dir_row.setSpacing(10)
         dir_row.addWidget(self._label("Direccion"))
         self._dir_combo = QComboBox()
-        self._dir_combo.addItem("+ (adelante)", 1)
-        self._dir_combo.addItem("- (atras)", -1)
+        self._dir_combo.addItem("Horario (CW)", 1)
+        self._dir_combo.addItem("Antihorario (CCW)", -1)
         self._dir_combo.currentIndexChanged.connect(self._update_target)
         self._dir_combo.setMinimumHeight(44)
         dir_row.addWidget(self._dir_combo, 1)
@@ -213,7 +214,8 @@ class ServoTestView(QWidget):
         row = QHBoxLayout()
         row.setSpacing(10)
         row.addWidget(self._label("MAXF"))
-        self._sp_maxf = self._spin(self.MAXF_MIN, self.MAXF_MAX, self.MAXF_MIN)
+        self._sp_maxf = self._spin(self.MAXF_MIN, self.MAXF_MAX,
+                                   self.MAXF_DEFAULT)
         self._sp_maxf.setSuffix(" Hz")
         row.addWidget(self._sp_maxf, 1)
         self._btn_maxf_minus = IndustrialButton("-1000", "neutral", 100, 52)
