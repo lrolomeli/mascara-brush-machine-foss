@@ -198,6 +198,7 @@ class MainWindow(QMainWindow):
         view.stop_requested.connect(self._commands.servo_stop)
         view.reset_state_requested.connect(self._commands.servo_reset_state)
         view.speed_apply_requested.connect(self._commands.set_servo_maxf)
+        view.disabled_changed.connect(self._commands.set_servo_disabled)
 
     # ------------------------------------------------------------------
     # Slots

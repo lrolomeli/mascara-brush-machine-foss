@@ -77,6 +77,9 @@ Reglas para que la secuencia sea segura:
    un paso bloqueado se rechaza y se muestra el enclavamiento pendiente.
 8. **Depuración sin recompilar.** `MODE_STEP` y `MODE_DEBUG` activan la
    depuración; a 0, el mismo programa produce en automático.
+9. **Pruebas sin servo.** Marca **SERVO NO INSTALADO (sin servo)** en la
+   pestaña Servo: el PLC ignora alarmas y comandos de servo; el E-stop y las
+   válvulas siguen funcionando. Desmárcalo al reconectar el servo.
 
 ## 1. Estado del banco
 
@@ -115,10 +118,10 @@ Reposo: posición física sin tensión.
 | `ESTOP_BTN` | `I0.0` | Paro emergencia | botón | NO | Pulsado = 1 (el NC corta potencia) | no | [ ] |
 | `IN_POSITION` | `I0.2` | Servo | - | - | In-position | - | [ ] |
 | `HOME_SENSOR` | `I0.1` | Servo | - | - | Home | - | [ ] |
-| `B1` | `I3.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B2` | `I3.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B3` | `I3.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B4` | `I3.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B1` | `I5.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B2` | `I5.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B3` | `I5.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B4` | `I5.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
 
 ## 4. Reglas antichoque (dependencias entre actuadores)
 
@@ -217,6 +220,7 @@ Reglas:
 | `CMD_STEP_JUMP` | 143 | `VW86` | pulso | Aplicar `SUB_SELECT` + `STEP_TARGET` |
 | `STEP_TARGET` | 144 | `VW88` | valor | Paso destino |
 | `SUB_SELECT` | 145 | `VW90` | valor | Subrutina destino en debug |
+| `SERVO_DISABLED` | 146 | `VW92` | nivel | 1 = servo no instalado (pruebas sin servo) |
 | `Paso_Sub3` | 303 | `VW406` | valor | Paso de la subrutina 3 |
 | `SUB_ID` | 304 | `VW408` | valor | Subrutina activa en debug |
 
@@ -244,9 +248,9 @@ Anotar aquí lo que se va ocupando para no repetir.
 | Área | Ocupadas | Libres | Notas |
 |---|---|---|---|
 | Salidas `%Q` | 0, 2, 3 (servo), 9–13 (V1–V5) | 8, 14–29 | ___ |
-| Entradas `%I` | 0 (E-stop), 1 (HOME), 2 (IN_POSITION), 3, 8–22, 27–30 (B1–B4) | 4–7, 23–26, 31+ | ___ |
+| Entradas `%I` | 0 (E-stop), 1 (HOME), 2 (IN_POSITION), 3, 8–22, 43–46 (B1–B4) | 4–7, 23–26, 31+ | ___ |
 | Holding | 100–166, 300–314 | 167–299 | ___ |
-| `%VW` | 0–132, 400–428 | 134–398 | ___ |
+| `%VW` | 0–146, 400–428 | 148–398 | ___ |
 
 ## 11. Decisiones y pendientes
 

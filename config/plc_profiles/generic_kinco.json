@@ -295,23 +295,23 @@
         },
         "B1": {
             "type": "discrete_input",
-            "address": 27,
-            "description": "Sensor banco 1 (I3.3)"
+            "address": 43,
+            "description": "Sensor banco 1 (I5.3)"
         },
         "B2": {
             "type": "discrete_input",
-            "address": 28,
-            "description": "Sensor banco 2 (I3.4)"
+            "address": 44,
+            "description": "Sensor banco 2 (I5.4)"
         },
         "B3": {
             "type": "discrete_input",
-            "address": 29,
-            "description": "Sensor banco 3 (I3.5)"
+            "address": 45,
+            "description": "Sensor banco 3 (I5.5)"
         },
         "B4": {
             "type": "discrete_input",
-            "address": 30,
-            "description": "Sensor banco 4 (I3.6)"
+            "address": 46,
+            "description": "Sensor banco 4 (I5.6)"
         },
         "Y1": {
             "type": "coil",
@@ -492,6 +492,11 @@
             "type": "holding_register",
             "address": 145,
             "description": "Debug: subrutina destino (%VW90)"
+        },
+        "SERVO_DISABLED": {
+            "type": "holding_register",
+            "address": 146,
+            "description": "1 = servo no instalado / pruebas sin servo (%VW92)"
         },
         "SERVO_JOG_FWD": {
             "type": "holding_register",

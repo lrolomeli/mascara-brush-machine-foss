@@ -15,12 +15,12 @@ El IL espeja entradas de forma **secuencial** en `NETWORK 2`:
 - `ESTOP_BTN` (NO) = `%I0.0` -> `%M32.0` (`1 = pulsado`)
 - `HOME_SENSOR` = `%I0.1` -> `%M32.1`
 - `IN_POSITION` = `%I0.2` -> `%M32.2`
-- `B1..B4` = `%I3.3..%I3.6` -> `%M33.3..%M33.6`
+- `B1..B4` = `%I5.3..%I5.6` -> `%M35.3..%M35.6`
 - Los antiguos `S8..S23` (`%I1.x/%I2.x/%I0.3`) siguen espejados, pero **no
   estan cableados** en el banco.
 
 - [ ] Confirmar `ESTOP_BTN` en `%I0.0` (1 = pulsado).
-- [ ] Confirmar `B1..B4` en `%I3.3..%I3.6`.
+- [ ] Confirmar `B1..B4` en `%I5.3..%I5.6`.
 - [ ] Identificar que sensor fisico corresponde a cada B1..B4.
 - [ ] Confirmar `HOME` en `%I0.1` e `IN_POSITION` en `%I0.2`.
 

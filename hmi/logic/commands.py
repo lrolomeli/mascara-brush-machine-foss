@@ -57,6 +57,10 @@ class CommandRouter:
     def set_debug(self, active: bool) -> None:
         self._write(tags.MODE_DEBUG, active)
 
+    def set_servo_disabled(self, disabled: bool) -> None:
+        """Marca el servo como no instalado (pruebas sin servo)."""
+        self._write(tags.SERVO_DISABLED, 1 if disabled else 0)
+
     # --- Salidas forzadas (modo manual) ---
     def set_output(self, tag: str, state: bool) -> None:
         self._write(tag, state)

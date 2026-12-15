@@ -101,6 +101,7 @@ def main() -> int:
         "CMD_JOG_REV": 139,
         "CMD_STOP": 140,
         "CMD_RESET_FAULT": 141,
+        "SERVO_DISABLED": 146,
     }
     for name, addr in expected_hr.items():
         assert tags[name]["type"] == "holding_register", f"{name} no es holding"
@@ -142,7 +143,7 @@ def main() -> int:
         "S14": 14, "S15": 15, "S16": 16, "S17": 17, "S18": 18, "S19": 19,
         "S20": 20, "S21": 21, "S22": 22, "S23": 3,
         "ESTOP_BTN": 0, "IN_POSITION": 2, "HOME_SENSOR": 1,
-        "B1": 27, "B2": 28, "B3": 29, "B4": 30,
+        "B1": 43, "B2": 44, "B3": 45, "B4": 46,
     }
     for name, addr in expected_di.items():
         assert tags[name]["type"] == "discrete_input", f"{name} no es discrete"

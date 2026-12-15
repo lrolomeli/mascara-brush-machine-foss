@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -223,6 +223,14 @@ def main() -> int:
             window.resize(hmi_cfg.get("screen_width", 1920),
                           hmi_cfg.get("screen_height", 1080))
             window.show()
+
+        # Latido del mando local: evita que el lease caduque a los 10 s y el
+        # servicio limpie los forzados mientras el HMI sigue abierto.
+        heartbeat = QTimer(window)
+        heartbeat.setInterval(3000)
+        heartbeat.timeout.connect(service.renew_local)
+        heartbeat.start()
+
         worker.start()
 
         exit_code = app.exec()

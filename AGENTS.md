@@ -373,7 +373,7 @@ Pasos exactos (modelo: `hmi/ui/views/outputs_debug_view.py`):
 - Los comandos del HMI van en **`%V` (holding)**; el PLC los decodifica a `%M`.
   El forzado manual se escribe en `CMD_*` (holding) y el PLC combina con
   `SEL(MANUAL, Auto_*, CMD_*)`.
-- Sensores del banco actual: `B1`–`B4` (`I3.3`–`I3.6`). E-stop físico:
+- Sensores del banco actual: `B1`–`B4` (`I5.3`–`I5.6`). E-stop físico:
   contacto **NO** en `I0.0` (`1 = pulsado`) para el PLC; el **NC** corta la
   potencia por hardware. `IN_POSITION` del servo está en `I0.2` y `HOME` en
   `I0.1`. Sin bypass `%M9.1`.

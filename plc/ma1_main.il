@@ -28,7 +28,7 @@
 (*   E_STOP (NO)       = %I0.0 -> %M32.0 (1 = pulsado)                          *)
 (*   SERVO_HOME        = %I0.1 -> %M32.1                                        *)
 (*   SERVO_IN_POSITION = %I0.2 -> %M32.2                                        *)
-(*   B1..B4            = %I3.3..%I3.6 -> %M33.3..%M33.6                        *)
+(*   B1..B4            = %I5.3..%I5.6 -> %M35.3..%M35.6                        *)
 (* ---------------------------------------------------------------------------- *)
 (* MAPA DE SALIDAS (%Q)                                                          *)
 (*   Servo: Q0.0 pulso, Q0.2 direccion, Q0.3 enable                             *)
@@ -40,6 +40,7 @@
 (*   VW24..VW62  forzado manual CMD_Y*/CMD_M* (holding 112..131)                *)
 (*   VW70..VW82  comandos del servo (holding 135..141)                          *)
 (*   VW84..VW90  debug de pasos: prev/jump/target/sub (holding 142..145)        *)
+(*   VW92        servo no instalado (holding 146; 1 = sin servo)               *)
 (*   VW100..VW122 parametros y estado del servo (holding 150..161)              *)
 (*   VW400/402/406 pasos Sub1/Sub2/Sub3 (holding 300/301/303)                    *)
 (*   VW404       estado maquina (holding 302)                                   *)
@@ -48,6 +49,7 @@
 (* ---------------------------------------------------------------------------- *)
 (* FLAGS INTERNOS PRINCIPALES                                                    *)
 (*   %M0.0 START  %M0.1 STOP  %M0.2 RESET  %M0.3 ESTOP_OK                      *)
+(*   %M9.2 SERVO_DISABLED (1 = sin servo: ignora alarmas y comandos)          *)
 (*   %M0.5 MANUAL %M0.6 STEP  %M0.7 DEBUG                                      *)
 (*   %M2.4 BTN_STEP %M3.0 ALARM_LATCH %M3.6 MANUAL_EFF                         *)
 (*   %M3.1 H8 %M3.2 H3 %M3.3 SERVO_FAULT %M3.4 STEP_TIMEOUT %M3.5 NOT_HOMED    *)
@@ -69,6 +71,10 @@ LD %SM0.1
 MOVE 0, %VW406
 LD %SM0.1
 MOVE 0, %VW408
+LD %SM0.1
+MOVE 0, %VW92
+LD %SM0.1
+R %M9.2
 LD %SM0.1
 MOVE 0, %VW404
 LD %SM0.1
@@ -166,14 +172,14 @@ LD %I0.2
 ST %M32.2
 LD %I2.7
 ST %M32.3
-LD %I3.3
-ST %M33.3
-LD %I3.4
-ST %M33.4
-LD %I3.5
-ST %M33.5
-LD %I3.6
-ST %M33.6
+LD %I5.3
+ST %M35.3
+LD %I5.4
+ST %M35.4
+LD %I5.5
+ST %M35.5
+LD %I5.6
+ST %M35.6
 
 
 
@@ -261,6 +267,8 @@ LD %V80.0
 ST %M4.5
 LD %V82.0
 ST %M4.6
+LD %V92.0
+ST %M9.2
 
 
 
@@ -314,6 +322,7 @@ R %M3.1
 R %M3.2
 R %M3.4
 LD %M22.7
+ANDN %M9.2
 ST %M3.3
 LDN %M22.6
 ST %M3.5
@@ -334,7 +343,6 @@ R %M2.5
 R %M2.6
 R %M3.0
 R %M3.4
-S %M23.3
 R %M22.5
 R %M23.0
 R %M23.1
@@ -369,6 +377,11 @@ R %M42.1
 R %M42.2
 R %M42.3
 MOVE 0, %VW4
+
+(* RESET manda PSTOP solo si el servo esta instalado *)
+LD %M21.0
+ANDN %M9.2
+S %M23.3
 
 LD %M20.2
 R %M3.0
@@ -451,6 +464,7 @@ MOVE 0, %VW0
 
 (* PARO: detiene el servo. *)
 LD %M20.6
+ANDN %M9.2
 S %M23.3
 MOVE 0, %VW2
 
@@ -580,19 +594,23 @@ MOVE 0, %VW82
 
 
 (* NETWORK 35b: Servo - flanco de enable *)
+(* Con SERVO_DISABLED (%M9.2) no se habilita, no se manda PSTOP y se apaga *)
 LDN %M4.0
 AND %M21.4
+ANDN %M9.2
 S %M23.3
 LD %M4.0
 ANDN %M21.4
 AND %M0.3
 ANDN %M22.7
+ANDN %M9.2
 S %M22.1
 LD %M4.0
 ST %M21.4
 
 LDN %M0.3
 OR %M22.7
+OR %M9.2
 OR(
 LDN %M4.0
 )
@@ -669,6 +687,7 @@ MOVE 1, %VW146
 LDN %M4.3
 ANDN %M4.4
 AND %M22.4
+ANDN %M9.2
 S %M23.3
 R %M23.2
 R %M22.4
@@ -678,13 +697,16 @@ R %M90.4
 (* NETWORK 39: Servo - STOP manual *)
 LD %M4.5
 ANDN %M21.7
+ANDN %M9.2
 S %M23.3
 R %M90.6
 LD %M4.5
 ST %M21.7
 
 LDN %M0.3
+ANDN %M9.2
 S %M23.3
+LDN %M0.3
 R %M22.1
 
 
@@ -693,6 +715,7 @@ LD %M90.1
 OR %M90.3
 OR %M90.5
 OR %M90.6
+ANDN %M9.2
 S %M22.7
 R %M22.1
 R %M22.6
@@ -752,6 +775,7 @@ OR %M23.3
 TON T30, 300
 ST %M24.4
 LD %M24.4
+ANDN %M9.2
 S %M22.7
 S %M23.3
 R %M22.5
@@ -764,6 +788,7 @@ ANDN %M23.3
 TON T32, 30
 ST %M24.0
 LD %M24.0
+ANDN %M9.2
 S %M22.7
 R %M22.5
 
@@ -773,6 +798,7 @@ ST %M24.1
 LD %M24.1
 R %M23.3
 R %M22.5
+ANDN %M9.2
 S %M22.7
 
 (* PSTOP no tiene DONE: el stop es un pulso de 2 ticks (flanco de subida). *)
@@ -782,6 +808,27 @@ ST %M24.2
 LD %M24.2
 R %M23.3
 R %M22.5
+
+
+(* Servo no instalado (%M9.2): sin comandos, sin fallos y sin PSTOP *)
+LD %M9.2
+R %M22.7
+R %M23.3
+R %M22.1
+R %M23.0
+R %M23.1
+R %M23.2
+R %M22.2
+R %M22.3
+R %M22.4
+R %M22.5
+R %M90.0
+R %M90.1
+R %M90.2
+R %M90.3
+R %M90.4
+R %M90.5
+R %M90.6
 
 
 (* NETWORK 43: Servo - instrucciones de posicion *)
@@ -836,6 +883,11 @@ LD %M90.5
 MOVE %MB82, %VB122
 LD %M90.6
 MOVE %MB83, %VB122
+
+(* Si el servo no esta instalado, estado y error a 0 *)
+LD %M9.2
+MOVE 0, %VW120
+MOVE 0, %VW122
 
 
 (* NETWORK 45: Multiplexor Auto/Manual - valvulas *)

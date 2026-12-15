@@ -136,3 +136,26 @@ def test_render_habilita_mover_solo_en_idle():
 
     vista.render(ServoTestStatus(position=500, status=4))
     assert vista._btn_move.isEnabled() is False
+
+
+def test_checkbox_sin_servo_emite_y_bloquea_controles():
+    vista = _vista()
+    capturado: list[bool] = []
+    vista.disabled_changed.connect(capturado.append)
+
+    vista._chk_disabled.setChecked(True)
+
+    assert capturado == [True]
+    assert vista._chk_disabled.isChecked() is True
+    assert vista._btn_enable.isEnabled() is False
+    assert vista._btn_move.isEnabled() is False
+
+    vista.render(ServoTestStatus(disabled=True))
+    assert "SIN USO" in vista._status_label.text()
+    assert vista._chk_disabled.isEnabled() is True
+
+
+def test_render_sincroniza_checkbox_sin_servo():
+    vista = _vista()
+    vista.render(ServoTestStatus(disabled=True))
+    assert vista._chk_disabled.isChecked() is True

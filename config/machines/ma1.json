@@ -18,10 +18,10 @@
     ],
     "sensors": [
         { "tag": "ESTOP_BTN", "label": "PARO EMERGENCIA (I0.0, 1=pulsado)" },
-        { "tag": "B1", "label": "Sensor B1 (I3.3)" },
-        { "tag": "B2", "label": "Sensor B2 (I3.4)" },
-        { "tag": "B3", "label": "Sensor B3 (I3.5)" },
-        { "tag": "B4", "label": "Sensor B4 (I3.6)" }
+        { "tag": "B1", "label": "Sensor B1 (I5.3)" },
+        { "tag": "B2", "label": "Sensor B2 (I5.4)" },
+        { "tag": "B3", "label": "Sensor B3 (I5.5)" },
+        { "tag": "B4", "label": "Sensor B4 (I5.6)" }
     ],
     "outputs": [
         { "command": "CMD_Y3", "feedback": "Y3", "label": "V1 (Q1.1)" },
@@ -69,7 +69,7 @@
     },
     "diagnostics": {
         "presets": {
-            "Banco E/S": "I0.0, I0.2, I3.3, I3.4, I3.5, I3.6, Q1.1, Q1.2, Q1.3, Q1.4, Q1.5",
+            "Banco E/S": "I0.0, I0.2, I5.3, I5.4, I5.5, I5.6, Q1.1, Q1.2, Q1.3, Q1.4, Q1.5",
             "Pasos": "VW400, VW402, VW406, VW408, VW404, VW428",
             "Alarmas": "VW404, VW424, VW428, VW120, VW122",
             "Servo": "VW120, VW122, VD116, VW70, VW72, VW74, VW76, VW78, VW80, VW82"

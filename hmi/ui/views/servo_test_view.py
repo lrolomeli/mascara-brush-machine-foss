@@ -12,13 +12,17 @@ Los parametros avanzados (MINF/TIME/DIRC/MODE) y el jog ya no se exponen.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+import time
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
+    QCheckBox,
     QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -42,15 +46,20 @@ class ServoTestView(QWidget):
     stop_requested = Signal()
     reset_state_requested = Signal()
     speed_apply_requested = Signal(int)
+    disabled_changed = Signal(bool)
 
     MAXF_MIN = 5000
     MAXF_MAX = 30000
     MAXF_DEFAULT = 30000
     STEP = 1000
+    DISABLED_HOLD_SECONDS = 0.5
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._position = 0
+        self._disabled = False
+        self._disabled_hold_until = 0.0
+        self._last_status = ServoTestStatus()
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -58,14 +67,25 @@ class ServoTestView(QWidget):
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setSpacing(16)
+        root.setSpacing(12)
         root.setContentsMargins(0, 0, 0, 0)
+
+        self._chk_disabled = QCheckBox("SERVO NO INSTALADO (sin servo)")
+        self._chk_disabled.toggled.connect(self._on_disabled_toggled)
+
+        self._disabled_banner = QLabel(
+            "SERVO NO INSTALADO: alarmas y comandos de servo ignorados")
+        self._disabled_banner.setProperty("role", "banner")
+        self._disabled_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._disabled_banner.hide()
 
         layout = QHBoxLayout()
         layout.setSpacing(16)
 
         status_column = QVBoxLayout()
         status_column.setSpacing(15)
+        status_column.addWidget(self._chk_disabled)
+        status_column.addWidget(self._disabled_banner)
 
         self._display_pos = ServoPositionDisplay("Posicion actual (pulsos)")
         status_column.addStretch()
@@ -85,6 +105,12 @@ class ServoTestView(QWidget):
 
         root.addLayout(layout, 1)
         root.addStretch()
+        self._servo_controls = [
+            widget for widget in self.findChildren(QWidget)
+            if isinstance(widget, (QPushButton, QSpinBox, QComboBox))
+            and widget is not self._chk_disabled
+        ]
+        self._apply_disabled(False)
 
     def _build_status_frame(self) -> SectionFrame:
         frame = SectionFrame("Estado del servo")
@@ -253,6 +279,28 @@ class ServoTestView(QWidget):
     # ------------------------------------------------------------------
     # Acciones
     # ------------------------------------------------------------------
+    def _on_disabled_toggled(self, checked: bool) -> None:
+        self._disabled_hold_until = (
+            time.monotonic() + self.DISABLED_HOLD_SECONDS)
+        self._disabled = checked
+        self._apply_disabled(checked)
+        self.disabled_changed.emit(checked)
+
+    def _apply_disabled(self, disabled: bool) -> None:
+        self._disabled_banner.setVisible(disabled)
+        for widget in self._servo_controls:
+            widget.setEnabled(not disabled)
+        if disabled:
+            self._status_label.setText("ESTADO: SIN USO")
+            self._btn_move.setEnabled(False)
+            blocked = self._btn_enable.blockSignals(True)
+            self._btn_enable.setChecked(False)
+            self._btn_enable.blockSignals(blocked)
+        else:
+            self._btn_move.setEnabled(
+                self._last_status.status == 1
+                and not self._last_status.fault)
+
     def _on_move(self) -> None:
         pulsos = self._sp_pulses.value()
         if pulsos <= 0:
@@ -280,16 +328,39 @@ class ServoTestView(QWidget):
     # Render (llamado por el presentador / controladores)
     # ------------------------------------------------------------------
     def render(self, status: ServoTestStatus) -> None:
-        self._led_inpos.set_on(status.in_position)
-        self._led_home.set_on(status.home)
-        self._led_dir.set_on(status.direction)
-        self._led_enable.set_on(status.enable)
-        self._led_fault.set_on(status.fault)
-        names = {0: "OFF", 1: "IDLE", 2: "HOME", 3: "MOVE",
-                 4: "JOG", 5: "STOP", 9: "FALLO"}
-        self._status_label.setText(
-            f"ESTADO: {names.get(status.status, '?')}")
+        self._last_status = status
+        hold = time.monotonic() < self._disabled_hold_until
+        if not hold:
+            if self._chk_disabled.isChecked() != status.disabled:
+                blocked = self._chk_disabled.blockSignals(True)
+                self._chk_disabled.setChecked(status.disabled)
+                self._chk_disabled.blockSignals(blocked)
+            self._disabled = status.disabled
+
+        disabled = self._disabled
+        if disabled:
+            self._led_inpos.set_on(False)
+            self._led_home.set_on(False)
+            self._led_dir.set_on(False)
+            self._led_enable.set_on(False)
+            self._led_fault.set_on(False)
+            self._status_label.setText("ESTADO: SIN USO")
+        else:
+            self._led_inpos.set_on(status.in_position)
+            self._led_home.set_on(status.home)
+            self._led_dir.set_on(status.direction)
+            self._led_enable.set_on(status.enable)
+            self._led_fault.set_on(status.fault)
+            names = {0: "OFF", 1: "IDLE", 2: "HOME", 3: "MOVE",
+                     4: "JOG", 5: "STOP", 9: "FALLO"}
+            self._status_label.setText(
+                f"ESTADO: {names.get(status.status, '?')}")
+        self._apply_disabled(disabled)
+        if disabled:
+            self._chk_disabled.setEnabled(True)
+        else:
+            activo = status.enable or status.status in (2, 3, 4)
+            self._chk_disabled.setEnabled(not activo)
         self._display_pos.set_value(status.position)
         self._position = status.position
         self._update_target()
-        self._btn_move.setEnabled(status.status == 1 and not status.fault)

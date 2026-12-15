@@ -165,6 +165,15 @@ class MachineService:
             "event": "claimed", "holder": client_id, "local": True})
         return result
 
+    def renew_local(self, client_id: str = "panel") -> bool:
+        """Renueva el mando del panel local si lo tiene.
+
+        No toma el mando ni preempta a un remoto: si el titular no es el
+        panel, devuelve False y no hace nada. Lo usa el latido periodico del
+        HMI para que el mando local no caduque mientras la pantalla vive.
+        """
+        return self._lease.renew(client_id)
+
     def _registrar_toma(self, result: TakeResult,
                         client_id: str) -> TakeResult:
         if result != TakeResult.GRANTED:

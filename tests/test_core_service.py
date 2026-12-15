@@ -375,3 +375,31 @@ def test_step_prev_rechaza_el_primero():
     with pytest.raises(CommandRejected) as error:
         servicio.execute("panel", "step_prev", {"sub": 1, "step": 100})
     assert error.value.code == "bad_param"
+
+
+def test_renew_local_mantiene_el_mando_sin_caducar():
+    clock = FakeClock()
+    lease = LeaseManager(timeout_s=10, clock=clock)
+    servicio, runtime, _estado = crear(lease=lease)
+    servicio.claim_local()
+
+    clock.advance(6)
+    assert servicio.renew_local() is True
+    clock.advance(6)
+    assert servicio.status()["control"]["holder"] == "panel"
+    servicio.tick()
+    assert not any(tag == "CMD_Y3" and value is False
+                   for tag, value in runtime.writes)
+
+    clock.advance(11)
+    servicio.tick()
+    assert servicio.status()["control"]["holder"] is None
+    assert ("CMD_Y3", False) in runtime.writes
+
+
+def test_renew_local_no_roba_el_mando_a_un_remoto():
+    servicio, _runtime, _estado = crear()
+    servicio.take_control("movil")
+
+    assert servicio.renew_local() is False
+    assert servicio.status()["control"]["holder"] == "movil"

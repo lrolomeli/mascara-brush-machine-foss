@@ -27,7 +27,7 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 ## 2. Entradas (`%I` -> discrete inputs)
 
 > Cableado actual del banco: E-stop NO en I0.0; sensores B1..B4 en
-> I3.3..I3.6. El servo sigue en I0.1 (HOME) e I0.2 (IN_POSITION).
+> I5.3..I5.6. El servo sigue en I0.1 (HOME) e I0.2 (IN_POSITION).
 > Los S8..S23 son del modelo antiguo y no estan cableados.
 
 | Tag | `%I` | Modbus DI | Descripcion |
@@ -52,10 +52,10 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | S21 | I2.5 | 21 | Peine cargado |
 | S22 | I2.6 | 22 | Alambre adelante (legacy) |
 | - | I2.7 | 23 | Libre |
-| B1 | I3.3 | 27 | Sensor banco 1 (por identificar) |
-| B2 | I3.4 | 28 | Sensor banco 2 (por identificar) |
-| B3 | I3.5 | 29 | Sensor banco 3 (por identificar) |
-| B4 | I3.6 | 30 | Sensor banco 4 (por identificar) |
+| B1 | I5.3 | 43 | Sensor banco 1 (por identificar) |
+| B2 | I5.4 | 44 | Sensor banco 2 (por identificar) |
+| B3 | I5.5 | 45 | Sensor banco 3 (por identificar) |
+| B4 | I5.6 | 46 | Sensor banco 4 (por identificar) |
 
 ## 3. Salidas (`%Q` -> coils)
 
@@ -130,6 +130,7 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | CMD_STEP_JUMP | 86 | 143 | pulso |
 | STEP_TARGET | 88 | 144 | valor |
 | SUB_SELECT | 90 | 145 | valor |
+| SERVO_DISABLED | 92 | 146 | nivel |
 
 > `CMD_STEP_PREV`, `CMD_STEP_JUMP`, `STEP_TARGET` y `SUB_SELECT` son la
 > interfaz de depuración de subrutinas (paso atrás, salto y subrutina activa).

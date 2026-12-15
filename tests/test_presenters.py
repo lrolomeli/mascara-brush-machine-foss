@@ -36,6 +36,7 @@ def main() -> int:
         tags.SERVO_STATUS: 9,
         tags.SERVO_FAULT: True,
         tags.SERVO_NOT_HOMED: 0,
+        tags.SERVO_DISABLED: 1,
     }
 
     pasos = presenters.steps_state(data)
@@ -62,6 +63,7 @@ def main() -> int:
     assert test_status.status == 9
     assert test_status.fault is True
     assert test_status.homed is True
+    assert test_status.disabled is True
 
     print("[OK] presentadores dict -> view models")
     print("TEST PRESENTERS PASADO CORRECTAMENTE")

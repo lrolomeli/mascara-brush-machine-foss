@@ -76,4 +76,5 @@ def servo_test_status(data: dict) -> ServoTestStatus:
         status=int(data.get(tags.SERVO_STATUS, 0)),
         fault=bool(data.get(tags.SERVO_FAULT, False)),
         homed=not bool(data.get(tags.SERVO_NOT_HOMED, True)),
+        disabled=bool(int(data.get(tags.SERVO_DISABLED, 0) or 0)),
     )
