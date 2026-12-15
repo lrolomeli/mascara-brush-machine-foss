@@ -2,7 +2,7 @@
 
 Muestra el paso actual de cada subrutina y permite avanzar, retroceder o
 saltar a un paso concreto. Los saltos solo se habilitan en AUTOMATICO con
-PASO A PASO y sin CONTINUO; la validacion real vive en el PLC.
+PASO A PASO y sin CONTINUO; en PASO A PASO no espera sensores.
 """
 
 from __future__ import annotations
@@ -49,7 +49,8 @@ class ManualView(QWidget):
         root.addWidget(self._build_jump_frame())
         root.addLayout(self._build_actions())
         root.addWidget(self._label(
-            "Disponible en AUTOMATICO con PASO A PASO y sin CONTINUO."))
+            "Disponible en AUTOMATICO con PASO A PASO y sin CONTINUO. "
+            "En PASO A PASO avanza sin esperar sensores."))
         root.addStretch()
         self.set_enabled(False)
 

@@ -45,10 +45,10 @@
                     { "value": 100, "label": "Reposo / Fin" },
                     { "value": 110, "label": "V5 ON" },
                     { "value": 120, "label": "V2 ON" },
-                    { "value": 130, "label": "V4 ON (B3)" },
-                    { "value": 140, "label": "V2 y V4 OFF (B5)" },
-                    { "value": 150, "label": "V5 OFF (B4)" },
-                    { "value": 160, "label": "V3 ON (B1)" }
+                    { "value": 130, "label": "V4 ON" },
+                    { "value": 140, "label": "V5, V2 y V4 OFF" },
+                    { "value": 150, "label": "Espera B1 (todo OFF)" },
+                    { "value": 160, "label": "V3 ON" }
                 ]
             },
             {

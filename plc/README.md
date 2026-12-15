@@ -19,11 +19,13 @@
   `CMD_STEP_JUMP`/`STEP_TARGET`/`SUB_SELECT` y saltos validados por rango.
   El catalogo de pasos vive en `config/machines/ma1.json`.
 - **Sub1** en `Paso_Alambre` (`%VW400`), pasos `100..160`:
-  - 110 V5 ON; 120 V2 ON; 130 V4 ON con B3; 140 V2 y V4 OFF con B5;
-    150 V5 OFF con B4; 160 V3 ON con B1; 100 Reposo/Fin con B2.
-  - B1..B4 = `I5.3..I5.6`, B5 = `I5.2`.
-  - En PASO A PASO las transiciones exigen `BTN_STEP`; al llegar a B2
-    termina siempre en 100 (no reinicia solo).
+  - 110 V5 ON; 120 V2 ON; 130 V4 ON; 140 V5, V2 y V4 OFF; 150 espera B1;
+    160 V3 ON; 100 Reposo/Fin.
+  - En AUTO: 120 espera B3, 130 espera B5, 140 espera B4, 150 espera B1 y
+    160 espera B2. B1..B4 = `I5.3..I5.6`, B5 = `I5.2`.
+  - En PASO A PASO los sensores se ignoran: cada pulsacion de `BTN_STEP`
+    avanza un paso y desde 140 se salta a 160.
+  - Al llegar a B2 termina siempre en 100 (no reinicia solo).
 - Sin timers de produccion, sin H8/H3/timeout.
 
 ### Que no incluye todavia

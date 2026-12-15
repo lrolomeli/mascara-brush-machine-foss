@@ -637,68 +637,82 @@ OR %M21.2
 MOVE 120, %VW400
 JMP SUB1_END
 
-(* Paso 120: V5 + V2 ON; espera B3 (senal para cizallar) *)
+(* Paso 120: V5 + V2 ON; en AUTO espera B3; en PASO solo BTN_STEP *)
 SUB1_120:
 LD %SM0.0
 S %M40.5
 S %M40.2
 R %M40.3
 R %M40.4
+LD %M3.7
+AND %M21.2
+OR(
 LDN %M3.7
-OR %M21.2
 AND %M35.5
+)
 MOVE 130, %VW400
 JMP SUB1_END
 
-(* Paso 130: V5 + V2 + V4 ON; espera B5 (cuchilla dobladora termina) *)
+(* Paso 130: V5 + V2 + V4 ON; en AUTO espera B5; en PASO solo BTN_STEP *)
 SUB1_130:
 LD %SM0.0
 S %M40.5
 S %M40.2
 S %M40.4
 R %M40.3
+LD %M3.7
+AND %M21.2
+OR(
 LDN %M3.7
-OR %M21.2
 AND %M35.2
+)
 MOVE 140, %VW400
 JMP SUB1_END
 
-(* Paso 140: B5 apaga V2 y V4; queda V5 ON; espera B4 *)
+(* Paso 140: B5 apaga V5, V2 y V4; todo OFF. AUTO: espera B4 -> 150.
+   PASO A PASO: salta directo a 160 (V3 ON) sin esperar sensores. *)
 SUB1_140:
 LD %SM0.0
-S %M40.5
 R %M40.2
 R %M40.3
 R %M40.4
+R %M40.5
+LD %M3.7
+AND %M21.2
+MOVE 160, %VW400
 LDN %M3.7
-OR %M21.2
 AND %M35.6
 MOVE 150, %VW400
 JMP SUB1_END
 
-(* Paso 150: B4 apaga V5; espera B1 *)
+(* Paso 150: solo en AUTO; espera B1 y pasa a V3 ON (160) *)
 SUB1_150:
 LD %SM0.0
 R %M40.2
 R %M40.3
 R %M40.4
 R %M40.5
+LD %M3.7
+AND %M21.2
+MOVE 160, %VW400
 LDN %M3.7
-OR %M21.2
 AND %M35.3
 MOVE 160, %VW400
-JMP SUB1_END 
+JMP SUB1_END
 
-(* Paso 160: V3 ON; espera B2 y termina en Reposo/Fin (100) *)
+(* Paso 160: V3 ON; AUTO espera B2 -> 100; PASO: BTN_STEP -> 100 *)
 SUB1_160:
 LD %SM0.0
 S %M40.3
 R %M40.2
 R %M40.4
 R %M40.5
+LD %M3.7
+AND %M21.2
+OR(
 LDN %M3.7
-OR %M21.2
 AND %M35.4
+)
 MOVE 100, %VW400
 JMP SUB1_END
 
