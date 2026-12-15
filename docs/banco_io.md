@@ -103,12 +103,13 @@ Reposo: posición física sin tensión.
 
 | Tag HMI | Salida | Dispositivo | Tipo | Reposo | Bobina avance | Bobina retroceso | INDEP | PRE | Tiempo medido | Probado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `CMD_Y3` | `Y3` / Q1.1 | V1 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y6` | `Y6` / Q1.2 | V2 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y7` | `Y7` / Q1.3 | V3 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y8` | `Y8` / Q1.4 | V4 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y9` | `Y9` / Q1.5 | V5 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y3` | `Y3` / Q1.1 | V1 · Rasador de cerda | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y6` | `Y6` / Q1.2 | V2 · Cuchilla dobladora | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y7` | `Y7` / Q1.3 | V3 · Lengüeta | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y8` | `Y8` / Q1.4 | V4 · Cizalla alambre | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y9` | `Y9` / Q1.5 | V5 · Bajar alambre y empujarlo adelante | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
 
+> Etiquetas temporales; se cambiarán cuando se cierre el nombre final.
 > Añadir aquí las salidas nuevas cuando se cableen.
 
 ## 3. Inventario de entradas
@@ -118,10 +119,11 @@ Reposo: posición física sin tensión.
 | `ESTOP_BTN` | `I0.0` | Paro emergencia | botón | NO | Pulsado = 1 (el NC corta potencia) | no | [ ] |
 | `IN_POSITION` | `I0.2` | Servo | - | - | In-position | - | [ ] |
 | `HOME_SENSOR` | `I0.1` | Servo | - | - | Home | - | [ ] |
-| `B1` | `I5.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B2` | `I5.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B3` | `I5.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `B4` | `I5.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B1` | `I5.3` | Empuje adelante | ___ | ___ | ___ | ___ | [ ] |
+| `B2` | `I5.4` | Lengüeta adelante | ___ | ___ | ___ | ___ | [ ] |
+| `B3` | `I5.5` | Señal para cizallar | ___ | ___ | ___ | ___ | [ ] |
+| `B4` | `I5.6` | Regreso cuchilla dobladora | ___ | ___ | ___ | ___ | [ ] |
+| `B5` | `I5.2` | Cuchilla dobladora termina | ___ | ___ | ___ | ___ | [ ] |
 
 ## 4. Reglas antichoque (dependencias entre actuadores)
 
@@ -159,10 +161,13 @@ define `Salidas`; se anota si hay bobina de retorno).
 
 | Paso | Etiqueta | Actuador | Salidas (completo) | Precondiciones | Avanza | Timeout | Retroceso | PRE | Notas |
 |---|---|---|---|---|---|---|---|---|---|
-| 100 | Reposo | — | ___ | ___ | inicio | — | — | — | ___ |
-| 110 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] | ___ |
-| 120 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] | ___ |
-| 190 | Fin Sub1 | — | ___ | ___ | `DONE1` | — | — | — | ___ |
+| 100 | Reposo / Fin | — | V5=0, V2=0, V4=0, V3=0 | — | START o `BTN_STEP` | — | — | — | V1 no se toca |
+| 110 | V5 ON | V5 | V5=1, V2=0, V4=0, V3=0 | — | AUTO inmediato · PASO `BTN_STEP` | — | — | — | ___ |
+| 120 | V2 ON | V2 | V5=1, V2=1, V4=0, V3=0 | — | **B3** (I5.5) | — | — | — | ___ |
+| 130 | V4 ON | V4 | V5=1, V2=1, V4=1, V3=0 | — | **B5** (I5.2) | — | — | — | B5 pendiente de conectar |
+| 140 | V2 y V4 OFF | V2, V4 | V5=1, V2=0, V4=0, V3=0 | — | **B4** (I5.6) | — | — | — | V4 se apaga con B5 |
+| 150 | V5 OFF | V5 | V5=0, V2=0, V4=0, V3=0 | — | **B1** (I5.3) | — | — | — | ___ |
+| 160 | V3 ON | V3 | V5=0, V2=0, V4=0, V3=1 | — | **B2** (I5.4) | — | — | — | al B2 vuelve a 100 |
 
 ### Sub2
 
@@ -248,14 +253,14 @@ Anotar aquí lo que se va ocupando para no repetir.
 | Área | Ocupadas | Libres | Notas |
 |---|---|---|---|
 | Salidas `%Q` | 0, 2, 3 (servo), 9–13 (V1–V5) | 8, 14–29 | ___ |
-| Entradas `%I` | 0 (E-stop), 1 (HOME), 2 (IN_POSITION), 3, 8–22, 43–46 (B1–B4) | 4–7, 23–26, 31+ | ___ |
+| Entradas `%I` | 0 (E-stop), 1 (HOME), 2 (IN_POSITION), 3, 8–22, 42–46 (B5, B1–B4) | 4–7, 23–26, 31–41, 47+ | ___ |
 | Holding | 100–166, 300–314 | 167–299 | ___ |
 | `%VW` | 0–146, 400–428 | 148–398 | ___ |
 
 ## 11. Decisiones y pendientes
 
 - [ ] Identificar que válvula física es V1…V5 y su tipo (monoestable / biestable).
-- [ ] Identificar que posición detecta B1…B4.
+- [ ] Identificar que posición detecta B1…B5 (B1-B4 hechos; B5 por conectar).
 - [ ] Rellenar la matriz antichoque.
 - [ ] Definir el paso de liberación de Sub3.
 - [ ] Confirmar si hay actuadores `PRE`.

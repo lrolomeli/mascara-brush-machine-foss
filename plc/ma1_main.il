@@ -29,6 +29,7 @@
 (*   SERVO_HOME        = %I0.1 -> %M32.1                                        *)
 (*   SERVO_IN_POSITION = %I0.2 -> %M32.2                                        *)
 (*   B1..B4            = %I5.3..%I5.6 -> %M35.3..%M35.6                        *)
+(*   B5                = %I5.2        -> %M35.2 (cuchilla dobladora termina)  *)
 (* ---------------------------------------------------------------------------- *)
 (* MAPA DE SALIDAS (%Q)                                                          *)
 (*   Servo: Q0.0 pulso, Q0.2 direccion, Q0.3 enable                             *)
@@ -75,6 +76,8 @@ LD %SM0.1
 MOVE 0, %VW92
 LD %SM0.1
 R %M9.2
+LD %SM0.1
+R %M3.7
 LD %SM0.1
 MOVE 0, %VW404
 LD %SM0.1
@@ -172,6 +175,8 @@ LD %I0.2
 ST %M32.2
 LD %I2.7
 ST %M32.3
+LD %I5.2
+ST %M35.2
 LD %I5.3
 ST %M35.3
 LD %I5.4
@@ -449,10 +454,17 @@ ANDN %M0.5
 )
 ST %M3.6
 
+(* STEP_EFF (M3.7) se enclava mientras no se salga de RESET: dentro de la
+   secuencia los pasos ya no son 0 y M24.5 deja de ser cierto. *)
 LD %M24.5
 AND %M0.6
 ANDN %M3.6
-ST %M3.7
+S %M3.7
+LD %M24.5
+ANDN %M0.6
+R %M3.7
+LD %M3.6
+R %M3.7
 
 
 
@@ -467,6 +479,10 @@ LD %M20.6
 ANDN %M9.2
 S %M23.3
 MOVE 0, %VW2
+
+(* PARO: detiene Sub1 y vuelve a reposo *)
+LD %M20.6
+MOVE 0, %VW400
 
 (* BTN_STEP se consume; se usara en las etapas. *)
 LD %M21.2
@@ -555,21 +571,138 @@ MOVE 0, %VW86
 
 
 (* ===================================================================== *)
-(* NETWORK 11-34: ETAPAS DE SECUENCIA (VACIAS EN LA BASE)                *)
-(* --------------------------------------------------------------------- *)
-(* Este bloque esta vacio a proposito. La base solo tiene servo,          *)
-(* entradas y forzado manual de salidas.                                  *)
-(*                                                                       *)
-(* Cuando cablees una etapa, anade aqui sus networks. Patron:             *)
-(*   1. No ejecutar en manual: LD %M3.6 / JMPC ETAPAS_END                 *)
-(*   2. Leer sensores en %M30.x / %M31.x                                  *)
-(*   3. Escribir salidas Auto_*: %M40.x / %M41.x / %M42.x                 *)
-(*   4. Si necesitas timer, declara un TON como T40 y usa T40.Q           *)
-(*   5. Documenta la etapa en plc/README.md                               *)
-(*                                                                       *)
-(* Referencia completa para copiar la secuencia:                         *)
-(*   plc/referencia/ma1_completo/ma1_main_completo.il                    *)
+(* NETWORK 11: SUBRUTINA 1 - Secuencia de 7 pasos (Paso_Alambre= %VW400)  *)
+(* Salidas Auto: V5=%M40.5 V2=%M40.2 V4=%M40.4 V3=%M40.3 (V1 no se toca)  *)
+(* Condiciones: B3=%M35.5 B5=%M35.2 B4=%M35.6 B1=%M35.3 B2=%M35.4        *)
+(* En PASO A PASO (%M3.7) las transiciones exigen BTN_STEP (%M21.2).      *)
 (* ===================================================================== *)
+
+(* No ejecutar en manual, alarma o E-stop *)
+LD %M3.6
+OR %M3.0
+OR(
+LDN %M0.3
+)
+JMPC SUB1_END
+
+(* Despacho por paso *)
+LD %SM0.0
+EQ %VW400, 0
+JMPC SUB1_IDLE
+LD %SM0.0
+EQ %VW400, 100
+JMPC SUB1_IDLE
+LD %SM0.0
+EQ %VW400, 110
+JMPC SUB1_110
+LD %SM0.0
+EQ %VW400, 120
+JMPC SUB1_120
+LD %SM0.0
+EQ %VW400, 130
+JMPC SUB1_130
+LD %SM0.0
+EQ %VW400, 140
+JMPC SUB1_140
+LD %SM0.0
+EQ %VW400, 150
+JMPC SUB1_150
+LD %SM0.0
+EQ %VW400, 160
+JMPC SUB1_160
+JMP SUB1_END
+
+
+(* Reposo / Fin: salidas de Sub1 apagadas; START o BTN_STEP arrancan *)
+SUB1_IDLE:
+LD %SM0.0
+R %M40.2
+R %M40.3
+R %M40.4
+R %M40.5
+LD %M20.4
+OR %M21.2
+MOVE 110, %VW400
+JMP SUB1_END 
+
+(* Paso 110: V5 ON; sin sensor, avanza en AUTO o con BTN_STEP en PASO *)
+SUB1_110:
+LD %SM0.0
+S %M40.5
+R %M40.2
+R %M40.3
+R %M40.4
+LDN %M3.7
+OR %M21.2
+MOVE 120, %VW400
+JMP SUB1_END
+
+(* Paso 120: V5 + V2 ON; espera B3 (senal para cizallar) *)
+SUB1_120:
+LD %SM0.0
+S %M40.5
+S %M40.2
+R %M40.3
+R %M40.4
+LDN %M3.7
+OR %M21.2
+AND %M35.5
+MOVE 130, %VW400
+JMP SUB1_END
+
+(* Paso 130: V5 + V2 + V4 ON; espera B5 (cuchilla dobladora termina) *)
+SUB1_130:
+LD %SM0.0
+S %M40.5
+S %M40.2
+S %M40.4
+R %M40.3
+LDN %M3.7
+OR %M21.2
+AND %M35.2
+MOVE 140, %VW400
+JMP SUB1_END
+
+(* Paso 140: B5 apaga V2 y V4; queda V5 ON; espera B4 *)
+SUB1_140:
+LD %SM0.0
+S %M40.5
+R %M40.2
+R %M40.3
+R %M40.4
+LDN %M3.7
+OR %M21.2
+AND %M35.6
+MOVE 150, %VW400
+JMP SUB1_END
+
+(* Paso 150: B4 apaga V5; espera B1 *)
+SUB1_150:
+LD %SM0.0
+R %M40.2
+R %M40.3
+R %M40.4
+R %M40.5
+LDN %M3.7
+OR %M21.2
+AND %M35.3
+MOVE 160, %VW400
+JMP SUB1_END 
+
+(* Paso 160: V3 ON; espera B2 y termina en Reposo/Fin (100) *)
+SUB1_160:
+LD %SM0.0
+S %M40.3
+R %M40.2
+R %M40.4
+R %M40.5
+LDN %M3.7
+OR %M21.2
+AND %M35.4
+MOVE 100, %VW400
+JMP SUB1_END
+
+SUB1_END:
 ETAPAS_END:
 
 

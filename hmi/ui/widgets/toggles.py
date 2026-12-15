@@ -110,6 +110,7 @@ class ValveToggle(QWidget):
         self._lbl = QLabel(label or f"Salida {valve_number}")
         self._lbl.setProperty("role", "muted")
         self._lbl.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._lbl.setWordWrap(True)
         label_row.addWidget(self._led_actual)
         label_row.addWidget(self._lbl)
         layout.addLayout(label_row)

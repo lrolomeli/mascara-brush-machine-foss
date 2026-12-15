@@ -81,7 +81,7 @@ def test_sensores_y_salidas_desde_el_modelo():
     salidas = {item.tag: item for item in snapshot.outputs}
 
     assert sensores["B1"].on is True
-    assert sensores["B1"].label == "Sensor B1 (I5.3)"
+    assert sensores["B1"].label == "Empuje adelante"
     assert sensores["B2"].on is False
     assert salidas["CMD_Y3"].on is True
     assert salidas["CMD_Y3"].actual is True

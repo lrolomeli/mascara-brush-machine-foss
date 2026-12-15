@@ -143,7 +143,7 @@ def main() -> int:
         "S14": 14, "S15": 15, "S16": 16, "S17": 17, "S18": 18, "S19": 19,
         "S20": 20, "S21": 21, "S22": 22, "S23": 3,
         "ESTOP_BTN": 0, "IN_POSITION": 2, "HOME_SENSOR": 1,
-        "B1": 43, "B2": 44, "B3": 45, "B4": 46,
+        "B1": 43, "B2": 44, "B3": 45, "B4": 46, "B5": 42,
     }
     for name, addr in expected_di.items():
         assert tags[name]["type"] == "discrete_input", f"{name} no es discrete"

@@ -16,6 +16,7 @@ El IL espeja entradas de forma **secuencial** en `NETWORK 2`:
 - `HOME_SENSOR` = `%I0.1` -> `%M32.1`
 - `IN_POSITION` = `%I0.2` -> `%M32.2`
 - `B1..B4` = `%I5.3..%I5.6` -> `%M35.3..%M35.6`
+- `B5` = `%I5.2` -> `%M35.2` (cuchilla dobladora termina)
 - Los antiguos `S8..S23` (`%I1.x/%I2.x/%I0.3`) siguen espejados, pero **no
   estan cableados** en el banco.
 

@@ -32,7 +32,7 @@ def test_paso_atras_cruza_de_subrutina():
 
     vista._on_prev()
 
-    assert capturado == [(1, 190)]
+    assert capturado == [(1, 160)]
 
 
 def test_ir_a_paso_emite_el_destino_elegido():

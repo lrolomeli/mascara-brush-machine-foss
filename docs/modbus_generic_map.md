@@ -27,7 +27,7 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 ## 2. Entradas (`%I` -> discrete inputs)
 
 > Cableado actual del banco: E-stop NO en I0.0; sensores B1..B4 en
-> I5.3..I5.6. El servo sigue en I0.1 (HOME) e I0.2 (IN_POSITION).
+> I5.2..I5.6. El servo sigue en I0.1 (HOME) e I0.2 (IN_POSITION).
 > Los S8..S23 son del modelo antiguo y no estan cableados.
 
 | Tag | `%I` | Modbus DI | Descripcion |
@@ -52,15 +52,18 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | S21 | I2.5 | 21 | Peine cargado |
 | S22 | I2.6 | 22 | Alambre adelante (legacy) |
 | - | I2.7 | 23 | Libre |
-| B1 | I5.3 | 43 | Sensor banco 1 (por identificar) |
-| B2 | I5.4 | 44 | Sensor banco 2 (por identificar) |
-| B3 | I5.5 | 45 | Sensor banco 3 (por identificar) |
-| B4 | I5.6 | 46 | Sensor banco 4 (por identificar) |
+| B5 | I5.2 | 42 | Cuchilla dobladora termina |
+| B1 | I5.3 | 43 | Empuje adelante |
+| B2 | I5.4 | 44 | Lengueta adelante |
+| B3 | I5.5 | 45 | Senal para cizallar |
+| B4 | I5.6 | 46 | Regreso cuchilla dobladora |
 
 ## 3. Salidas (`%Q` -> coils)
 
-> En el banco actual: **V1..V5 = Y3, Y6, Y7, Y8, Y9 = Q1.1..Q1.5**.
-> El resto de salidas son del modelo antiguo y no estan cableadas.
+> En el banco actual: **V1 rasador de cerda = Y3/Q1.1**, **V2 cuchilla
+> dobladora = Y6/Q1.2**, **V3 lengueta = Y7/Q1.3**, **V4 cizalla alambre =
+> Y8/Q1.4**, **V5 bajar/empujar alambre = Y9/Q1.5**. Son etiquetas
+> temporales. El resto de salidas son del modelo antiguo y no estan cableadas.
 
 | Tag | `%Q` | Coil | Modulo |
 |---|---|---|---|

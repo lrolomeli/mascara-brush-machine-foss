@@ -96,7 +96,7 @@
         "CMD_Y3": {
             "type": "holding_register",
             "address": 113,
-            "description": "Forzado manual V1 (Q1.1, %VW26)"
+            "description": "Forzado manual V1 rasador de cerda (Q1.1, %VW26)"
         },
         "CMD_Y5": {
             "type": "holding_register",
@@ -106,22 +106,22 @@
         "CMD_Y6": {
             "type": "holding_register",
             "address": 115,
-            "description": "Forzado manual V2 (Q1.2, %VW30)"
+            "description": "Forzado manual V2 cuchilla dobladora (Q1.2, %VW30)"
         },
         "CMD_Y7": {
             "type": "holding_register",
             "address": 116,
-            "description": "Forzado manual V3 (Q1.3, %VW32)"
+            "description": "Forzado manual V3 lengueta (Q1.3, %VW32)"
         },
         "CMD_Y8": {
             "type": "holding_register",
             "address": 117,
-            "description": "Forzado manual V4 (Q1.4, %VW34)"
+            "description": "Forzado manual V4 cizalla alambre (Q1.4, %VW34)"
         },
         "CMD_Y9": {
             "type": "holding_register",
             "address": 118,
-            "description": "Forzado manual V5 (Q1.5, %VW36)"
+            "description": "Forzado manual V5 bajar/empujar alambre (Q1.5, %VW36)"
         },
         "CMD_Y10": {
             "type": "holding_register",
@@ -296,22 +296,27 @@
         "B1": {
             "type": "discrete_input",
             "address": 43,
-            "description": "Sensor banco 1 (I5.3)"
+            "description": "Sensor B1 empuje adelante (I5.3)"
         },
         "B2": {
             "type": "discrete_input",
             "address": 44,
-            "description": "Sensor banco 2 (I5.4)"
+            "description": "Sensor B2 lengueta adelante (I5.4)"
         },
         "B3": {
             "type": "discrete_input",
             "address": 45,
-            "description": "Sensor banco 3 (I5.5)"
+            "description": "Sensor B3 senal para cizallar (I5.5)"
         },
         "B4": {
             "type": "discrete_input",
             "address": 46,
-            "description": "Sensor banco 4 (I5.6)"
+            "description": "Sensor B4 regreso cuchilla dobladora (I5.6)"
+        },
+        "B5": {
+            "type": "discrete_input",
+            "address": 42,
+            "description": "Sensor B5 cuchilla dobladora termina (I5.2)"
         },
         "Y1": {
             "type": "coil",
@@ -321,27 +326,27 @@
         "Y3": {
             "type": "coil",
             "address": 9,
-            "description": "Valvula V1 (Q1.1)"
+            "description": "Valvula V1 rasador de cerda (Q1.1)"
         },
         "Y6": {
             "type": "coil",
             "address": 10,
-            "description": "Valvula V2 (Q1.2)"
+            "description": "Valvula V2 cuchilla dobladora (Q1.2)"
         },
         "Y7": {
             "type": "coil",
             "address": 11,
-            "description": "Valvula V3 (Q1.3)"
+            "description": "Valvula V3 lengueta (Q1.3)"
         },
         "Y8": {
             "type": "coil",
             "address": 12,
-            "description": "Valvula V4 (Q1.4)"
+            "description": "Valvula V4 cizalla alambre (Q1.4)"
         },
         "Y9": {
             "type": "coil",
             "address": 13,
-            "description": "Valvula V5 (Q1.5)"
+            "description": "Valvula V5 bajar/empujar alambre (Q1.5)"
         },
         "Y10": {
             "type": "coil",

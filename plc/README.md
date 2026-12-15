@@ -11,21 +11,27 @@
 
 - Servo independiente: `ENABLE`, `HOME`, `MOVE`, `JOG+/-`, `STOP`, `RESET_FAULT`.
 - Espejo de todas las entradas `%I -> %M`.
-- Forzado manual de las 20 salidas (valvulas + motores) desde **Actuadores**.
+- Forzado manual de las salidas configuradas (valvulas + motores) desde **Actuadores**.
 - E-stop fisico: contacto NC en serie con la potencia (hardware) y contacto
   NO en `I0.0` para el PLC (1 = pulsado), mas `CMD_ESTOP` del HMI.
 - Alarma de fallo de servo.
 - **Debug de pasos**: registros `Paso_Sub3` y `SUB_ID`, comandos
   `CMD_STEP_JUMP`/`STEP_TARGET`/`SUB_SELECT` y saltos validados por rango.
   El catalogo de pasos vive en `config/machines/ma1.json`.
-- Sin secuencia automatica, sin timers de produccion, sin H8/H3/timeout.
+- **Sub1** en `Paso_Alambre` (`%VW400`), pasos `100..160`:
+  - 110 V5 ON; 120 V2 ON; 130 V4 ON con B3; 140 V2 y V4 OFF con B5;
+    150 V5 OFF con B4; 160 V3 ON con B1; 100 Reposo/Fin con B2.
+  - B1..B4 = `I5.3..I5.6`, B5 = `I5.2`.
+  - En PASO A PASO las transiciones exigen `BTN_STEP`; al llegar a B2
+    termina siempre en 100 (no reinicia solo).
+- Sin timers de produccion, sin H8/H3/timeout.
 
 ### Que no incluye todavia
 
-- La secuencia de 2 ramas (Alambre/Pinza).
+- Sub2, Sub3 y la sincronizacion entre subrutinas.
 - Los timers de produccion.
 - Las alarmas H8/H3 y el timeout de paso.
-- El ciclo continuo/unico.
+- El ciclo continuo/unico (Sub1 termina siempre en Reposo).
 
 Todo eso esta en el programa completo de referencia:
 `referencia/ma1_completo/ma1_main_completo.il`.

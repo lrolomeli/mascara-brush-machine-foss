@@ -18,17 +18,18 @@
     ],
     "sensors": [
         { "tag": "ESTOP_BTN", "label": "PARO EMERGENCIA (I0.0, 1=pulsado)" },
-        { "tag": "B1", "label": "Sensor B1 (I5.3)" },
-        { "tag": "B2", "label": "Sensor B2 (I5.4)" },
-        { "tag": "B3", "label": "Sensor B3 (I5.5)" },
-        { "tag": "B4", "label": "Sensor B4 (I5.6)" }
+        { "tag": "B1", "label": "Empuje adelante" },
+        { "tag": "B2", "label": "Lengüeta adelante" },
+        { "tag": "B3", "label": "Señal para cizallar" },
+        { "tag": "B4", "label": "Regreso cuchilla dobladora" },
+        { "tag": "B5", "label": "Cuchilla dobladora termina" }
     ],
     "outputs": [
-        { "command": "CMD_Y3", "feedback": "Y3", "label": "V1 (Q1.1)" },
-        { "command": "CMD_Y6", "feedback": "Y6", "label": "V2 (Q1.2)" },
-        { "command": "CMD_Y7", "feedback": "Y7", "label": "V3 (Q1.3)" },
-        { "command": "CMD_Y8", "feedback": "Y8", "label": "V4 (Q1.4)" },
-        { "command": "CMD_Y9", "feedback": "Y9", "label": "V5 (Q1.5)" }
+        { "command": "CMD_Y3", "feedback": "Y3", "label": "V1 · Rasador de cerda" },
+        { "command": "CMD_Y6", "feedback": "Y6", "label": "V2 · Cuchilla dobladora" },
+        { "command": "CMD_Y7", "feedback": "Y7", "label": "V3 · Lengüeta" },
+        { "command": "CMD_Y8", "feedback": "Y8", "label": "V4 · Cizalla alambre" },
+        { "command": "CMD_Y9", "feedback": "Y9", "label": "V5 · Bajar alambre y empujarlo adelante" }
     ],
     "alarms": [
         { "tag": "SERVO_FAULT", "label": "Fallo Servomotor" },
@@ -41,8 +42,13 @@
                 "label": "Subrutina 1",
                 "register": "Paso_Alambre",
                 "steps": [
-                    { "value": 100, "label": "Reposo Sub1" },
-                    { "value": 190, "label": "Fin Sub1" }
+                    { "value": 100, "label": "Reposo / Fin" },
+                    { "value": 110, "label": "V5 ON" },
+                    { "value": 120, "label": "V2 ON" },
+                    { "value": 130, "label": "V4 ON (B3)" },
+                    { "value": 140, "label": "V2 y V4 OFF (B5)" },
+                    { "value": 150, "label": "V5 OFF (B4)" },
+                    { "value": 160, "label": "V3 ON (B1)" }
                 ]
             },
             {
@@ -69,7 +75,7 @@
     },
     "diagnostics": {
         "presets": {
-            "Banco E/S": "I0.0, I0.2, I5.3, I5.4, I5.5, I5.6, Q1.1, Q1.2, Q1.3, Q1.4, Q1.5",
+            "Banco E/S": "I0.0, I0.2, I5.2, I5.3, I5.4, I5.5, I5.6, Q1.1, Q1.2, Q1.3, Q1.4, Q1.5",
             "Pasos": "VW400, VW402, VW406, VW408, VW404, VW428",
             "Alarmas": "VW404, VW424, VW428, VW120, VW122",
             "Servo": "VW120, VW122, VD116, VW70, VW72, VW74, VW76, VW78, VW80, VW82"

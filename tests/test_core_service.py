@@ -363,7 +363,7 @@ def test_step_prev_calcula_el_paso_anterior():
     servicio.execute("panel", "step_prev", {})
 
     assert (tags.SUB_SELECT, 1) in runtime.writes
-    assert (tags.STEP_TARGET, 190) in runtime.writes
+    assert (tags.STEP_TARGET, 160) in runtime.writes
     assert (tags.CMD_STEP_JUMP, True) in runtime.writes
 
 
