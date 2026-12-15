@@ -100,50 +100,25 @@ Reposo: posición física sin tensión.
 
 | Tag HMI | Salida | Dispositivo | Tipo | Reposo | Bobina avance | Bobina retroceso | INDEP | PRE | Tiempo medido | Probado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `CMD_Y1` | `Y1` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y3` | `Y3` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y5` | `Y5` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y6` | `Y6` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y7` | `Y7` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y8` | `Y8` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y9` | `Y9` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y10` | `Y10` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y11` | `Y11` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y12` | `Y12` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y14` | `Y14` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y15` | `Y15` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y16` | `Y16` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y17` | `Y17` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y18` | `Y18` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y24` | `Y24` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_Y25` | `Y25` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_M1` | `M1` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_M2` | `M2` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `CMD_M3` | `M3` | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y3` | `Y3` / Q1.1 | V1 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y6` | `Y6` / Q1.2 | V2 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y7` | `Y7` / Q1.3 | V3 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y8` | `Y8` / Q1.4 | V4 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `CMD_Y9` | `Y9` / Q1.5 | V5 | ___ | ___ | ___ | ___ | ___ | ___ | ___ | [ ] |
+
+> Añadir aquí las salidas nuevas cuando se cableen.
 
 ## 3. Inventario de entradas
 
 | Tag HMI | Entrada | Dispositivo | Tipo | NO/NC | Detecta | Activo en reposo | Probado |
 |---|---|---|---|---|---|---|---|
-| `S8` | `I1.0` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S9` | `I1.1` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S10` | `I1.2` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S11` | `I1.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S12` | `I1.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S13` | `I1.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S14` | `I1.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S15` | `I1.7` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S16` | `I2.0` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S17` | `I2.1` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S18` | `I2.2` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S19` | `I2.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S20` | `I2.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S21` | `I2.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S22` | `I2.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S23` | `I0.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `IN_POSITION` | `I0.0` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `HOME_SENSOR` | `I0.1` | ___ | ___ | ___ | ___ | ___ | [ ] |
-| `S1_EMERGENCY_STOP` | `I0.2` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `ESTOP_BTN` | `I0.0` | Paro emergencia | botón | NO | Pulsado = 1 (el NC corta potencia) | no | [ ] |
+| `IN_POSITION` | `I0.2` | Servo | - | - | In-position | - | [ ] |
+| `HOME_SENSOR` | `I0.1` | Servo | - | - | Home | - | [ ] |
+| `B1` | `I3.3` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B2` | `I3.4` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B3` | `I3.5` | ___ | ___ | ___ | ___ | ___ | [ ] |
+| `B4` | `I3.6` | ___ | ___ | ___ | ___ | ___ | [ ] |
 
 ## 4. Reglas antichoque (dependencias entre actuadores)
 
@@ -268,17 +243,18 @@ Anotar aquí lo que se va ocupando para no repetir.
 
 | Área | Ocupadas | Libres | Notas |
 |---|---|---|---|
-| Salidas `%Q` | 0, 2, 3, 8–29 | ___ | ___ |
-| Entradas `%I` | 0–3, 8–22 | ___ | ___ |
+| Salidas `%Q` | 0, 2, 3 (servo), 9–13 (V1–V5) | 8, 14–29 | ___ |
+| Entradas `%I` | 0 (E-stop), 1 (HOME), 2 (IN_POSITION), 3, 8–22, 27–30 (B1–B4) | 4–7, 23–26, 31+ | ___ |
 | Holding | 100–166, 300–314 | 167–299 | ___ |
 | `%VW` | 0–132, 400–428 | 134–398 | ___ |
 
 ## 11. Decisiones y pendientes
 
-- [ ] Confirmar tipo de cada válvula (monoestable / biestable).
+- [ ] Identificar que válvula física es V1…V5 y su tipo (monoestable / biestable).
+- [ ] Identificar que posición detecta B1…B4.
 - [ ] Rellenar la matriz antichoque.
 - [ ] Definir el paso de liberación de Sub3.
 - [ ] Confirmar si hay actuadores `PRE`.
-- [ ] Añadir los tags de depuración al perfil y al modelo de máquina.
+- [x] Añadir los tags de depuración al perfil y al modelo de máquina.
 - [ ] Implementar Sub1 en el PLC.
 - [ ] Probar Sub1 con el simulador y con la máquina.

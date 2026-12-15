@@ -8,20 +8,21 @@ Checklist para cuadrar el cableado/plano fisico con el mapa declarado en
 > Estado: **pendiente de verificar en campo**. El cableado no estaba hecho al
 > crear este mapa; se puede ajustar el CSV y el IL a la instalacion real.
 
-## 1. Entradas fisicas (`%I`) - sensores S8..S23
+## 1. Entradas fisicas (`%I`) - banco actual
 
 El IL espeja entradas de forma **secuencial** en `NETWORK 2`:
 
-- `S8..S15` = `%I1.0..%I1.7` -> `%M30.0..%M30.7`
-- `S16..S22` = `%I2.0..%I2.6` -> `%M31.0..%M31.6`
-- `S23` = `%I0.3` -> `%M31.7`
-- Servo: `IN_POSITION=%I0.0`, `HOME=%I0.1`
-- E-stop: `%I0.2` (NC, 1 = libre) -> `%M32.2`
+- `ESTOP_BTN` (NO) = `%I0.0` -> `%M32.0` (`1 = pulsado`)
+- `HOME_SENSOR` = `%I0.1` -> `%M32.1`
+- `IN_POSITION` = `%I0.2` -> `%M32.2`
+- `B1..B4` = `%I3.3..%I3.6` -> `%M33.3..%M33.6`
+- Los antiguos `S8..S23` (`%I1.x/%I2.x/%I0.3`) siguen espejados, pero **no
+  estan cableados** en el banco.
 
-- [ ] Medir/confirmar el pin `%I` de cada sensor S8..S23.
-- [ ] Confirmar que el orden de `%I1.0..%I2.6` corresponde a S8..S22.
-- [ ] Confirmar `S23` en `%I0.3`.
-- [ ] Confirmar la polaridad del E-stop (`%I0.2=0` = emergencia).
+- [ ] Confirmar `ESTOP_BTN` en `%I0.0` (1 = pulsado).
+- [ ] Confirmar `B1..B4` en `%I3.3..%I3.6`.
+- [ ] Identificar que sensor fisico corresponde a cada B1..B4.
+- [ ] Confirmar `HOME` en `%I0.1` e `IN_POSITION` en `%I0.2`.
 
 ## 2. Salidas fisicas (`%Q`) - Y*, M*, H*
 
@@ -65,11 +66,15 @@ El IL copia las salidas deseadas `%M50.0..%M52.5` a `%Q` en `NETWORK 48`:
 
 El IL calcula `ESTOP_OK`:
 
-    ESTOP_OK = %I0.2 AND NOT CMD_ESTOP
+    ESTOP_OK = NOT %I0.0 AND NOT CMD_ESTOP
 
-- [ ] Confirmar que el E-stop fisico (`%I0.2`) es NC (1 = libre).
+El contacto **NC** del pulsador corta fisicamente la potencia (proteccion
+primaria); el **NO** va a `%I0.0` para que el PLC lo detecte. No hay bypass
+`%M9.1`.
+
+- [ ] Confirmar que el E-stop NO esta en `%I0.0` (1 = pulsado).
+- [ ] Confirmar que el NC corta la potencia de valvulas/servo.
 - [ ] Confirmar que `CMD_ESTOP` (holding 110, 1 = activo) tambien para.
-- [ ] Idealmente enclavar tambien por hardware (rele de seguridad).
 - [ ] Con E-stop activo: valvulas/motores a 0, servo `PSTOP` y `Q0.3=0`.
 - [ ] En MANUAL, el forzado de valvulas/motores solo queda bloqueado por
       E-stop; el enclavamiento de alarma no impide forzar (diagnostico).

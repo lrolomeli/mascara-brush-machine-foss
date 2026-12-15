@@ -26,13 +26,17 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 
 ## 2. Entradas (`%I` -> discrete inputs)
 
+> Cableado actual del banco: E-stop NO en I0.0; sensores B1..B4 en
+> I3.3..I3.6. El servo sigue en I0.1 (HOME) e I0.2 (IN_POSITION).
+> Los S8..S23 son del modelo antiguo y no estan cableados.
+
 | Tag | `%I` | Modbus DI | Descripcion |
 |---|---|---|---|
-| IN_POSITION | I0.0 | 0 | Servo in-position |
+| ESTOP_BTN | I0.0 | 0 | Paro emergencia NO (1 = pulsado; NC corta potencia) |
 | HOME_SENSOR | I0.1 | 1 | Servo home / proximidad |
-| S1_EMERGENCY_STOP | I0.2 | 2 | E-stop fisico NC (1 = libre) |
-| S23 | I0.3 | 3 | Presion neumatica |
-| S8 | I1.0 | 8 | Falta cerda / nylon |
+| IN_POSITION | I0.2 | 2 | Servo in-position |
+| S23 | I0.3 | 3 | Presion neumatica (legacy) |
+| S8 | I1.0 | 8 | Falta cerda / nylon (legacy) |
 | S9 | I1.1 | 9 | Orientador listo |
 | S10 | I1.2 | 10 | Camino libre rasuradora |
 | S11 | I1.3 | 11 | Rasuradora bajando |
@@ -46,10 +50,17 @@ direcciones Modbus reales del PLC Kinco. El perfil activo es
 | S19 | I2.3 | 19 | Regresa cuchilla |
 | S20 | I2.4 | 20 | Lengueta final de carrera |
 | S21 | I2.5 | 21 | Peine cargado |
-| S22 | I2.6 | 22 | Alambre adelante |
+| S22 | I2.6 | 22 | Alambre adelante (legacy) |
 | - | I2.7 | 23 | Libre |
+| B1 | I3.3 | 27 | Sensor banco 1 (por identificar) |
+| B2 | I3.4 | 28 | Sensor banco 2 (por identificar) |
+| B3 | I3.5 | 29 | Sensor banco 3 (por identificar) |
+| B4 | I3.6 | 30 | Sensor banco 4 (por identificar) |
 
 ## 3. Salidas (`%Q` -> coils)
+
+> En el banco actual: **V1..V5 = Y3, Y6, Y7, Y8, Y9 = Q1.1..Q1.5**.
+> El resto de salidas son del modelo antiguo y no estan cableadas.
 
 | Tag | `%Q` | Coil | Modulo |
 |---|---|---|---|
@@ -191,7 +202,7 @@ Todas las alarmas paran la rutina y enclavan hasta `RESET`/`ACK`:
 | H3 | `S8` | Valvulas/motores a 0 |
 | SERVO_FAULT | `ERR` de PHOME/PABS/PJOG | Servo OFF + rutina parada |
 | STEP_TIMEOUT | Paso > 10 s sin cambiar (solo AUTO) | Valvulas/motores a 0 |
-| E-stop | `I0.2 = 0` o `CMD_ESTOP = 1` | Todo a 0 + servo PSTOP/OFF |
+| E-stop | `I0.0 = 1` (NO pulsado) o `CMD_ESTOP = 1` | Todo a 0 + servo PSTOP/OFF |
 
 `SERVO_NOT_HOMED` es informativo y **no** para la rutina.
 

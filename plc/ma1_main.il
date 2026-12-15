@@ -4,14 +4,13 @@
 (* ETAPA 0 (esta version):                                                      *)
 (*   - Servo independiente: ENABLE/HOME/MOVE/JOG/STOP/RESET_FAULT.              *)
 (*   - Espejo de todas las entradas %I -> %M.                                  *)
-(*   - Forzado manual de las 20 salidas (CMD_* -> Q).                          *)
+(*   - Forzado manual de las salidas (CMD_* -> Q).                             *)
 (*   - E-stop fisico + fallo de servo.                                         *)
 (*   - Sin secuencia automatica, sin timers de produccion, sin H8/H3.          *)
 (*                                                                              *)
-(* !!! BYPASS TEMPORAL DE BANCO ACTIVO !!!                                      *)
-(*   %M9.1=1 ignora el E-stop fisico I0.2. Solo para banco.                     *)
-(*   Cuando conectes el E-stop real, elimina el bloque de init que hace          *)
-(*   "S %M9.1" (o cambialo por "R %M9.1").                                       *)
+(* E-STOP: el contacto NC corta la potencia por hardware (seguridad primaria); *)
+(*   el contacto NO va a %I0.0 para que el PLC lo detecte (1 = pulsado).       *)
+(*   NO hay bypass: %M9.1 ya no se usa.                                        *)
 (*                                                                              *)
 (* ETAPAS SIGUIENTES:                                                           *)
 (*   - Anade las networks en el bloque "NETWORK 11-34: ETAPAS".                *)
@@ -19,22 +18,22 @@
 (*     plc/referencia/ma1_completo/ma1_main_completo.il                          *)
 (*   - Flujo completo: docs/ma1_flujo.md                                        *)
 (*                                                                              *)
-(* HMI: perfil generic_kinco. Pestanas: Sensores / Actuadores / Test Servo.     *)
+(* HMI: perfil generic_kinco. Pestanas: Sensores / Actuadores / Pasos / Servo.  *)
 (* Mapa %V: docs/modbus_generic_map.md ; I/O: docs/IO-PLC.csv.                  *)
 (* ---------------------------------------------------------------------------- *)
 (* MAPA DE ENTRADAS (%I -> %M)                                                  *)
-(*   S8..S15  = %I1.0..%I1.7 -> %M30.0..%M30.7                                  *)
-(*   S16..S22 = %I2.0..%I2.6 -> %M31.0..%M31.6                                  *)
-(*   S23      = %I0.3        -> %M31.7                                          *)
-(*   SERVO_IN_POSITION = %I0.0 -> %M32.0                                        *)
+(*   S8..S15  = %I1.0..%I1.7 -> %M30.0..%M30.7 (legacy, no cableadas en banco) *)
+(*   S16..S22 = %I2.0..%I2.6 -> %M31.0..%M31.6 (legacy, no cableadas en banco) *)
+(*   S23      = %I0.3        -> %M31.7         (legacy)                        *)
+(*   E_STOP (NO)       = %I0.0 -> %M32.0 (1 = pulsado)                          *)
 (*   SERVO_HOME        = %I0.1 -> %M32.1                                        *)
-(*   E_STOP (NC)       = %I0.2 -> %M32.2                                        *)
+(*   SERVO_IN_POSITION = %I0.2 -> %M32.2                                        *)
+(*   B1..B4            = %I3.3..%I3.6 -> %M33.3..%M33.6                        *)
 (* ---------------------------------------------------------------------------- *)
 (* MAPA DE SALIDAS (%Q)                                                          *)
 (*   Servo: Q0.0 pulso, Q0.2 direccion, Q0.3 enable                             *)
-(*   Y1=Q1.0 Y3=Q1.1 Y6=Q1.2 Y7=Q1.3 Y8=Q1.4 Y9=Q1.5 Y10=Q1.6 Y11=Q1.7          *)
-(*   Y12=Q2.0 Y14=Q2.1 Y15=Q2.2 Y16=Q2.3 Y17=Q2.4 Y18=Q2.5 Y24=Q2.6 Y25=Q2.7   *)
-(*   M1=Q3.0 M2=Q3.1 M3=Q3.2 Y5=Q3.5 H8=Q3.3 H3=Q3.4                            *)
+(*   V1=Q1.1 V2=Q1.2 V3=Q1.3 V4=Q1.4 V5=Q1.5 (Y3,Y6,Y7,Y8,Y9 en el perfil)      *)
+(*   Resto de Q1..Q3: legacy (no cableado en banco)                             *)
 (* ---------------------------------------------------------------------------- *)
 (* MAPA %V (holding = 100 + VW/2)                                               *)
 (*   VW0..VW22   comandos de maquina (holding 100..111)                         *)
@@ -124,11 +123,6 @@ R %M9.0
 LD %SM0.1
 S %M3.6
 
-(* ---- BYPASS TEMPORAL DE BANCO: ignora el E-stop fisico I0.2 ---- *)
-(* Quitar estas dos lineas cuando se conecte el E-stop real.       *)
-LD %SM0.1
-S %M9.1
-
 
 
 (* NETWORK 2: Espejo de entradas fisicas %I -> %M *)
@@ -172,6 +166,14 @@ LD %I0.2
 ST %M32.2
 LD %I2.7
 ST %M32.3
+LD %I3.3
+ST %M33.3
+LD %I3.4
+ST %M33.4
+LD %I3.5
+ST %M33.5
+LD %I3.6
+ST %M33.6
 
 
 
@@ -297,9 +299,9 @@ ST %M20.3
 
 
 
-(* NETWORK 5: Seguridad - E-stop fisico (NC) y E-stop del HMI *)
-LD %M32.2
-OR %M9.1
+(* NETWORK 5: Seguridad - E-stop NO en I0.0 (1 = pulsado) y E-stop del HMI *)
+(* El contacto NC corta la potencia por hardware; este NO es la logica PLC. *)
+LDN %M32.0
 ANDN %M20.0
 ST %M0.3
 

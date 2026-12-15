@@ -139,7 +139,7 @@ def test_forzado_exige_manual_y_tag_del_modelo():
 
     with pytest.raises(CommandRejected) as error:
         servicio.execute("panel", "force_output",
-                         {"tag": "CMD_Y1", "state": True})
+                         {"tag": "CMD_Y3", "state": True})
     assert error.value.code == "wrong_mode"
 
     estado.update({tags.MODE_MANUAL: 1})
@@ -148,8 +148,8 @@ def test_forzado_exige_manual_y_tag_del_modelo():
                          {"tag": "CMD_INVENTADO", "state": True})
     assert error.value.code == "bad_param"
 
-    servicio.execute("panel", "force_output", {"tag": "CMD_Y1", "state": True})
-    assert ("CMD_Y1", True) in runtime.writes
+    servicio.execute("panel", "force_output", {"tag": "CMD_Y3", "state": True})
+    assert ("CMD_Y3", True) in runtime.writes
 
 
 def test_stop_es_publico_y_no_exige_mando():
@@ -238,12 +238,12 @@ def test_pierde_el_mando_y_apaga_forzados():
     servicio, runtime, estado = crear(lease=lease)
     tomar_local(servicio)
     estado.update({tags.MODE_MANUAL: 1})
-    servicio.execute("panel", "force_output", {"tag": "CMD_Y1", "state": True})
+    servicio.execute("panel", "force_output", {"tag": "CMD_Y3", "state": True})
 
     reloj.advance(10)
     servicio.tick()
 
-    assert ("CMD_Y1", False) in runtime.writes
+    assert ("CMD_Y3", False) in runtime.writes
     assert (tags.MODE_DEBUG, False) in runtime.writes
     assert servicio.status()["control"]["holder"] is None
 
@@ -273,13 +273,13 @@ def test_claim_local_preempta_al_remoto_y_apaga_forzados():
     servicio, runtime, estado = crear()
     servicio.take_control("movil")
     estado.update({tags.MODE_MANUAL: 1})
-    servicio.execute("movil", "force_output", {"tag": "CMD_Y1", "state": True})
+    servicio.execute("movil", "force_output", {"tag": "CMD_Y3", "state": True})
 
     servicio.claim_local()
 
     assert servicio.can_control("panel") is True
     assert servicio.can_control("movil") is False
-    assert ("CMD_Y1", False) in runtime.writes
+    assert ("CMD_Y3", False) in runtime.writes
 
 
 def test_execute_audita_en_el_bus():

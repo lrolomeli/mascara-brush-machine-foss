@@ -150,7 +150,7 @@ def test_forzado_de_salida_en_automatico_falla(api):
     runtime.emit(EVENT_DATA, {tags.MODE_MANUAL: 0})
 
     respuesta = cliente.post("/api/v1/commands/force_output",
-                             json={"params": {"tag": "CMD_Y1", "state": True}})
+                             json={"params": {"tag": "CMD_Y3", "state": True}})
 
     assert respuesta.status_code == 409
 

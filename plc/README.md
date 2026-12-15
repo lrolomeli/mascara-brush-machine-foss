@@ -12,7 +12,8 @@
 - Servo independiente: `ENABLE`, `HOME`, `MOVE`, `JOG+/-`, `STOP`, `RESET_FAULT`.
 - Espejo de todas las entradas `%I -> %M`.
 - Forzado manual de las 20 salidas (valvulas + motores) desde **Actuadores**.
-- E-stop fisico `I0.2` + `CMD_ESTOP`.
+- E-stop fisico: contacto NC en serie con la potencia (hardware) y contacto
+  NO en `I0.0` para el PLC (1 = pulsado), mas `CMD_ESTOP` del HMI.
 - Alarma de fallo de servo.
 - **Debug de pasos**: registros `Paso_Sub3` y `SUB_ID`, comandos
   `CMD_STEP_JUMP`/`STEP_TARGET`/`SUB_SELECT` y saltos validados por rango.
@@ -90,10 +91,12 @@ produccion.**
 
 ## Seguridad
 
-- **BYPASS TEMPORAL DE BANCO activo:** `plc/ma1_main.il` pone `%M9.1=1` en el
-  init, lo que **ignora el E-stop fisico `I0.2`**. Es solo para pruebas de banco.
-  Cuando conectes el E-stop real, elimina el bloque de init que hace `S %M9.1`
-  (o cambialo por `R %M9.1`).
+- **E-stop actual:** el contacto **NC** corta fisicamente la potencia de
+  valvulas/servo (proteccion ante fallo del PLC). El contacto **NO** va a
+  `I0.0` y el PLC lo lee como `1 = pulsado`; `%M9.1` ya no se usa (no hay
+  bypass).
+- El E-stop NO **no es fail-safe por si solo**: si se corta el cable del NO, el
+  PLC no se entera. La proteccion real es el NC en serie con la potencia.
 - El **E-stop fisico** debe cortar el servo por hardware.
 - En manual, las alarmas no bloquean el forzado; solo el E-stop.
 - Antes de mover la maquina, comprueba que la zona esta libre.

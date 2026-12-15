@@ -256,10 +256,10 @@ def test_read_path():
     h.run(0.3)
     assert h.read_hr_val(104) == 1, "lectura de holding 104 (MODE_MANUAL)"
     assert h.read_di_bit(14) is True, "lectura de discrete 14 (S14 home)"
-    assert h.read_di_bit(2) is True, "lectura de discrete 2 (E-Stop libre)"
+    assert h.read_di_bit(0) is False, "lectura de discrete 0 (E-Stop NO libre)"
     h.plc.toggle_estop()
     h.run(0.3)
-    assert h.read_di_bit(2) is False, "E-Stop pulsado lee False"
+    assert h.read_di_bit(0) is True, "E-Stop pulsado lee True"
     h.plc.toggle_estop()
     h.write_tag("MODE_MANUAL", False)
     h.write_tag("CMD_START", True)

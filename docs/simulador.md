@@ -302,7 +302,7 @@ Por defecto están en modo **AUTO** (calculadas desde los sensores). Cuando usas
 | Paso a paso | `MODE_STEP` = True | Pestaña **Depuración** del HMI (no hay botón directo); avanzar con `BTN_STEP` |
 | Continuo | `S4_CONTINUOUS` = True | Pestaña Depuración; el ciclo se reinicia solo |
 
-Reset general: el ST resetea ambas ramas si `NOT S1_EMERGENCY_STOP` (E-Stop)
+Reset general: el ST resetea ambas ramas si `ESTOP_BTN` (E-Stop NO, 1 = pulsado)
 o pulsan PARO, o `MODE_MANUAL` = 1, o RESET (`CMD_RESET`).
 
 ---

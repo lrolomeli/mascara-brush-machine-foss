@@ -95,7 +95,7 @@ class ServoTestView(QWidget):
         row_in.setSpacing(10)
         self._led_inpos = SimpleLED(18)
         row_in.addWidget(self._led_inpos)
-        row_in.addWidget(self._label("IN POSITION (I0.0)"))
+        row_in.addWidget(self._label("IN POSITION (I0.2)"))
         row_in.addSpacing(18)
         self._led_home = SimpleLED(18)
         row_in.addWidget(self._led_home)

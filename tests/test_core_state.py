@@ -70,34 +70,35 @@ def test_machine_state_como_respaldo_del_modo():
 def test_sensores_y_salidas_desde_el_modelo():
     estado, _reloj = crear()
     snapshot = estado.update({
-        "S8": True,
-        "CMD_Y1": True,
-        "Y1": True,
+        "B1": True,
         "CMD_Y3": True,
-        "Y3": False,
+        "Y3": True,
+        "CMD_Y6": True,
+        "Y6": False,
     })
 
     sensores = {item.tag: item for item in snapshot.sensors}
     salidas = {item.tag: item for item in snapshot.outputs}
 
-    assert sensores["S8"].on is True
-    assert sensores["S8"].label == "FALTA CERDA"
-    assert salidas["CMD_Y1"].on is True
-    assert salidas["CMD_Y1"].actual is True
+    assert sensores["B1"].on is True
+    assert sensores["B1"].label == "Sensor B1 (I3.3)"
+    assert sensores["B2"].on is False
     assert salidas["CMD_Y3"].on is True
-    assert salidas["CMD_Y3"].actual is False
+    assert salidas["CMD_Y3"].actual is True
+    assert salidas["CMD_Y6"].on is True
+    assert salidas["CMD_Y6"].actual is False
 
 
 def test_alarmas_mantienen_hora_y_se_limpian():
     estado, reloj = crear()
 
-    snapshot = estado.update({"H3": True})
-    assert [a.tag for a in snapshot.alarms] == ["H3"]
+    snapshot = estado.update({tags.SERVO_FAULT: True})
+    assert [a.tag for a in snapshot.alarms] == [tags.SERVO_FAULT]
     assert snapshot.alarms[0].time == "08:00:00"
     primera = snapshot.alarms[0].since
 
     reloj.advance(5)
-    snapshot = estado.update({"H3": True})
+    snapshot = estado.update({tags.SERVO_FAULT: True})
     assert snapshot.alarms[0].since == primera  # no se refresca el timestamp
 
     snapshot = estado.update({})
@@ -107,11 +108,11 @@ def test_alarmas_mantienen_hora_y_se_limpian():
 def test_alarma_que_reaparece_estrena_hora():
     estado, reloj = crear()
 
-    estado.update({"H3": True})
+    estado.update({tags.SERVO_FAULT: True})
     reloj.advance(30)
     estado.update({})
     reloj.advance(5)
-    snapshot = estado.update({"H3": True})
+    snapshot = estado.update({tags.SERVO_FAULT: True})
 
     assert snapshot.alarms[0].time == "08:00:35"
 
@@ -129,12 +130,12 @@ def test_conexion_se_refleja_en_el_estado():
 
 def test_to_dict_es_serializable():
     estado, _reloj = crear()
-    estado.update({tags.PASO_ALAMBRE: 3, "H8": True, "S8": True})
+    estado.update({tags.PASO_ALAMBRE: 3, tags.SERVO_FAULT: True, "B1": True})
 
     datos = estado.snapshot.to_dict()
 
     json.dumps(datos)  # no debe lanzar
     assert datos["steps"] == {"wire": 3, "grip": 0, "sub3": 0, "sub": 0}
-    assert datos["alarms"][0]["tag"] == "H8"
-    assert datos["sensors"][0]["tag"] == "S8"
+    assert datos["alarms"][0]["tag"] == tags.SERVO_FAULT
+    assert any(s["tag"] == "B1" for s in datos["sensors"])
     assert "servo" in datos

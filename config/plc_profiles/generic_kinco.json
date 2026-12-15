@@ -96,7 +96,7 @@
         "CMD_Y3": {
             "type": "holding_register",
             "address": 113,
-            "description": "Forzado manual Y3 chucks (%VW26)"
+            "description": "Forzado manual V1 (Q1.1, %VW26)"
         },
         "CMD_Y5": {
             "type": "holding_register",
@@ -106,22 +106,22 @@
         "CMD_Y6": {
             "type": "holding_register",
             "address": 115,
-            "description": "Forzado manual Y6 cabezal rasurado (%VW30)"
+            "description": "Forzado manual V2 (Q1.2, %VW30)"
         },
         "CMD_Y7": {
             "type": "holding_register",
             "address": 116,
-            "description": "Forzado manual Y7 tijera (%VW32)"
+            "description": "Forzado manual V3 (Q1.3, %VW32)"
         },
         "CMD_Y8": {
             "type": "holding_register",
             "address": 117,
-            "description": "Forzado manual Y8 abre/cierra tijera (%VW34)"
+            "description": "Forzado manual V4 (Q1.4, %VW34)"
         },
         "CMD_Y9": {
             "type": "holding_register",
             "address": 118,
-            "description": "Forzado manual Y9 sube/baja pinza (%VW36)"
+            "description": "Forzado manual V5 (Q1.5, %VW36)"
         },
         "CMD_Y10": {
             "type": "holding_register",
@@ -268,10 +268,10 @@
             "address": 3,
             "description": "Sensor presion neumatica (I0.3)"
         },
-        "S1_EMERGENCY_STOP": {
+        "ESTOP_BTN": {
             "type": "discrete_input",
-            "address": 2,
-            "description": "Paro de emergencia fisico NC (I0.2; 1 = libre)"
+            "address": 0,
+            "description": "Paro de emergencia NO en I0.0 (1 = pulsado; el NC corta potencia)"
         },
         "SENSOR_1": {
             "type": "discrete_input",
@@ -285,13 +285,33 @@
         },
         "IN_POSITION": {
             "type": "discrete_input",
-            "address": 0,
-            "description": "Servo in-position (I0.0)"
+            "address": 2,
+            "description": "Servo in-position (I0.2)"
         },
         "HOME_SENSOR": {
             "type": "discrete_input",
             "address": 1,
             "description": "Servo home / proximidad (I0.1)"
+        },
+        "B1": {
+            "type": "discrete_input",
+            "address": 27,
+            "description": "Sensor banco 1 (I3.3)"
+        },
+        "B2": {
+            "type": "discrete_input",
+            "address": 28,
+            "description": "Sensor banco 2 (I3.4)"
+        },
+        "B3": {
+            "type": "discrete_input",
+            "address": 29,
+            "description": "Sensor banco 3 (I3.5)"
+        },
+        "B4": {
+            "type": "discrete_input",
+            "address": 30,
+            "description": "Sensor banco 4 (I3.6)"
         },
         "Y1": {
             "type": "coil",
@@ -301,27 +321,27 @@
         "Y3": {
             "type": "coil",
             "address": 9,
-            "description": "Salida fisica Y3 chucks (Q1.1)"
+            "description": "Valvula V1 (Q1.1)"
         },
         "Y6": {
             "type": "coil",
             "address": 10,
-            "description": "Salida fisica Y6 cabezal rasurado (Q1.2)"
+            "description": "Valvula V2 (Q1.2)"
         },
         "Y7": {
             "type": "coil",
             "address": 11,
-            "description": "Salida fisica Y7 tijera (Q1.3)"
+            "description": "Valvula V3 (Q1.3)"
         },
         "Y8": {
             "type": "coil",
             "address": 12,
-            "description": "Salida fisica Y8 abre/cierra tijera (Q1.4)"
+            "description": "Valvula V4 (Q1.4)"
         },
         "Y9": {
             "type": "coil",
             "address": 13,
-            "description": "Salida fisica Y9 sube/baja pinza (Q1.5)"
+            "description": "Valvula V5 (Q1.5)"
         },
         "Y10": {
             "type": "coil",

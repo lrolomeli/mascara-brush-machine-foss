@@ -58,10 +58,10 @@ def main() -> int:
     assert ad.read_tag("S11") is False, "S11 debe pasar OFF al forzar CMD_Y6"
     print("[OK] Forzado CMD_Y6 activa la planta y apaga S11")
 
-    # 2b) E-stop (DI 2) se lee correctamente
+    # 2b) E-stop NO (I0.0) se lee correctamente: libre = 0
     data = ad.read_all_inputs()
-    assert data.get("S1_EMERGENCY_STOP") is True, "E-Stop debe leerse como ON (NC libre)"
-    print("[OK] E-Stop (DI 2) se lee correctamente")
+    assert data.get("ESTOP_BTN") is False, "E-Stop NO debe leerse 0 en reposo"
+    print("[OK] E-Stop NO (I0.0) se lee correctamente")
 
     # 3) Escritura de registros persiste (parametro legacy de servo)
     assert ad.write_tag("SERVO_POS_TARGET", 1234), "write SERVO_POS_TARGET fallo"

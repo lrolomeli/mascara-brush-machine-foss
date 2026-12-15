@@ -24,28 +24,28 @@ def main() -> int:
     events = []
     ctrl.alarms_changed.connect(lambda alarms: events.append(list(alarms)))
 
-    ctrl.update_data({tags.H3: True})
+    ctrl.update_data({tags.SERVO_FAULT: True})
     assert len(events) == 1
-    assert events[-1][0]["name"] == "Falta Nylon Alarma"
+    assert events[-1][0]["name"] == "Fallo Servomotor"
     assert events[-1][0]["timestamp"] == "T0"
 
     clock[0] = 1
-    ctrl.update_data({tags.H3: True})
+    ctrl.update_data({tags.SERVO_FAULT: True})
     assert len(events) == 1, "sin cambios no debe reemitir"
 
     # "Limpiar" oculta la barra; el siguiente poll debe reemitir si sigue activa.
     ctrl.dismiss()
-    ctrl.update_data({tags.H3: True})
+    ctrl.update_data({tags.SERVO_FAULT: True})
     assert len(events) == 2
     assert events[-1][0]["timestamp"] == "T0"
 
     clock[0] = 2
-    ctrl.update_data({tags.H3: False})
+    ctrl.update_data({tags.SERVO_FAULT: False})
     assert events[-1] == []
 
     clock[0] = 3
-    ctrl.update_data({tags.H8: True})
-    assert events[-1][0]["name"] == "Alarma Presion Baja"
+    ctrl.update_data({tags.STEP_TIMEOUT: True})
+    assert events[-1][0]["name"] == "Timeout de Paso"
     assert events[-1][0]["timestamp"] == "T3"
 
     print("[OK] timestamps estables y transiciones de alarma")

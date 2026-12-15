@@ -18,9 +18,9 @@ MACHINE = MachineModel.from_json(
 def main() -> int:
     lo, hi = split_dint(123456)
     data = {
-        "S8": True,
-        "CMD_Y1": True,
-        "Y1": True,
+        "B1": True,
+        "CMD_Y3": True,
+        "Y3": True,
         tags.PASO_ALAMBRE: 20,
         tags.PASO_PINZA: 30,
         tags.PASO_SUB3: 40,
@@ -44,12 +44,12 @@ def main() -> int:
 
     sensors = presenters.sensors_state(data, MACHINE.sensor_items)
     by_tag = {item.tag: item for item in sensors}
-    assert by_tag["S8"].on is True
-    assert by_tag["S9"].on is False
+    assert by_tag["B1"].on is True
+    assert by_tag["B2"].on is False
 
     outputs = presenters.outputs_state(data, MACHINE.outputs)
-    assert {o.tag: o.on for o in outputs}["CMD_Y1"] is True
-    assert {o.tag: o.actual for o in outputs}["CMD_Y1"] is True
+    assert {o.tag: o.on for o in outputs}["CMD_Y3"] is True
+    assert {o.tag: o.actual for o in outputs}["CMD_Y3"] is True
 
     status = presenters.servo_status(data)
     assert status.position == 123456

@@ -225,9 +225,9 @@ class SimulatedPLC:
         self._set_sensor("S14", True)
         self._set_sensor("S16", False)
 
-        estop = self._sensor_addrs.get("S1_EMERGENCY_STOP")
+        estop = self._sensor_addrs.get("ESTOP_BTN")
         if estop is not None:
-            self._discrete[estop] = True
+            self._discrete[estop] = False  # NO: libre = 0, pulsado = 1
 
         # Servo en reposo, sin referenciar
         self._set_sensor("IN_POSITION", False)
@@ -360,7 +360,8 @@ class SimulatedPLC:
     # Rutina del PLC
     # ------------------------------------------------------------------
     def _plc_scan(self, dt: float):
-        estop = self._sensor("S1_EMERGENCY_STOP")
+        estop_pressed = self._sensor("ESTOP_BTN")
+        estop_free = not estop_pressed
         start = self._cmd("CMD_START")
         stop = self._cmd("CMD_CYCLE_STOP")
         reset = self._cmd("CMD_RESET")
@@ -394,7 +395,7 @@ class SimulatedPLC:
             self._clear_cmd("ACK_ALARMS")
 
         # Reset general: E-stop / alarma / manual / reset
-        if (not estop) or self._alarm_latch or manual or reset_trig:
+        if (not estop_free) or self._alarm_latch or manual or reset_trig:
             self._paso_alambre = 0
             self._paso_pinza = 0
             self._start_latch = False
@@ -404,7 +405,7 @@ class SimulatedPLC:
 
         # Arranque
         if start_trig:
-            if estop and not self._alarm_latch and not manual and self._paso_alambre == 0 and self._paso_pinza == 0 and self._sensor("S14"):
+            if estop_free and not self._alarm_latch and not manual and self._paso_alambre == 0 and self._paso_pinza == 0 and self._sensor("S14"):
                 self._start_latch = True
                 self._stop_req = False
             self._clear_cmd("CMD_START")
@@ -416,7 +417,7 @@ class SimulatedPLC:
         # Subproceso orientador
         self._auto["Y1"] = self._sensor("S14") and not self._sensor("S9")
 
-        if not manual and not self._alarm_latch and estop:
+        if not manual and not self._alarm_latch and estop_free:
             pa = self._paso_alambre
             pp = self._paso_pinza
             gate = (not step_mode) or trig
@@ -534,7 +535,7 @@ class SimulatedPLC:
 
         # Multiplexor Auto/Manual (E-stop bloquea siempre; alarma no bloquea en manual)
         for name in self._phys_names:
-            if not estop:
+            if not estop_free:
                 value = False
             elif manual:
                 addr = self._cmd_addr.get(name)
@@ -563,7 +564,7 @@ class SimulatedPLC:
         self._set_hr("Paso_Alambre", self._paso_alambre)
         self._set_hr("Paso_Pinza", self._paso_pinza)
         self._set_hr("STEP_NUMBER", self._paso_pinza)
-        if not estop:
+        if not estop_free:
             state = 5
         elif self._alarm_latch:
             state = 6
@@ -662,13 +663,13 @@ class SimulatedPLC:
 
     def toggle_estop(self):
         with self._lock:
-            estop = self._sensor_addrs.get("S1_EMERGENCY_STOP")
+            estop = self._sensor_addrs.get("ESTOP_BTN")
             if estop is not None:
-                self._discrete[estop] = not self._discrete.get(estop, True)
+                self._discrete[estop] = not self._discrete.get(estop, False)
 
     def get_estop(self) -> bool:
         with self._lock:
-            return self._sensor("S1_EMERGENCY_STOP")
+            return not self._sensor("ESTOP_BTN")
 
     def get_status(self) -> str:
         with self._lock:
@@ -682,7 +683,7 @@ class SimulatedPLC:
                 f"  Modo: {'MANUAL' if self._cmd('MODE_MANUAL') else 'AUTO'}"
                 f"{' + PASO' if self._cmd('MODE_STEP') else ''}"
                 f"{' + CONTINUO' if self._cmd('S4_CONTINUOUS') else ''}",
-                f"  E-Stop: {'LIBRE' if self._sensor('S1_EMERGENCY_STOP') else 'PULSADO'}",
+                f"  E-Stop: {'PULSADO' if self._sensor('ESTOP_BTN') else 'LIBRE'}",
                 f"  Alarmas: H3={'ON' if self._alarm_h3_override else 'AUTO'} H8={'ON' if self._alarm_h8_override else 'AUTO'}",
                 f"  Activos: {', '.join(activos) if activos else 'ninguno'}",
                 f"  Servo: {'ON' if self._servo_enabled else 'OFF'} pos={self._servo_pos} homed={self._servo_homed}",

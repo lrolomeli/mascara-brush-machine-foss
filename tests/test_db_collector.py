@@ -89,29 +89,29 @@ def _montar(rate_hz: float = 0.1):
 def test_digitales_solo_se_guardan_al_cambiar():
     store, runtime, _collector, _clock = _montar()
 
-    runtime.emit(EVENT_DATA, {"S8": True})
+    runtime.emit(EVENT_DATA, {"B1": True})
     total = len(store.telemetry)
-    assert store.valores()["sensor.S8"] == 1.0
+    assert store.valores()["sensor.B1"] == 1.0
 
-    runtime.emit(EVENT_DATA, {"S8": True})
+    runtime.emit(EVENT_DATA, {"B1": True})
     assert len(store.telemetry) == total
 
-    runtime.emit(EVENT_DATA, {"S8": False})
-    assert store.valores()["sensor.S8"] == 0.0
+    runtime.emit(EVENT_DATA, {"B1": False})
+    assert store.valores()["sensor.B1"] == 0.0
 
 
 def test_analogicos_respetan_la_frecuencia():
     store, runtime, _collector, clock = _montar(rate_hz=0.5)
 
-    runtime.emit(EVENT_DATA, {"S8": False})
+    runtime.emit(EVENT_DATA, {"B1": False})
     total = len(store.telemetry)
     assert "servo.position" in store.valores()
 
-    runtime.emit(EVENT_DATA, {"S8": False})
+    runtime.emit(EVENT_DATA, {"B1": False})
     assert len(store.telemetry) == total  # aun no toca el analogico
 
     clock.advance(3)
-    runtime.emit(EVENT_DATA, {"S8": False})
+    runtime.emit(EVENT_DATA, {"B1": False})
     assert len(store.telemetry) > total
 
 
@@ -119,12 +119,12 @@ def test_alarmas_generan_eventos_de_alta_y_baja():
     store, runtime, _collector, _clock = _montar()
 
     runtime.emit(EVENT_DATA, {})
-    runtime.emit(EVENT_DATA, {"H3": True})
-    assert any(e["kind"] == "alarm_set" and e["target"] == "H3"
+    runtime.emit(EVENT_DATA, {"SERVO_FAULT": True})
+    assert any(e["kind"] == "alarm_set" and e["target"] == "SERVO_FAULT"
                for e in store.events)
 
     runtime.emit(EVENT_DATA, {})
-    assert any(e["kind"] == "alarm_clear" and e["target"] == "H3"
+    assert any(e["kind"] == "alarm_clear" and e["target"] == "SERVO_FAULT"
                for e in store.events)
 
 
@@ -154,8 +154,8 @@ def test_alarma_durante_ciclo_lo_marca_incompleto():
     store, runtime, _collector, _clock = _montar()
 
     runtime.emit(EVENT_DATA, {tags.PASO_PINZA: 1})
-    runtime.emit(EVENT_DATA, {tags.PASO_PINZA: 5, "H8": True})
-    runtime.emit(EVENT_DATA, {tags.PASO_PINZA: 0, "H8": True})
+    runtime.emit(EVENT_DATA, {tags.PASO_PINZA: 5, "SERVO_FAULT": True})
+    runtime.emit(EVENT_DATA, {tags.PASO_PINZA: 0, "SERVO_FAULT": True})
 
     ciclo = store.cycles[0]
     assert ciclo["alarm_count"] == 1

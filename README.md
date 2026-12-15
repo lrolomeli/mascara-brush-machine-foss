@@ -33,10 +33,10 @@ independiente que se puede controlar en cualquier momento.
 - **Log de diagnóstico** en texto plano con rotación y captura desde la
   pestaña (REGISTRAR / GUARDAR AHORA). Ver
   [`docs/diagnostico.md`](docs/diagnostico.md).
-- **Fuerza manual individual** de cada salida física (~20 salidas) con panel de
-  sensores en vivo para depuración. Muestra comando + LED **REAL** (`Y*`/`M*`),
-  botón **APAGAR SALIDAS** y, en manual, permite forzar aunque haya alarma
-  (solo el E-stop bloquea).
+- **Fuerza manual individual** de cada salida física configurada en el modelo de
+  máquina (en el banco actual, V1–V5), con sensores en vivo para depuración.
+  Muestra comando + LED **REAL** (`Y*`/`M*`), botón **APAGAR SALIDAS** y, en
+  manual, permite forzar aunque haya alarma (solo el E-stop bloquea).
 - **Alarmas dinámicas** con timestamp en barra superior central.
 - **Lector de diagnóstico Modbus** integrado (VW/VD/Q/I) con presets, AUTO y
   pausa del polling; solo lectura.
@@ -264,8 +264,9 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 - **Oculta**: cuando no hay alarmas
 - **Botón "Limpiar"**: borra visualmente las alarmas (reaparecen si la condición física sigue activa)
 - **Formato**: `⚠ Nombre Alarma HH:MM:SS`
-- **Alarmas configurables**: H3 (Falta Nylon), H8 (Presión Baja), fallo de servo
-  y timeout de paso. Cualquier alarma para la rutina.
+- **Alarmas configurables**: en el banco actual, fallo de servo y timeout de
+  paso. H3 (Falta Nylon) y H8 (Presión Baja) son del modelo antiguo. Cualquier
+  alarma para la rutina.
 
 ---
 
