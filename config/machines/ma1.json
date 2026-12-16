@@ -55,6 +55,7 @@
                 "id": 2,
                 "label": "Subrutina 2",
                 "register": "Paso_Pinza",
+                "pending": true,
                 "steps": [
                     { "value": 200, "label": "Reposo Sub2" },
                     { "value": 290, "label": "Fin Sub2" }
@@ -65,6 +66,7 @@
                 "label": "Subrutina 3",
                 "register": "Paso_Sub3",
                 "release": 330,
+                "pending": true,
                 "steps": [
                     { "value": 300, "label": "Reposo Sub3" },
                     { "value": 330, "label": "Libera Sub1/Sub2" },

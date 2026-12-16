@@ -64,12 +64,12 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/machine.py` | Modelo de maquina (`MachineModel`) y validacion contra el perfil. | Sensores, salidas, alarmas, pestañas y capacidades. |
 | `hmi/logic/commands.py` | `CommandRouter`: traduce intenciones a escrituras. | Al agregar un comando nuevo. |
 | `hmi/logic/presenters.py` | Funciones puras `dict -> view model`. | Al agregar/renombrar tags de lectura. |
-| `hmi/logic/machine_mode.py` | Modo MANUAL/AUTOMATIC, hold y gating de DEBUG. | Logica de modo. |
+| `hmi/logic/machine_mode.py` | Modo MANUAL/AUTOMATIC y estado de depuracion. | Logica de modo. |
 | `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
 | `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
 | `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
-| `hmi/ui/views/manual_view.py` | Depuracion paso a paso. | Tres displays de subrutina + pasos siguiente/atras, ir a paso y reset; `render(StepsState)`. |
+| `hmi/ui/views/manual_view.py` | Marcha + depuracion paso a paso. | Estado/paso actual, Sub2/Sub3 pendientes e interruptor de depuracion; `render(StepsState)` y `apply_mode(MachineMode)`. |
 | `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
@@ -90,7 +90,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 │              │  ALARM BAR (solo si hay alarmas)    │  modo            │
 │  navegacion  │                                     │  INICIO / PARO   │
 │  (auto-      │  QStackedWidget                     │  RESET           │
-│   exclusive) │    vista activa                     │  CONTINUO/DEBUG  │
+│   exclusive) │    vista activa                     │  + aviso         │
 └──────────────┴─────────────────────────────────────┴──────────────────┘
 ```
 

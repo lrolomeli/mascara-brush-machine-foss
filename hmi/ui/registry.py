@@ -65,7 +65,7 @@ TAB_SPECS: list[TabSpec] = [
     TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
     TabSpec("outputs", "Actuadores", "Salidas", "outputs", _outputs,
             ("manual_outputs",)),
-    TabSpec("manual", "Depuracion por pasos", "Pasos", "manual", _manual,
+    TabSpec("manual", "Marcha", "Marcha", "manual", _manual,
             ("steps",)),
     TabSpec("servo", "Servo", "Servo", "servo", _servo, ("servo",)),
     TabSpec("diagnostics", "Diagnostico", "Diag", "diagnostics", _diagnostics,

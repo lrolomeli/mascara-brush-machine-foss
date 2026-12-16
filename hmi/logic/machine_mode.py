@@ -35,6 +35,7 @@ class MachineModeController(QObject):
             # Sincroniza el modo inicial con el PLC al conectar.
             if self._manual:
                 self._commands.clear_outputs()
+                self._commands.set_step(False)
             self._commands.set_mode(self._manual)
 
     def request_mode(self, mode: str) -> None:
@@ -42,8 +43,9 @@ class MachineModeController(QObject):
         self._hold_until = self._now() + HOLD_SECONDS
         self._manual = mode != "AUTOMATIC"
         if self._manual:
-            # No arrastrar forzados de una sesion anterior.
+            # No arrastrar forzados ni modo paso a paso de una sesion anterior.
             self._commands.clear_outputs()
+            self._commands.set_step(False)
         self._commands.set_mode(self._manual)
         self.mode_changed.emit("MANUAL" if self._manual else "AUTOMATIC")
         self._emit_state(in_reset=True, continuous=False)

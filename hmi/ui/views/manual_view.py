@@ -1,14 +1,16 @@
-"""Vista de Depuracion por Pasos.
+"""Vista de Marcha y depuracion por pasos.
 
-Muestra el paso actual de cada subrutina y permite avanzar, retroceder o
-saltar a un paso concreto. Los saltos solo se habilitan en AUTOMATICO con
-PASO A PASO y sin CONTINUO; en PASO A PASO no espera sensores.
+Muestra el estado de la secuencia para el operador y, solo al activar el modo
+de depuracion, los controles para avanzar, retroceder o saltar de paso.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+import time
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -17,42 +19,66 @@ from PySide6.QtWidgets import (
 )
 
 from hmi.logic.machine import SubroutineDef
-from hmi.logic.view_models import StepsState
+from hmi.logic.view_models import MachineMode, StepsState
 from hmi.ui.widgets import IndustrialButton, SectionFrame, ServoPositionDisplay
 
 
 class ManualView(QWidget):
-    """Vista de depuracion paso a paso."""
+    """Vista de Marcha con modo de depuracion paso a paso opcional."""
 
     step_next = Signal()
     step_jump = Signal(int, int)
     reset_sequence = Signal()
+    debug_mode_changed = Signal(bool)
+
+    DEBUG_HOLD_SECONDS = 0.5
 
     def __init__(self, subroutines: list[SubroutineDef] | None = None,
                  parent=None):
         super().__init__(parent)
         self._subroutines = list(subroutines or [])
         self._steps = StepsState()
+        self._mode = MachineMode()
         self._active_sub = 0
-        self._enabled = False
+        self._debug_hold_until = 0.0
         self._build_ui()
+        self.apply_mode(self._mode)
 
     # ------------------------------------------------------------------
     # Construccion de UI
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setSpacing(16)
+        root.setSpacing(12)
         root.setContentsMargins(0, 0, 0, 0)
 
+        root.addWidget(self._build_status_frame())
         root.addWidget(self._build_subroutine_frame())
-        root.addWidget(self._build_jump_frame())
-        root.addLayout(self._build_actions())
-        root.addWidget(self._label(
-            "Disponible en AUTOMATICO con PASO A PASO y sin CONTINUO. "
-            "En PASO A PASO avanza sin esperar sensores."))
+        root.addWidget(self._build_debug_frame())
         root.addStretch()
-        self.set_enabled(False)
+
+    def _build_status_frame(self) -> SectionFrame:
+        frame = SectionFrame("Marcha")
+        layout = frame.content_layout
+        layout.setSpacing(8)
+
+        self._state_label = QLabel("MANUAL · Secuencia detenida")
+        self._state_label.setProperty("role", "itemTitle")
+        layout.addWidget(self._state_label)
+
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        self._step_label = QLabel("Paso 0 · Reposo (reset)")
+        self._step_label.setProperty("role", "valueSmall")
+        row.addWidget(self._step_label)
+        self._next_label = self._label("Siguiente: —")
+        row.addWidget(self._next_label, stretch=1)
+        layout.addLayout(row)
+
+        self._hint_label = self._label("")
+        self._hint_label.setWordWrap(True)
+        layout.addWidget(self._hint_label)
+        return frame
 
     def _build_subroutine_frame(self) -> SectionFrame:
         frame = SectionFrame("Subrutinas")
@@ -60,27 +86,53 @@ class ManualView(QWidget):
         row.setSpacing(16)
         self._displays: dict[int, ServoPositionDisplay] = {}
         for sub in self._subroutines:
-            display = ServoPositionDisplay(sub.label)
+            title = f"{sub.label} · pendiente" if sub.pending else sub.label
+            display = ServoPositionDisplay(title)
             row.addWidget(display, 1)
             self._displays[sub.id] = display
         if not self._subroutines:
             row.addWidget(self._label("Sin subrutinas configuradas"))
             row.addStretch()
         frame.content_layout.addLayout(row)
-
-        self._active_label = self._label("Subrutina activa: —")
-        frame.content_layout.addWidget(self._active_label)
         return frame
 
-    def _build_jump_frame(self) -> SectionFrame:
-        frame = SectionFrame("Ir a paso")
-        row = QHBoxLayout()
+    def _build_debug_frame(self) -> SectionFrame:
+        frame = SectionFrame("Depuracion paso a paso")
+        layout = frame.content_layout
+        layout.setSpacing(10)
+
+        self._chk_debug = QCheckBox("Activar modo depuracion (paso a paso)")
+        self._chk_debug.toggled.connect(self._on_debug_toggled)
+        layout.addWidget(self._chk_debug)
+
+        self._debug_hint = self._label("")
+        self._debug_hint.setWordWrap(True)
+        layout.addWidget(self._debug_hint)
+
+        self._debug_controls = QWidget()
+        self._make_transparent(self._debug_controls)
+        controls_layout = QVBoxLayout(self._debug_controls)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+        controls_layout.setSpacing(10)
+        controls_layout.addWidget(self._build_jump_row())
+        controls_layout.addWidget(self._build_actions())
+        self._debug_controls.hide()
+        layout.addWidget(self._debug_controls)
+        return frame
+
+    def _build_jump_row(self) -> QWidget:
+        container = QWidget()
+        self._make_transparent(container)
+        row = QHBoxLayout(container)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(12)
 
         row.addWidget(self._label("Subrutina"))
         self._sub_combo = QComboBox()
         self._sub_combo.setMinimumHeight(44)
         for sub in self._subroutines:
+            if sub.pending:
+                continue
             self._sub_combo.addItem(sub.label, sub.id)
         self._sub_combo.currentIndexChanged.connect(self._refresh_steps)
         row.addWidget(self._sub_combo)
@@ -94,27 +146,35 @@ class ManualView(QWidget):
         self._btn_jump.clicked.connect(self._on_jump)
         row.addWidget(self._btn_jump)
 
-        frame.content_layout.addLayout(row)
         self._refresh_steps()
-        return frame
+        return container
 
-    def _build_actions(self) -> QHBoxLayout:
-        row = QHBoxLayout()
+    def _build_actions(self) -> QWidget:
+        container = QWidget()
+        self._make_transparent(container)
+        row = QHBoxLayout(container)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(16)
 
-        self._btn_prev = IndustrialButton("PASO ATRAS", "neutral", 220, 72)
+        self._btn_prev = IndustrialButton("PASO ATRAS", "neutral", 220, 64)
         self._btn_prev.clicked.connect(self._on_prev)
         row.addWidget(self._btn_prev)
 
-        self._btn_next = IndustrialButton("PASO SIGUIENTE", "primary", 240, 96)
+        self._btn_next = IndustrialButton("PASO SIGUIENTE", "primary", 240, 72)
         self._btn_next.clicked.connect(self.step_next.emit)
         row.addWidget(self._btn_next)
 
-        self._btn_reset = IndustrialButton("RESET SECUENCIA", "reset", 220, 72)
+        self._btn_reset = IndustrialButton("RESET SECUENCIA", "reset", 220, 64)
         self._btn_reset.clicked.connect(self.reset_sequence.emit)
         row.addWidget(self._btn_reset)
         row.addStretch()
-        return row
+        return container
+
+    @staticmethod
+    def _make_transparent(widget: QWidget) -> None:
+        widget.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        widget.setAutoFillBackground(False)
 
     def _label(self, text: str) -> QLabel:
         lbl = QLabel(text)
@@ -133,13 +193,22 @@ class ManualView(QWidget):
         for step in sub.steps:
             self._step_combo.addItem(
                 f"{step.value} — {step.label}", step.value)
-        self._btn_jump.setEnabled(self._enabled)
+        self._btn_jump.setEnabled(self._debug_controls.isVisible())
 
     def _subroutine(self, sub_id: int | None) -> SubroutineDef | None:
         for sub in self._subroutines:
             if sub.id == sub_id:
                 return sub
         return None
+
+    def _on_debug_toggled(self, checked: bool) -> None:
+        self._debug_hold_until = (
+            time.monotonic() + self.DEBUG_HOLD_SECONDS)
+        controls_on = checked and not self._mode.is_manual
+        self._debug_controls.setVisible(controls_on)
+        self._set_step_controls_enabled(controls_on)
+        self._update_status()
+        self.debug_mode_changed.emit(checked)
 
     def _on_jump(self) -> None:
         sub = self._sub_combo.currentData()
@@ -168,6 +237,7 @@ class ManualView(QWidget):
                          step: int) -> tuple[int, int] | None:
         plano = [(sub.id, item.value)
                  for sub in self._subroutines
+                 if not sub.pending
                  for item in sub.steps]
         try:
             indice = plano.index((sub_id, step))
@@ -175,17 +245,43 @@ class ManualView(QWidget):
             return None
         return plano[indice - 1] if indice > 0 else None
 
-    def set_enabled(self, enabled: bool) -> None:
-        """Habilita los controles de salto segun el modo de la maquina.
-
-        Los selectores siguen activos para poder consultar el catalogo; solo
-        se bloquean las acciones que mueven la secuencia.
-        """
-        self._enabled = enabled
+    def _set_step_controls_enabled(self, enabled: bool) -> None:
         for widget in (self._btn_prev, self._btn_next, self._btn_reset):
             widget.setEnabled(enabled)
         self._btn_jump.setEnabled(
             enabled and self._step_combo.count() > 0)
+
+    def apply_mode(self, mode: MachineMode) -> None:
+        """Refresca el modo y habilita la depuracion solo en AUTO + RESET."""
+        self._mode = mode
+        hold = time.monotonic() < self._debug_hold_until
+        if not hold:
+            if self._chk_debug.isChecked() != mode.step_mode:
+                blocked = self._chk_debug.blockSignals(True)
+                self._chk_debug.setChecked(mode.step_mode)
+                self._chk_debug.blockSignals(blocked)
+
+        puede_depurar = (
+            not mode.is_manual and mode.in_reset and not mode.continuous)
+        self._chk_debug.setEnabled(puede_depurar)
+
+        if mode.is_manual:
+            hint = ("La depuracion solo aplica en AUTOMATICO. "
+                    "Cambia de modo en el panel derecho.")
+        elif mode.continuous:
+            hint = "Desactiva CONTINUO para usar la depuracion paso a paso."
+        elif not mode.in_reset:
+            hint = "Pulsa RESET para activar o desactivar la depuracion."
+        elif self._chk_debug.isChecked():
+            hint = "Cada pulsacion avanza un paso sin esperar sensores."
+        else:
+            hint = "Marca la casilla para activar el paso a paso en RESET."
+        self._debug_hint.setText(hint)
+
+        controls_on = self._chk_debug.isChecked() and not mode.is_manual
+        self._debug_controls.setVisible(controls_on)
+        self._set_step_controls_enabled(controls_on)
+        self._update_status()
 
     # ------------------------------------------------------------------
     # Render (llamado por el presentador / controladores)
@@ -194,17 +290,68 @@ class ManualView(QWidget):
         self._steps = steps
         valores = {1: steps.wire, 2: steps.grip, 3: steps.sub3}
         for sub_id, display in self._displays.items():
-            display.set_value(valores.get(sub_id, 0))
-
-        if steps.sub_id in self._displays:
-            self._active_sub = steps.sub_id
-            sub = self._subroutine(steps.sub_id)
-            paso = valores.get(steps.sub_id, 0)
-            self._active_label.setText(
-                f"Subrutina activa: {sub.label} — paso {paso}")
-        else:
-            self._active_sub = 0
-            if any(valores.get(sub.id, 0) for sub in self._subroutines):
-                self._active_label.setText("Subrutina activa: produccion")
+            sub = self._subroutine(sub_id)
+            if sub is not None and sub.pending:
+                display.set_value("—")
             else:
-                self._active_label.setText("Subrutina activa: —")
+                display.set_value(valores.get(sub_id, 0))
+        sub = self._subroutine(steps.sub_id)
+        self._active_sub = steps.sub_id if sub and not sub.pending else 0
+        self._update_status()
+
+    def _sub1_step_text(self, value: int) -> str:
+        sub = self._subroutine(1)
+        if value == 0:
+            return "Paso 0 · Reposo (reset)"
+        if sub is not None:
+            for item in sub.steps:
+                if item.value == value:
+                    return f"Paso {value} · {item.label}"
+        return f"Paso {value}"
+
+    def _sub1_next_text(self, value: int) -> str:
+        sub = self._subroutine(1)
+        if sub is None:
+            return "Siguiente: —"
+        pasos = list(sub.steps)
+        if value in (0, 100):
+            objetivo = sub.steps[1] if len(sub.steps) > 1 else sub.steps[0]
+            return f"Siguiente: {objetivo.value} · {objetivo.label}"
+        for idx, item in enumerate(pasos):
+            if item.value == value:
+                if idx + 1 < len(pasos):
+                    nxt = pasos[idx + 1]
+                else:
+                    nxt = pasos[0]
+                return f"Siguiente: {nxt.value} · {nxt.label}"
+        return "Siguiente: —"
+
+    def _update_status(self) -> None:
+        mode = self._mode
+        value = self._steps.wire
+        self._step_label.setText(self._sub1_step_text(value))
+        self._next_label.setText(self._sub1_next_text(value))
+
+        if mode.is_manual:
+            self._state_label.setText("MANUAL · Secuencia detenida")
+            self._hint_label.setText(
+                "Cambia a AUTOMATICO en el panel derecho para marchar "
+                "(pulsa RESET si es necesario).")
+        elif mode.step_mode:
+            self._state_label.setText("DEPURACION PASO A PASO")
+            self._hint_label.setText(
+                "Pulsa PASO SIGUIENTE para avanzar un paso; "
+                "los sensores no bloquean.")
+        elif mode.in_reset or value == 0:
+            self._state_label.setText("AUTOMATICO · LISTO PARA INICIAR")
+            self._hint_label.setText(
+                "Pulsa INICIO en el panel derecho para arrancar.")
+        elif value == 100:
+            self._state_label.setText("AUTOMATICO · FIN / REPOSO")
+            self._hint_label.setText(
+                "Pulsa INICIO para otra vuelta o RESET para cambiar de modo.")
+        else:
+            self._state_label.setText("AUTOMATICO · EN MARCHA")
+            self._hint_label.setText(
+                "La secuencia avanza con los sensores. "
+                "Usa PARO o RESET para detener.")

@@ -164,14 +164,13 @@ class MainWindow(QMainWindow):
         self._controls.stop_requested.connect(self._commands.cycle_stop)
         self._controls.reset_requested.connect(self._commands.reset)
         self._controls.mode_changed.connect(self._mode_ctrl.request_mode)
-        self._controls.continuous_changed.connect(self._commands.set_continuous)
-        self._controls.step_changed.connect(self._commands.set_step)
-        self._controls.debug_changed.connect(self._commands.set_debug)
 
         if self._manual_view is not None:
             self._manual_view.step_next.connect(self._commands.step)
             self._manual_view.step_jump.connect(self._commands.step_jump)
             self._manual_view.reset_sequence.connect(self._commands.reset)
+            self._manual_view.debug_mode_changed.connect(
+                self._commands.set_step)
 
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.output_command.connect(
@@ -239,8 +238,7 @@ class MainWindow(QMainWindow):
         self._controls.apply_mode(mode)
         self._update_outputs_mode()
         if self._manual_view is not None:
-            self._manual_view.set_enabled(
-                not mode.is_manual and mode.step_mode and not mode.continuous)
+            self._manual_view.apply_mode(mode)
 
     @Slot()
     def _on_alarms_cleared(self) -> None:

@@ -193,14 +193,26 @@ def main() -> int:
             timeout=plc_cfg.get("timeout_ms", 3000) / 1000.0,
         )
 
+        # Las E/S de la maquina van en el grupo critico (250 ms): los botones,
+        # LEDs y sensores del HMI deben responder sin esperar al grupo lento.
+        fast_tags = list(CRITICAL_TAGS)
+        for output in machine.outputs:
+            fast_tags.append(output.command)
+            if output.feedback:
+                fast_tags.append(output.feedback)
+        for sensor in machine.sensors:
+            fast_tags.append(sensor.tag)
+        fast_tags = list(dict.fromkeys(fast_tags))
+        fast_set = set(fast_tags)
+
         runtime = MachineRuntime(
             adapter,
             poll_interval_ms=poll_cfg.get("interval_ms", 250),
             reconnect_ms=plc_cfg.get("reconnect_ms", 5000),
             display_interval_ms=poll_cfg.get("display_ms", 1000),
-            critical_tags=list(CRITICAL_TAGS),
+            critical_tags=fast_tags,
             display_tags=[nombre for nombre in profile.tags
-                          if nombre not in set(CRITICAL_TAGS)],
+                          if nombre not in fast_set],
         )
         service = _crear_servicio(config, runtime, machine)
         worker = ModbusWorker(runtime=runtime,

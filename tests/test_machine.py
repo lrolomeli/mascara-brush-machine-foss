@@ -51,6 +51,9 @@ def test_catalogo_de_pasos():
     assert MACHINE.previous_target(1, 100) is None
     assert MACHINE.next_target(3, 330) == (3, 390)
     assert MACHINE.subroutine(3).release_step == 330
+    assert MACHINE.subroutine(1).pending is False
+    assert MACHINE.subroutine(2).pending is True
+    assert MACHINE.subroutine(3).pending is True
 
 
 def test_detecta_registro_de_subrutina_inexistente():

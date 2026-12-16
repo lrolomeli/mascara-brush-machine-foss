@@ -50,6 +50,7 @@ class SubroutineDef:
     register: str
     steps: tuple[StepDef, ...]
     release_step: int | None = None
+    pending: bool = False
 
     @property
     def values(self) -> tuple[int, ...]:
@@ -208,6 +209,7 @@ class MachineModel:
                 register=register,
                 steps=tuple(pasos),
                 release_step=release,
+                pending=bool(item.get("pending", False)),
             ))
         return result
 

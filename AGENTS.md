@@ -166,9 +166,8 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
-│  [ ] CONTINUO        │  ← solo AUTOMATIC
-│  [ ] PASO A PASO     │  ← solo AUTOMATIC
-│  [ ] DEBUG           │  ← solo MANUAL
+│  (aviso de estado)   │  ← "Pulsa RESET para cambiar de modo" /
+│                      │    "AUTOMATICO: pulsa INICIO para marchar"
 └─────────────────────┘
 ```
 
@@ -176,7 +175,7 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 
 | Pestaña | View | Descripción |
 |---------|------|-------------|
-| Depuracion por pasos | `manual_view` | Pasos Sub1/Sub2/Sub3 + PASO SIGUIENTE/ATRAS, IR A PASO y RESET SECUENCIA (AUTOMATICO + PASO A PASO) |
+| Marcha | `manual_view` | Estado y paso actual; interruptor de depuracion paso a paso (AUTOMATICO + RESET) con PASO SIGUIENTE/ATRAS, IR A PASO y RESET; Sub2/Sub3 pendientes |
 | Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
 | Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |
@@ -275,9 +274,9 @@ Los comandos del HMI van en **`%V` (holding)**, no en coils: en el K615S el
 ### Lógica del ModeToggle
 
 - **Solo habilitable** cuando `Paso_Alambre == 0` y `Paso_Pinza == 0` (estado RESET)
-- **AUTOMATIC**: muestra INICIO y CONTINUO, oculta DEBUG
-- **MANUAL**: oculta INICIO y CONTINUO, muestra DEBUG
-- **DEBUG** deshabilitado si CONTINUO está activo
+- **AUTOMATIC**: muestra INICIO, PARO y RESET
+- **MANUAL**: oculta INICIO; muestra PARO y RESET
+- El panel derecho no tiene checkboxes de CONTINUO/DEBUG/PASO A PASO; la depuracion paso a paso se activa desde la pestana **Marcha** (solo en AUTOMATIC + RESET)
 
 ---
 

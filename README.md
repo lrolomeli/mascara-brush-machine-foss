@@ -229,7 +229,7 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 |----------------------|-----------------------------------------------------------------------------|
 | **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
 | **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
-| **Depuracion por pasos** | Paso actual de Sub1/Sub2/Sub3 + PASO SIGUIENTE, PASO ATRAS, IR A PASO y RESET SECUENCIA. |
+| **Marcha** | Estado de la secuencia, paso actual con nombre y siguiente; la depuracion paso a paso (PASO SIGUIENTE/ATRAS, IR A PASO, RESET) se activa dentro con un interruptor. Sub2/Sub3 se muestran como pendientes. |
 | **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
@@ -247,16 +247,16 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
-│  [ ] CONTINUO        │  ← solo en AUTOMATIC
-│  [ ] DEBUG           │  ← solo en MANUAL
+│  (aviso de estado)   │  ← "Pulsa RESET para cambiar de modo" /
+│                      │    "AUTOMATICO: pulsa INICIO para marchar"
 └─────────────────────┘
 ```
 
 **Lógica del ModeToggle:**
-- Solo habilitable cuando la máquina está en RESET (`Paso_Alambre == 0` y `Paso_Pinza == 0`)
-- En modo AUTOMATIC: muestra INICIO y CONTINUO, oculta DEBUG
-- En modo MANUAL: muestra DEBUG, oculta INICIO y CONTINUO
-- DEBUG checkbox deshabilitado si CONTINUO está activo
+- Solo habilitable cuando la máquina está en RESET (`Paso_Alambre == 0`, `Paso_Pinza == 0` y `Paso_Sub3 == 0`)
+- En modo AUTOMATIC muestra INICIO, PARO y RESET
+- En modo MANUAL muestra PARO y RESET; INICIO oculto
+- No hay checkboxes de CONTINUO/DEBUG/PASO A PASO en el panel: la depuracion paso a paso se activa desde la pestana **Marcha** (solo en AUTOMATIC + RESET)
 
 ### AlarmBar (barra superior central)
 

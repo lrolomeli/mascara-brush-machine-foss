@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (
-    QCheckBox,
-    QLabel,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtCore import QSize, Signal
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from hmi.logic.view_models import MachineMode
 from hmi.ui import theme
@@ -17,15 +12,12 @@ from hmi.ui.widgets import IndustrialButton, ModeToggle
 
 
 class ControlsPanel(QWidget):
-    """Controles de modo, marcha, paro y opciones de ciclo."""
+    """Controles globales de modo, marcha, paro y reset."""
 
     start_requested = Signal()
     stop_requested = Signal()
     reset_requested = Signal()
     mode_changed = Signal(str)
-    continuous_changed = Signal(bool)
-    step_changed = Signal(bool)
-    debug_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,30 +59,12 @@ class ControlsPanel(QWidget):
         self._btn_reset.clicked.connect(self.reset_requested.emit)
         layout.addWidget(self._btn_reset)
 
-        layout.addSpacing(16)
+        layout.addSpacing(8)
 
-        self._toggle_continuous = QCheckBox("CONTINUO")
-        self._toggle_continuous.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._toggle_continuous.stateChanged.connect(
-            lambda state: self.continuous_changed.emit(
-                state == Qt.CheckState.Checked.value))
-        layout.addWidget(self._toggle_continuous)
-        self._toggle_continuous.hide()
-
-        self._toggle_step = QCheckBox("PASO A PASO")
-        self._toggle_step.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._toggle_step.stateChanged.connect(
-            lambda state: self.step_changed.emit(
-                state == Qt.CheckState.Checked.value))
-        layout.addWidget(self._toggle_step)
-        self._toggle_step.hide()
-
-        self._check_debug = QCheckBox("DEBUG")
-        self._check_debug.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._check_debug.stateChanged.connect(
-            lambda state: self.debug_changed.emit(
-                state == Qt.CheckState.Checked.value))
-        layout.addWidget(self._check_debug)
+        self._hint_label = QLabel("")
+        self._hint_label.setProperty("role", "muted")
+        self._hint_label.setWordWrap(True)
+        layout.addWidget(self._hint_label)
 
         layout.addStretch()
 
@@ -98,12 +72,19 @@ class ControlsPanel(QWidget):
         """Ajusta visibilidad/habilitacion segun el estado de la maquina."""
         self._mode_toggle.setEnabled(mode.in_reset)
         self._btn_start.setVisible(not mode.is_manual)
-        self._toggle_continuous.setVisible(not mode.is_manual)
-        self._toggle_step.setVisible(not mode.is_manual)
-        self._check_debug.setVisible(mode.is_manual)
-        self._check_debug.setEnabled(mode.debug_enabled)
-        if mode.continuous and self._check_debug.isChecked():
-            self._check_debug.setChecked(False)
+        if not mode.in_reset:
+            if mode.step_mode and not mode.is_manual:
+                texto = "Depuracion activa. Pulsa RESET para salir."
+            else:
+                texto = "Pulsa RESET para cambiar de modo."
+        elif mode.is_manual:
+            texto = ("MANUAL: forzado de salidas. "
+                     "Cambia a AUTOMATICO para marchar.")
+        elif mode.step_mode:
+            texto = "Depuracion paso a paso activa. Usa la pestana Marcha."
+        else:
+            texto = "AUTOMATICO: pulsa INICIO para marchar."
+        self._hint_label.setText(texto)
 
     def set_mode(self, mode: str) -> None:
         self._mode_toggle.set_mode(mode)
