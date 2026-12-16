@@ -57,10 +57,10 @@ def test_sub2_y_sub3_se_muestran_pendientes():
 def test_estado_marcha_muestra_paso_y_siguiente():
     vista = _vista()
     vista.apply_mode(MachineMode(is_manual=False, in_reset=False))
-    vista.render(StepsState(wire=130))
-    assert "130" in vista._step_label.text()
+    vista.render(StepsState(wire=120))
+    assert "120" in vista._step_label.text()
     assert "V4 ON" in vista._step_label.text()
-    assert "140" in vista._next_label.text()
+    assert "130" in vista._next_label.text()
     assert "EN MARCHA" in vista._state_label.text()
 
 

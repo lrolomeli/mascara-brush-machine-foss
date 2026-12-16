@@ -7,6 +7,7 @@ referencia, historico y herramientas de banco. El programa activo es
 | Carpeta | Programa | Uso | Estado |
 |---|---|---|---|
 | `ma1_completo/` | `ma1_main_completo.il` | Programa completo: 2 ramas + servo + alarmas | Referencia principal |
+| `sub1_v1/` | `ma1_main.il` | Backup de Sub1 anterior (V5 inicial, V5 OFF en B4) | Historico |
 | `test_servo/` | `test_servo.il` | Test de servo por `%V` | Validado en banco |
 | `test_io/` | `test_io.il` | Comunicacion HMI <-> PLC <-> I/O | Validado en banco |
 | `test_servo_pto/` | `test_servo_pto.il` | Tren de pulsos PWM standalone | Banco |

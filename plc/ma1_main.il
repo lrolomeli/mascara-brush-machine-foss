@@ -571,10 +571,10 @@ MOVE 0, %VW86
 
 
 (* ===================================================================== *)
-(* NETWORK 11: SUBRUTINA 1 - Secuencia de 7 pasos (Paso_Alambre= %VW400)  *)
+(* NETWORK 11: SUBRUTINA 1 - Secuencia (Paso_Alambre = %VW400)            *)
 (* Salidas Auto: V5=%M40.5 V2=%M40.2 V4=%M40.4 V3=%M40.3 (V1 no se toca)  *)
 (* Condiciones: B3=%M35.5 B5=%M35.2 B4=%M35.6 B1=%M35.3 B2=%M35.4        *)
-(* En PASO A PASO (%M3.7) las transiciones exigen BTN_STEP (%M21.2).      *)
+(* En AUTO se esperan sensores; en PASO A PASO solo BTN_STEP (%M21.2).    *)
 (* ===================================================================== *)
 
 (* No ejecutar en manual, alarma o E-stop *)
@@ -607,13 +607,10 @@ JMPC SUB1_140
 LD %SM0.0
 EQ %VW400, 150
 JMPC SUB1_150
-LD %SM0.0
-EQ %VW400, 160
-JMPC SUB1_160
 JMP SUB1_END
 
 
-(* Reposo / Fin: salidas de Sub1 apagadas; START o BTN_STEP arrancan *)
+(* Reposo / Fin: salidas de Sub1 apagadas; START o BTN_STEP arrancan V2 *)
 SUB1_IDLE:
 LD %SM0.0
 R %M40.2
@@ -623,90 +620,79 @@ R %M40.5
 LD %M20.4
 OR %M21.2
 MOVE 110, %VW400
-JMP SUB1_END 
-
-(* Paso 110: V5 ON; sin sensor, avanza en AUTO o con BTN_STEP en PASO *)
-SUB1_110:
-LD %SM0.0
-S %M40.5
-R %M40.2
-R %M40.3
-R %M40.4
-LDN %M3.7
-OR %M21.2
-MOVE 120, %VW400
 JMP SUB1_END
 
-(* Paso 120: V5 + V2 ON; en AUTO espera B3; en PASO solo BTN_STEP *)
-SUB1_120:
+(* Paso 110: V2 ON; en AUTO espera B3; en PASO solo BTN_STEP *)
+SUB1_110:
 LD %SM0.0
-S %M40.5
 S %M40.2
 R %M40.3
 R %M40.4
+R %M40.5
 LD %M3.7
 AND %M21.2
 OR(
 LDN %M3.7
 AND %M35.5
 )
-MOVE 130, %VW400
+MOVE 120, %VW400
 JMP SUB1_END
 
-(* Paso 130: V5 + V2 + V4 ON; en AUTO espera B5; en PASO solo BTN_STEP *)
-SUB1_130:
+(* Paso 120: V2 + V4 ON; en AUTO espera B5; en PASO solo BTN_STEP *)
+SUB1_120:
 LD %SM0.0
-S %M40.5
 S %M40.2
 S %M40.4
 R %M40.3
+R %M40.5
 LD %M3.7
 AND %M21.2
 OR(
 LDN %M3.7
 AND %M35.2
 )
+MOVE 130, %VW400
+JMP SUB1_END
+
+(* Paso 130: V2 y V4 OFF (todo OFF); en AUTO espera B4; en PASO BTN_STEP *)
+SUB1_130:
+LD %SM0.0
+R %M40.2
+R %M40.3
+R %M40.4
+R %M40.5
+LD %M3.7
+AND %M21.2
+OR(
+LDN %M3.7
+AND %M35.6
+)
 MOVE 140, %VW400
 JMP SUB1_END
 
-(* Paso 140: B5 apaga V5, V2 y V4; todo OFF. AUTO: espera B4 -> 150.
-   PASO A PASO: salta directo a 160 (V3 ON) sin esperar sensores. *)
+(* Paso 140: V5 ON; en AUTO espera B1; en PASO solo BTN_STEP *)
 SUB1_140:
 LD %SM0.0
+S %M40.5
 R %M40.2
 R %M40.3
 R %M40.4
-R %M40.5
 LD %M3.7
 AND %M21.2
-MOVE 160, %VW400
+OR(
 LDN %M3.7
-AND %M35.6
+AND %M35.3
+)
 MOVE 150, %VW400
 JMP SUB1_END
 
-(* Paso 150: solo en AUTO; espera B1 y pasa a V3 ON (160) *)
+(* Paso 150: V3 ON y V5 sigue ON; AUTO espera B2 -> 100; PASO BTN_STEP -> 100 *)
 SUB1_150:
 LD %SM0.0
-R %M40.2
-R %M40.3
-R %M40.4
-R %M40.5
-LD %M3.7
-AND %M21.2
-MOVE 160, %VW400
-LDN %M3.7
-AND %M35.3
-MOVE 160, %VW400
-JMP SUB1_END
-
-(* Paso 160: V3 ON; AUTO espera B2 -> 100; PASO: BTN_STEP -> 100 *)
-SUB1_160:
-LD %SM0.0
 S %M40.3
+S %M40.5
 R %M40.2
 R %M40.4
-R %M40.5
 LD %M3.7
 AND %M21.2
 OR(

@@ -43,12 +43,11 @@
                 "register": "Paso_Alambre",
                 "steps": [
                     { "value": 100, "label": "Reposo / Fin" },
-                    { "value": 110, "label": "V5 ON" },
-                    { "value": 120, "label": "V2 ON" },
-                    { "value": 130, "label": "V4 ON" },
-                    { "value": 140, "label": "V5, V2 y V4 OFF" },
-                    { "value": 150, "label": "Espera B1 (todo OFF)" },
-                    { "value": 160, "label": "V3 ON" }
+                    { "value": 110, "label": "V2 ON" },
+                    { "value": 120, "label": "V4 ON" },
+                    { "value": 130, "label": "V2 y V4 OFF" },
+                    { "value": 140, "label": "V5 ON" },
+                    { "value": 150, "label": "V3 ON" }
                 ]
             },
             {

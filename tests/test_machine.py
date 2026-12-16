@@ -47,7 +47,7 @@ def test_catalogo_de_pasos():
     assert [sub.id for sub in MACHINE.subroutines] == [1, 2, 3]
     assert MACHINE.is_valid_target(1, 100) is True
     assert MACHINE.is_valid_target(1, 200) is False
-    assert MACHINE.previous_target(2, 200) == (1, 160)
+    assert MACHINE.previous_target(2, 200) == (1, 150)
     assert MACHINE.previous_target(1, 100) is None
     assert MACHINE.next_target(3, 330) == (3, 390)
     assert MACHINE.subroutine(3).release_step == 330

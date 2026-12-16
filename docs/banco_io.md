@@ -162,12 +162,11 @@ define `Salidas`; se anota si hay bobina de retorno).
 | Paso | Etiqueta | Actuador | Salidas (completo) | Precondiciones | Avanza | Timeout | Retroceso | PRE | Notas |
 |---|---|---|---|---|---|---|---|---|---|
 | 100 | Reposo / Fin | — | V5=0, V2=0, V4=0, V3=0 | — | START o `BTN_STEP` | — | — | — | V1 no se toca |
-| 110 | V5 ON | V5 | V5=1, V2=0, V4=0, V3=0 | — | AUTO inmediato · PASO `BTN_STEP` | — | — | — | ___ |
-| 120 | V2 ON | V2 | V5=1, V2=1, V4=0, V3=0 | — | AUTO **B3** (I5.5) · PASO `BTN_STEP` | — | — | — | ___ |
-| 130 | V4 ON | V4 | V5=1, V2=1, V4=1, V3=0 | — | AUTO **B5** (I5.2) · PASO `BTN_STEP` | — | — | — | ___ |
-| 140 | V5, V2 y V4 OFF | V5, V2, V4 | V5=0, V2=0, V4=0, V3=0 | — | AUTO **B4** (I5.6) → 150 · PASO `BTN_STEP` → 160 | — | — | — | B5 apaga V5, V2 y V4 |
-| 150 | Espera B1 (todo OFF) | — | V5=0, V2=0, V4=0, V3=0 | — | AUTO **B1** (I5.3) → 160 | — | — | — | se salta en PASO A PASO |
-| 160 | V3 ON | V3 | V5=0, V2=0, V4=0, V3=1 | — | AUTO **B2** (I5.4) → 100 · PASO `BTN_STEP` → 100 | — | — | — | ___ |
+| 110 | V2 ON | V2 | V5=0, V2=1, V4=0, V3=0 | — | AUTO **B3** (I5.5) · PASO `BTN_STEP` | — | — | — | inicio; V5 sigue OFF |
+| 120 | V4 ON | V4 | V5=0, V2=1, V4=1, V3=0 | — | AUTO **B5** (I5.2) · PASO `BTN_STEP` | — | — | — | ___ |
+| 130 | V2 y V4 OFF | V2, V4 | V5=0, V2=0, V4=0, V3=0 | — | AUTO **B4** (I5.6) · PASO `BTN_STEP` | — | — | — | todo OFF |
+| 140 | V5 ON | V5 | V5=1, V2=0, V4=0, V3=0 | — | AUTO **B1** (I5.3) · PASO `BTN_STEP` | — | — | — | V5 se enciende en B4 |
+| 150 | V3 ON | V3 | V5=1, V2=0, V4=0, V3=1 | — | AUTO **B2** (I5.4) → 100 · PASO `BTN_STEP` → 100 | — | — | — | B2 apaga V5 y V3 |
 
 ### Sub2
 
@@ -187,9 +186,8 @@ define `Salidas`; se anota si hay bobina de retorno).
 | 330 | **Libera Sub1/Sub2** | — | ___ | ___ | ___ | — | — | — | `SUB3_RELEASE_STEP` |
 | 390 | Fin Sub3 | — | ___ | ___ | `DONE3` | — | — | — | ___ |
 
-> En **PASO A PASO** los sensores se ignoran: cada pulsación avanza un paso
-> y desde 140 se salta a 160 (no se visita 150). En **AUTOMÁTICO** mandan los
-> sensores.
+> En **PASO A PASO** los sensores se ignoran: cada pulsación avanza un paso.
+> En **AUTOMÁTICO** mandan los sensores (B3, B5, B4, B1 y B2).
 
 > El paso de liberación es el punto donde Sub3 ya no necesita el recurso
 > compartido. A partir de ahí, Sub1 y Sub2 pueden empezar la unidad siguiente.
