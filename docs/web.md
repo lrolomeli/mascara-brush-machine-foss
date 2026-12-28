@@ -19,7 +19,7 @@ niega con un mensaje claro.
 | **HMI apagado** | `./run_web.sh` | Servicio headless (sin Qt): API + web. El panel no está disponible. |
 
 ```bash
-# Primera vez: definir el PIN de operario
+# Cambiar el PIN de operario (por defecto 0000)
 .venv/bin/python -m hmi.api --set-pin
 
 # Arrancar (lee config/app_config.json + app_config.local.json)
@@ -35,10 +35,10 @@ El puerto por defecto es **8080** (`web.port`). La interfaz está en
 ## Acceso y mando
 
 - **Lectura**: libre desde la LAN (estado, sensores, alarmas, servo).
-- **Mando**: PIN de operario. El PIN se guarda **hasheado** (PBKDF2) en
+- **Mando**: PIN de operario. Por defecto es `0000` hasta que se cambie con
+  `--set-pin`; se guarda **hasheado** (PBKDF2) en
   `config/app_config.local.json`, nunca en el fichero versionado. El mismo PIN
-  desbloquea el modo MANUAL en el HMI Qt; si no está configurado, el modo
-  manual queda bloqueado.
+  desbloquea el modo MANUAL en el HMI Qt desde la pestaña Válvulas.
 - **Un solo operador**: quien manda toma el *lease* y lo renueva cada 4 s.
   El resto ve la máquina en solo lectura. Si el operador desaparece (WiFi,
   pestaña cerrada, móvil dormido), el mando caduca solo.

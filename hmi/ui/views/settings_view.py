@@ -119,6 +119,17 @@ class SettingsView(QWidget):
         nl.addWidget(self._status_label)
         root.addWidget(net_frame)
 
+        pin_frame = SectionFrame("PIN de operario")
+        pin_note = QLabel(
+            "Protege el modo manual en Válvulas y el acceso de mando en la web. "
+            "PIN de fábrica: 0000. Para cambiarlo, ejecuta en el HMI: "
+            ".venv/bin/python -m hmi.api --set-pin"
+        )
+        pin_note.setProperty("role", "muted")
+        pin_note.setWordWrap(True)
+        pin_frame.content_layout.addWidget(pin_note)
+        root.addWidget(pin_frame)
+
         root.addStretch()
 
     def _discover_profiles(self) -> None:

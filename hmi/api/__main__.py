@@ -129,9 +129,9 @@ def main(argv: list[str] | None = None) -> int:
     port = args.port or int(web.get("port", 8080))
 
     auth = auth_from_config(cfg)
-    if not auth.operator_pin_hash:
-        print("AVISO: no hay PIN configurado; la web sera solo de lectura.\n"
-              "       Ejecuta: python -m hmi.api --set-pin", file=sys.stderr)
+    if auth.using_default_pin:
+        print("AVISO: PIN de operario por defecto (0000).\n"
+              "       Cambialo con: python -m hmi.api --set-pin", file=sys.stderr)
     if not auth.secret:
         print("AVISO: falta auth.secret; las sesiones caducan al reiniciar.\n"
               "       Configura el PIN para generarlo.", file=sys.stderr)

@@ -56,7 +56,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/main.py` | Arranque: carga config, maquina y perfil, valida, HiDPI, tema, worker y `MainWindow`. | Politica HiDPI, `apply_theme()`, config de PLC/polling, validacion maquina↔perfil. |
 | `hmi/ui/theme/` | Fuente unica de verdad visual. | `tokens.py` (colores/tipografia), `qss.py` (`APP_QSS`), helpers `set_property`/`repolish`. |
 | `hmi/ui/widgets/` | Componentes reutilizables entre vistas. | `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico desde `hmi.ui.widgets`. |
-| `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. | Al agregar/quitar una pestaña o una capacidad. |
+| `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. Primera pestaña: Tablero Principal. | Al agregar/quitar una pestaña o una capacidad. |
 | `hmi/ui/navigation.py` | Sidebar de navegacion con tiles, scroll y flechas. | Al cambiar el comportamiento de la navegacion. |
 | `hmi/ui/controls_panel.py` | Panel derecho de controles de maquina con aviso de siguiente paso. | Al cambiar INICIO/PARO/RESET o modo. |
 | `hmi/ui/alarm_bar.py` | Barra de alarmas. | Formato y comportamiento de alarmas. |
@@ -69,8 +69,8 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
 | `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
-| `hmi/ui/views/outputs_debug_view.py` | Forzado manual de válvulas con PIN y reglas antichoque. | `__init__(items, model=...)`, `set_access()`, `render()`. Confirmación al activar y motivo en tarjeta si está bloqueada. |
-| `hmi/ui/views/manual_view.py` | Marcha + depuracion paso a paso. | Estado/paso actual, Sub2/Sub3 pendientes e interruptor de depuracion; `render(StepsState)` y `apply_mode(MachineMode)`. |
+| `hmi/ui/views/outputs_debug_view.py` | Válvulas: único acceso al modo manual, PIN, confirmación y reglas antichoque. | `set_access(is_manual, authorized, pending=...)`, botones `ACTIVAR MODO MANUAL` / `VOLVER A AUTOMÁTICO`, `render()`. |
+| `hmi/ui/views/dashboard_view.py` | Tablero Principal: estado, paso a paso y accesos rápidos. | Estado/paso actual, interruptor de depuracion, tarjetas de acceso rápido (`view_requested`) y aviso de PIN por defecto; `render(StepsState)` y `apply_mode(MachineMode)`. |
 | `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
@@ -100,11 +100,12 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 - La **sidebar** (`hmi/ui/navigation.py`) usa `QToolButton[variant="nav"]` de
   72x72 px con icono SVG, etiqueta corta y `:checked` para el estado activo.
 - El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px.
-  INICIO/PARO son de 168x96 px y RESET de 168x64 px. El selector
-  MANUAL/AUTOMÁTICO va en dos filas y el aviso indica el siguiente paso.
-- El HMI arranca en **AUTOMÁTICO** y la primera pestaña es **Marcha**.
-  Para entrar en **MANUAL** pide el PIN de operario (`auth.operator_pin_hash`);
-  si no hay PIN configurado, el modo manual queda bloqueado.
+  INICIO/PARO son de 168x96 px y RESET de 168x64 px. **No tiene selector de
+  modo**: solo botones y aviso del siguiente paso.
+- El modo efectivo se muestra en la cabecera (`MODO AUTOMÁTICO` / `MODO MANUAL`).
+- El HMI arranca en **AUTOMÁTICO** y la primera pestaña es **Tablero Principal**.
+  El modo manual se entra desde **Válvulas** con confirmación de RESET y PIN
+  de operario (por defecto `0000`; se cambia con `--set-pin`).
 - Si hay mas menus de los que caben, aparecen flechas arriba/abajo y la lista
   usa `QScrollArea`.
 - `hmi/ui/registry.py` define el orden y las pestanas visibles. Ya no hay
@@ -137,8 +138,7 @@ Reglas para no perder fluidez:
    `AlarmBar.update_alarms()` comparan la firma y solo actuan cuando cambia.
 2. **No reaplicar estilos en cada poll.** Usar guardas de estado:
    - `ValveToggle.set_state()` y `setEnabled()` salen si no cambia nada.
-   - `ModeToggle.setEnabled()` sale si no cambia nada.
-   - `OutputsDebugView.set_mode()` sale si el modo es el mismo.
+   - `OutputsDebugView.set_access()` sale si el estado es el mismo.
 3. **Cambios visuales con `set_property()`**, no con `setStyleSheet()`.
    `set_property()` solo hace `unpolish/polish` cuando el valor cambia.
 4. Las vistas exponen `render(view_model)`; **no leen tags**. El mapeo

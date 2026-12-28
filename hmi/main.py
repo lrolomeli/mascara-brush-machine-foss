@@ -92,10 +92,10 @@ def _arrancar_web(config: dict, service, logger):
         from hmi.api.server import EmbeddedServer
 
         auth = auth_from_config(config)
-        if not auth.operator_pin_hash:
+        if auth.using_default_pin:
             logger.warning(
-                "Web sin PIN configurado: solo lectura. "
-                "Ejecuta 'python -m hmi.api --set-pin'.")
+                "PIN de operario por defecto (0000). "
+                "Cambialo con 'python -m hmi.api --set-pin'.")
 
         host = str(web_cfg.get("bind", "0.0.0.0"))
         port = int(web_cfg.get("port", 8080))

@@ -11,6 +11,7 @@ import pytest  # noqa: E402
 from hmi.comms.modbus_worker import ModbusWorker  # noqa: E402
 from hmi.comms.plc_adapter import ModbusTCPAdapter, PLCProfile  # noqa: E402
 from hmi.logic.machine import MachineModel  # noqa: E402
+from hmi.logic.view_models import MachineMode  # noqa: E402
 from hmi.ui.alarm_bar import AlarmBar  # noqa: E402
 from hmi.ui.main_window import MainWindow  # noqa: E402
 from hmi.ui.theme import apply_theme  # noqa: E402
@@ -65,13 +66,14 @@ def test_ventana_principal_arranca(qapp):
         qapp.processEvents()
         assert window._stacked.count() == len(window._views)
         assert window._stacked.count() > 0
-        assert window._stacked.currentWidget() is window._manual_view
+        assert window._stacked.currentWidget() is window._dashboard_view
+        assert not hasattr(window._controls, "_mode_toggle")
     finally:
         window.close()
         worker.stop()
 
 
-def test_manual_exige_pin_de_operario(qapp, monkeypatch):
+def test_manual_solo_desde_valvulas_con_reset_y_pin(qapp, monkeypatch):
     profile = PLCProfile.from_json(PROFILES_DIR / "generic_kinco.json")
     machine = MachineModel.from_json(MACHINE_PATH)
     worker = ModbusWorker(ModbusTCPAdapter(profile))
@@ -81,25 +83,44 @@ def test_manual_exige_pin_de_operario(qapp, monkeypatch):
         qapp.processEvents()
         assert window._is_manual is False
         assert window._outputs_debug_view._puede_forzar() is False
+        window._connected = True
 
-        # Si se cancela/falla el PIN, no se cambia a MANUAL.
+        # Cancelar la confirmacion no hace RESET ni cambia de modo.
+        monkeypatch.setattr(window, "_confirm_manual_reset", lambda: False)
+        monkeypatch.setattr(window, "_authorize_manual", lambda: True)
+        window._on_manual_requested()
+        assert window._manual_pending is False
+        assert window._is_manual is False
+
+        # Confirmar pero fallar el PIN tampoco hace RESET.
+        monkeypatch.setattr(window, "_confirm_manual_reset", lambda: True)
         monkeypatch.setattr(window, "_authorize_manual", lambda: False)
-        window._on_mode_requested("MANUAL")
+        window._on_manual_requested()
+        assert window._manual_pending is False
+
+        # Confirmar + PIN valido: RESET y peticion; aun no se puede forzar.
+        monkeypatch.setattr(window, "_authorize_manual", lambda: True)
+        escrituras: list[tuple[str, object]] = []
+        window._commands._write = lambda tag, value: escrituras.append((tag, value))
+        window._on_manual_requested()
+        assert ("CMD_PAUSE", True) in escrituras
+        assert window._manual_pending is True
+        assert window._outputs_debug_view._puede_forzar() is False
+
+        # El PLC confirma modo manual efectivo: se habilitan válvulas.
+        window._mode_ctrl._hold_until = 0.0
+        window._on_machine_mode(MachineMode(is_manual=True, in_reset=True))
+        assert window._manual_pending is False
+        assert window._outputs_debug_view._puede_forzar() is True
+
+        # Volver a automático apaga forzados y revoca la autorizacion.
+        escrituras.clear()
+        window._on_automatic_requested()
         assert window._mode_ctrl.current_mode == "AUTOMATIC"
         assert window._manual_authorized is False
         assert window._outputs_debug_view._puede_forzar() is False
-
-        # Con PIN correcto si entra y desbloquea válvulas.
-        monkeypatch.setattr(window, "_authorize_manual", lambda: True)
-        window._on_mode_requested("MANUAL")
-        assert window._mode_ctrl.current_mode == "MANUAL"
-        assert window._manual_authorized is True
-        assert window._outputs_debug_view._puede_forzar() is True
-
-        # Al volver a AUTOMATICO se revoca la autorización.
-        window._on_mode_requested("AUTOMATIC")
-        assert window._manual_authorized is False
-        assert window._outputs_debug_view._puede_forzar() is False
+        assert any(tag.startswith("CMD_Y") and value is False
+                   for tag, value in escrituras)
     finally:
         window.close()
         worker.stop()

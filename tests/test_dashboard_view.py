@@ -1,4 +1,4 @@
-"""Tests de la vista Marcha y depuracion por pasos."""
+"""Tests del Tablero Principal y depuracion por pasos."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from hmi.logic.machine import MachineModel  # noqa: E402
 from hmi.logic.view_models import MachineMode, StepsState  # noqa: E402
-from hmi.ui.views.manual_view import ManualView  # noqa: E402
+from hmi.ui.views.dashboard_view import DashboardView  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 _APP = None
@@ -17,11 +17,11 @@ MODELO = MachineModel.from_json(
     Path(__file__).resolve().parents[1] / "config" / "machines" / "ma1.json")
 
 
-def _vista() -> ManualView:
+def _vista() -> DashboardView:
     global _APP
     if QApplication.instance() is None:
         _APP = QApplication([])
-    return ManualView(MODELO.subroutines)
+    return DashboardView(MODELO.subroutines)
 
 
 def test_paso_atras_va_al_anterior():
@@ -93,3 +93,23 @@ def test_switch_debug_deshabilitado_sin_reset_o_en_manual():
 
     vista.apply_mode(MachineMode(is_manual=False, in_reset=True))
     assert vista._chk_debug.isEnabled() is True
+
+
+def test_accesos_rapidos_navegan_y_muestran_resumen():
+    vista = _vista()
+    destinos: list[str] = []
+    vista.view_requested.connect(destinos.append)
+    assert set(vista._quick_buttons) == {
+        "sensors", "outputs", "servo", "diagnostics", "settings"}
+
+    vista._quick_buttons["outputs"].click()
+    assert destinos == ["outputs"]
+
+    vista.set_quick_summary("sensors", "2 de 6 activos")
+    assert "2 de 6 activos" in vista._quick_buttons["sensors"].text()
+
+    vista.set_default_pin_warning(True)
+    assert vista._pin_warning.isVisible() is False  # sin mostrar aun
+    vista.show()
+    vista.set_default_pin_warning(True)
+    assert vista._pin_warning.isVisible() is True

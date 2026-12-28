@@ -71,15 +71,15 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/comms/plc_adapter/` | Paquete Modbus: `profile.py` (`TagInfo`, `PLCProfile`, validacion), `base.py` (`PLCAdapter` ABC), `modbus_tcp.py` (`ModbusTCPAdapter`, lectura en batch por chunks, escritura por tag). Import publico: `from hmi.comms.plc_adapter import ...`. |
 | `hmi/comms/modbus_worker.py` | **Puente Qt sobre el nucleo** (`QObject`). Mantiene la API historica (`data_ready`, `connection_status`, `error_occurred`, `raw_data_ready`, `paused_changed`, `enqueue_write`, `enqueue_raw_read`, `set_paused`, `configure`, `load_new_profile`, `isRunning/start/stop`) pero delega en `MachineRuntime`. Acepta `runtime=` para compartirlo con la API. |
 | `hmi/ui/theme/` | **Fuente unica de verdad visual**: `tokens.py` (colores/tipografia), `qss.py` (`APP_QSS`) y helpers `set_property`/`repolish`. No se escriben colores literales en vistas. |
-| `hmi/logic/*.py` | **Dominio y mapeo**: `tags.py` (constantes de tags), `machine.py` (`MachineModel`, validacion maquina↔perfil), `commands.py` (`CommandRouter`), `presenters.py` (dict→view model), `machine_mode.py`, `alarms.py`, `diagnostics.py`, `view_models.py`, `encoding.py`. Las vistas no conocen tags. |
+| `hmi/logic/*.py` | **Dominio y mapeo**: `tags.py` (constantes de tags), `machine.py` (`MachineModel`, validacion maquina↔perfil e `interlocks`), `safety.py` (evaluador antichoque), `commands.py` (`CommandRouter`), `presenters.py` (dict→view model), `machine_mode.py`, `alarms.py`, `diagnostics.py`, `view_models.py`, `encoding.py`. Las vistas no conocen tags. |
 | `hmi/ui/main_window.py` | Ventana principal delgada (shell + composition root). Crea `CommandRouter` y controladores, construye las vistas desde el registro y hace el wiring de señales. |
 | `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec` (key, titulo, icono, fabrica, capacidades) y `build_views()`. Añadir una pestaña = crear la vista y registrar un `TabSpec`. |
 | `hmi/ui/navigation.py` | Sidebar de navegacion (tiles 72x72, scroll y flechas). |
-| `hmi/ui/controls_panel.py` | Panel derecho de controles (modo, INICIO/PARO/RESET, continuo/paso/debug). |
+| `hmi/ui/controls_panel.py` | Panel derecho de controles: INICIO/PARO/RESET y aviso de siguiente paso (sin selector de modo). |
 | `hmi/ui/alarm_bar.py` | Barra de alarmas con timestamps y boton Limpiar. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets/` | Paquete de componentes reutilizables: `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico: `from hmi.ui.widgets import ...`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `hmi/ui/theme/`. |
-| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `sensors_view`, `outputs_debug_view`, `manual_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
+| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `dashboard_view`, `sensors_view`, `outputs_debug_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
 | `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling (`interval_ms` critico / `display_ms` visualizacion), `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos), `telemetry` (recoleccion SQLite) y `diagnostics_log` (texto). |
 | `config/app_config.local.json` | Override por máquina (gitignored): lo escribe `install.sh` con la IP del PLC y la UI al guardar. Tiene prioridad sobre el base. |
 | `config/machines/ma1.json` | **Modelo de maquina**: perfil PLC por defecto, capacidades, pestañas, sensores, salidas, alarmas y presets de diagnostico. Cambiar estos elementos no requiere tocar Python. |
@@ -159,26 +159,31 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 ┌─────────────────────┐
 │     CONTROLES        │
 │  ─────────────────── │
-│  [MANUAL]            │  ← ModeToggle vertical (habilitado solo en RESET)
-│  [AUTOMATIC]         │
 │  ─────────────────── │
-│       INICIO         │  ← 96px altura, azul con icono (solo AUTOMATIC)
+│       INICIO         │  ← 96px altura, azul con icono (solo automatico)
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
-│  (aviso de estado)   │  ← "Pulsa RESET para cambiar de modo" /
-│                      │    "AUTOMATICO: pulsa INICIO para marchar"
+│  (siguiente paso)    │  ← resalta el boton que toca
 └─────────────────────┘
+```
+
+El modo actual se muestra como indicador en la cabecera (`MODO AUTOMATICO` /
+`MODO MANUAL`). No hay selector de modo en el panel derecho: la maquina arranca
+en AUTOMATICO y el modo manual se entra y se sale desde la pestana **Valvulas**.
+
+```
+Cabecera: [Titulo]                    [MODO AUTOMATICO] [LED] [PLC EN LINEA]
 ```
 
 ### Pestañas de Navegación
 
 | Pestaña | View | Descripción |
 |---------|------|-------------|
-| Marcha | `manual_view` | Pantalla inicial: estado, paso actual/siguiente y aviso. Paso a paso (SIGUIENTE/ANTERIOR/IR AL PASO/REINICIAR) solo en AUTOMATICO + RESET; Sub2/Sub3 no pendientes se ocultan |
+| Tablero Principal | `dashboard_view` | Pantalla inicial: estado, paso actual/siguiente, aviso, paso a paso y accesos rapidos con resumen a Sensores, Valvulas, Servo, Diagnostico y Configuracion |
 | Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
-| Válvulas | `outputs_debug_view` | Forzado manual con PIN, confirmacion al activar, LED real, APAGAR TODO y reglas antichoque configurables |
+| Válvulas | `outputs_debug_view` | Unico acceso al modo manual: confirmacion de RESET + PIN, vuelta a automatico, forzado con confirmacion, LED real, APAGAR TODO y reglas antichoque |
 | Diagnostico | `diagnostics_view` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling |
 | Configuracion | `settings_view` | Perfil PLC, IP/puerto, guardar y reconectar |
 
@@ -234,7 +239,8 @@ Navegador ┘        (lease + reglas)
 - API: `/api/v1/state`, `/api/v1/commands/{accion}`, `/api/v1/control/*`,
   `WS /ws/state`, `/api/docs`. La web se sirve en `/`.
 - Mando con PIN: `python -m hmi.api --set-pin` (hash en
-  `app_config.local.json`, gitignored).
+  `app_config.local.json`, gitignored). Si no hay PIN configurado se usa `0000`
+  por defecto (tambien para desbloquear el modo manual en el HMI).
 - El arranque de ciclo desde web está **desactivado** por defecto
   (`control.remote_start_enabled`).
 - Detalle operativo y de seguridad: [`docs/web.md`](docs/web.md).
@@ -271,12 +277,17 @@ Los comandos del HMI van en **`%V` (holding)**, no en coils: en el K615S el
 > RESET_FAULT, ACK) los limpia el PLC después de aceptarlos. El HMI solo
 > escribe `1`.
 
-### Lógica del ModeToggle
+### Modo manual y panel de controles
 
-- **Solo habilitable** cuando `Paso_Alambre == 0` y `Paso_Pinza == 0` (estado RESET)
-- **AUTOMATIC**: muestra INICIO, PARO y RESET
-- **MANUAL**: oculta INICIO; muestra PARO y RESET
-- El panel derecho no tiene checkboxes de CONTINUO/DEBUG/PASO A PASO; la depuracion paso a paso se activa desde la pestana **Marcha** (solo en AUTOMATIC + RESET)
+- El panel derecho **no tiene selector de modo**: solo INICIO, PARO, RESET y aviso.
+- El HMI arranca en **AUTOMATICO** y muestra el modo efectivo en la cabecera.
+- El modo manual se activa desde **Valvulas**: confirmacion (hace RESET) -> PIN de
+  operario (por defecto `0000`, cambiable con `--set-pin`) -> espera de
+  confirmacion del PLC antes de habilitar valvulas.
+- Se sale con **VOLVER A AUTOMATICO** en Valvulas; se limpian los forzados.
+- En manual se oculta INICIO; PARO y RESET siguen disponibles.
+- El panel derecho no tiene checkboxes de CONTINUO/DEBUG/PASO A PASO; el paso a
+  paso se activa desde el **Tablero Principal** (solo en AUTOMATICO + RESET).
 
 ---
 
@@ -412,7 +423,7 @@ Pasos exactos (modelo: `hmi/ui/views/outputs_debug_view.py`):
 ./run_hmi.sh
 
 # Web headless (sin Qt; el HMI debe estar parado)
-.venv/bin/python -m hmi.api --set-pin   # primera vez: PIN de operario
+.venv/bin/python -m hmi.api --set-pin   # cambiar PIN (por defecto 0000)
 ./run_web.sh
 
 # Nucleo por consola (una lectura / resumen continuo)
@@ -437,8 +448,9 @@ curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o evento
   local; el `app_config.json` versionado no se toca.
 - **HMI y web no conviven como procesos separados**: si el HMI está encendido,
   la web ya está dentro de él; no lances `run_web.sh`. El cerrojo lo impide.
-- La web sin PIN (`--set-pin`) es **solo lectura**. El arranque remoto de ciclo
-  está desactivado por defecto (`control.remote_start_enabled`).
+- La web usa el PIN de operario (por defecto `0000` si no se ha cambiado con
+  `--set-pin`). El arranque remoto de ciclo está desactivado por defecto
+  (`control.remote_start_enabled`).
 
 ---
 
@@ -455,8 +467,9 @@ curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o evento
   `config/machines/ma1.json`, no en `hmi/logic/tags.py`.
 - En el K615S **`%M` no se expone por Modbus TCP**: los comandos del HMI van
   en `%V` (holding). No los pongas en coils.
-- El HMI arranca en AUTOMÁTICO. Para entrar en MANUAL pide el PIN de
-  operario (`python -m hmi.api --set-pin`); sin PIN configurado queda bloqueado.
+- El HMI arranca en AUTOMÁTICO. El modo manual solo se activa desde
+  **Válvulas**, con confirmación de RESET y PIN de operario (por defecto
+  `0000`; se cambia con `python -m hmi.api --set-pin`).
 - Al forzar salidas (modo manual) recuerda que se requiere `MODE_MANUAL = 1`
   (holding 104) y que el PLC debe estar en RESET.
 - Las reglas antichoque se declaran en `config/machines/ma1.json` (`interlocks`)

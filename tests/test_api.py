@@ -276,3 +276,16 @@ def test_servidor_embebido_responde():
         pytest.fail("el servidor embebido no respondio")
     finally:
         servidor.stop()
+
+
+def test_pin_por_defecto_es_0000():
+    from hmi.api.auth import auth_from_config, verify_pin
+
+    auth = auth_from_config({})
+    assert auth.using_default_pin is True
+    assert verify_pin("0000", auth.operator_pin_hash) is True
+    assert verify_pin("1234", auth.operator_pin_hash) is False
+
+    app, _servicio, _runtime = _montar(auth=auth)
+    with TestClient(app) as cliente:
+        assert _login(cliente, "0000").status_code == 200

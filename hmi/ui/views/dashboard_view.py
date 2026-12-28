@@ -1,7 +1,7 @@
-"""Vista de Marcha y depuracion por pasos.
+"""Tablero principal: estado de la maquina, paso a paso y accesos rapidos.
 
-Muestra el estado de la secuencia para el operador y, solo al activar el modo
-de depuracion, los controles para avanzar, retroceder o saltar de paso.
+Muestra el estado de la secuencia para el operador, los controles de paso a
+paso y un menu de accesos rapidos al resto de pantallas.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
@@ -23,13 +24,22 @@ from hmi.logic.view_models import MachineMode, StepsState
 from hmi.ui.widgets import IndustrialButton, SectionFrame, ServoPositionDisplay
 
 
-class ManualView(QWidget):
-    """Vista de Marcha con modo de depuracion paso a paso opcional."""
+class DashboardView(QWidget):
+    """Tablero principal con estado, paso a paso y accesos rapidos."""
 
     step_next = Signal()
     step_jump = Signal(int, int)
     reset_sequence = Signal()
     debug_mode_changed = Signal(bool)
+    view_requested = Signal(str)
+
+    QUICK_ACCESS = (
+        ("sensors", "Sensores"),
+        ("outputs", "Válvulas"),
+        ("servo", "Servo"),
+        ("diagnostics", "Diagnóstico"),
+        ("settings", "Configuración"),
+    )
 
     DEBUG_HOLD_SECONDS = 0.5
 
@@ -53,9 +63,49 @@ class ManualView(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
 
         root.addWidget(self._build_status_frame())
+        root.addWidget(self._build_quick_access_frame())
         root.addWidget(self._build_subroutine_frame())
         root.addWidget(self._build_debug_frame())
+        self._pin_warning = QLabel(
+            "Aviso: el PIN de operario sigue siendo el de fábrica (0000). "
+            "Cámbialo con .venv/bin/python -m hmi.api --set-pin")
+        self._pin_warning.setProperty("role", "banner")
+        self._pin_warning.setWordWrap(True)
+        self._pin_warning.hide()
+        root.addWidget(self._pin_warning)
         root.addStretch()
+
+    def _build_quick_access_frame(self) -> SectionFrame:
+        frame = SectionFrame("Accesos rápidos")
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        self._quick_buttons: dict[str, IndustrialButton] = {}
+        self._quick_titles: dict[str, str] = {}
+        for idx, (key, title) in enumerate(self.QUICK_ACCESS):
+            btn = IndustrialButton(title, "neutral", 220, 68)
+            btn.clicked.connect(
+                lambda _checked=False, k=key: self.view_requested.emit(k))
+            self._quick_buttons[key] = btn
+            self._quick_titles[key] = title
+            grid.addWidget(btn, idx // 3, idx % 3)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
+        frame.content_layout.addLayout(grid)
+        return frame
+
+    def set_quick_summary(self, key: str, summary: str = "") -> None:
+        """Actualiza el texto resumido de una tarjeta de acceso rapido."""
+        btn = self._quick_buttons.get(key)
+        if btn is None:
+            return
+        title = self._quick_titles[key]
+        texto = f"{title}\n{summary}" if summary else title
+        if btn.text() != texto:
+            btn.setText(texto)
+
+    def set_default_pin_warning(self, visible: bool) -> None:
+        """Muestra aviso si sigue activo el PIN de fabrica."""
+        self._pin_warning.setVisible(bool(visible))
 
     def _build_status_frame(self) -> SectionFrame:
         frame = SectionFrame("Qué está haciendo la máquina")
@@ -270,7 +320,7 @@ class ManualView(QWidget):
 
         if mode.is_manual:
             hint = ("El paso a paso solo funciona en AUTOMÁTICO. "
-                    "Cambia a AUTOMÁTICO en el panel derecho.")
+                    "Sal del modo manual desde la pestaña Válvulas.")
         elif mode.continuous:
             hint = "Desactiva CONTINUO para usar el paso a paso."
         elif not mode.in_reset:
@@ -339,8 +389,8 @@ class ManualView(QWidget):
         if mode.is_manual:
             self._state_label.setText("MODO MANUAL · Secuencia detenida")
             self._hint_label.setText(
-                "Para mover válvulas usa la pestaña Válvulas. "
-                "Para producir, cambia a AUTOMÁTICO en el panel derecho.")
+                "Las válvulas se manejan en la pestaña Válvulas. "
+                "Para volver a producir, sal del modo manual en Válvulas.")
         elif mode.step_mode:
             self._state_label.setText("PASO A PASO · Avanza con el botón")
             self._hint_label.setText(

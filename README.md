@@ -33,14 +33,17 @@ independiente que se puede controlar en cualquier momento.
 - **Log de diagnóstico** en texto plano con rotación y captura desde la
   pestaña (REGISTRAR / GUARDAR AHORA). Ver
   [`docs/diagnostico.md`](docs/diagnostico.md).
-- **Fuerza manual individual** de cada salida física configurada en el modelo de
-  máquina (en el banco actual, V1–V5), con sensores en vivo para depuración.
-  Muestra comando + LED **REAL** (`Y*`/`M*`), botón **APAGAR SALIDAS** y, en
-  manual, permite forzar aunque haya alarma (solo el E-stop bloquea).
+- **Trabajo manual con válvulas** en la pestaña Válvulas: se activa desde ahí
+  con confirmación de **RESET** y PIN de operario (por defecto `0000`, cambiable
+  con `--set-pin`), confirmación al activar cada válvula, LED **REAL**
+  (`Y*`/`M*`), botón **APAGAR TODO** y reglas antichoque configurables.
 - **Alarmas dinámicas** con timestamp en barra superior central.
 - **Lector de diagnóstico Modbus** integrado (VW/VD/Q/I) con presets, AUTO y
   pausa del polling; solo lectura.
-- **Selector de modo** MANUAL/AUTOMATIC en panel de controles.
+- **Sin selector de modo** en el panel derecho: la máquina arranca en
+  AUTOMÁTICO y el modo manual se entra/sale desde **Válvulas**.
+- **Tablero Principal** con estado, paso actual/siguiente, paso a paso y
+  accesos rápidos a Sensores, Válvulas, Servo, Diagnóstico y Configuración.
 - **Programa IL por etapas** en `plc/ma1_main.il`; programa completo de
   referencia en `plc/referencia/ma1_completo/ma1_main_completo.il` y flujo en
   `docs/ma1_flujo.md`.
@@ -56,7 +59,7 @@ independiente que se puede controlar en cualquier momento.
 │  hmi/ui/main_window.py → shell delgado + composicion de controladores      │
 │  hmi/ui/registry.py → registro de pestanas (TabSpec + fabricas de vistas)   │
 │  hmi/logic/*        → tags, machine, commands, presenters, controladores     │
-│  hmi/ui/views/*     → ManualView, ServoView, OutputsDebugView,             │
+│  hmi/ui/views/*     → DashboardView, ServoView, OutputsDebugView,          │
 │                       SensorsView, ServoTestView, DiagnosticsView,           │
 │                       SettingsView                                           │
 │  hmi/ui/widgets/    → LEDs, botones, toggles, frames y displays             │
@@ -190,7 +193,7 @@ instancia impide que dos procesos sean dueños del PLC.
   API y la web.
 
 ```bash
-# Primera vez: definir el PIN de operario (se guarda hasheado en el local)
+# Cambiar el PIN de operario (por defecto 0000; se guarda hasheado en el local)
 .venv/bin/python -m hmi.api --set-pin
 
 ./run_web.sh              # http://<ip-de-la-maquina>:8080
@@ -227,9 +230,9 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 
 | Pestaña              | Descripción                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
-| **Marcha** | Pantalla inicial. Estado, paso actual y siguiente; aviso de qué hacer. El paso a paso (SIGUIENTE PASO / ANTERIOR / IR AL PASO / REINICIAR) se activa dentro, solo en AUTOMÁTICO + RESET. |
+| **Tablero Principal** | Pantalla inicial. Estado, paso actual y siguiente, aviso de qué hacer, paso a paso y **accesos rápidos** con resumen de sensores, válvulas y servo. |
 | **Sensores** | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
-| **Válvulas** | Forzado manual con **PIN de operario**, confirmación al activar, LED real y **APAGAR TODO**. Admite reglas antichoque configurables en `ma1.json`. |
+| **Válvulas** | Único lugar para entrar/salir del modo manual: confirmación de **RESET** + **PIN** (por defecto `0000`), forzado con confirmación, LED real, **APAGAR TODO** y reglas antichoque configurables. |
 | **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
@@ -240,8 +243,8 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 ┌─────────────────────┐
 │     CONTROLES        │
 │  ─────────────────── │
-│  [MANUAL]            │  ← selector en dos filas
-│  [AUTOMÁTICO]      │  ← MANUAL pide PIN de operario
+│  ─────────────────── │
+│  (sin selector)      │  ← el modo se indica en la cabecera
 │  ─────────────────── │
 │       INICIO         │  ← 96px altura, azul con icono (solo AUTOMATIC)
 │       PARO           │  ← 96px altura, ROJO con icono
@@ -252,12 +255,13 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 └─────────────────────┘
 ```
 
-**Lógica del ModeToggle:**
-- Solo habilitable cuando la máquina está en RESET (`Paso_Alambre == 0`, `Paso_Pinza == 0` y `Paso_Sub3 == 0`)
-- El HMI arranca en AUTOMÁTICO; entrar en MANUAL pide el PIN de operario (`--set-pin`)
-- En modo AUTOMÁTICO muestra INICIO, PARO y RESET
-- En modo MANUAL muestra PARO y RESET; INICIO oculto
-- No hay checkboxes de CONTINUO/DEBUG/PASO A PASO en el panel: la depuracion paso a paso se activa desde la pestana **Marcha** (solo en AUTOMATIC + RESET)
+**Modo manual y controles:**
+- El panel derecho no tiene selector de modo: solo INICIO, PARO, RESET y aviso.
+- La máquina arranca en AUTOMÁTICO; el modo efectivo se muestra en la cabecera.
+- El modo manual se activa desde **Válvulas**: confirma que se hará RESET, pide PIN de operario (por defecto `0000`) y espera confirmación del PLC antes de habilitar válvulas.
+- Para salir, botón **VOLVER A AUTOMÁTICO** en Válvulas; se apagan los forzados.
+- En modo manual se oculta INICIO; PARO y RESET siguen disponibles.
+- El paso a paso se activa desde el **Tablero Principal** (solo en AUTOMÁTICO + RESET).
 
 ### AlarmBar (barra superior central)
 
@@ -380,8 +384,8 @@ Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_pl
 - El estado de la máquina se reporta al HMI en cada ciclo de polling.
 - Trabajar siempre en modo manual con las protecciones de la máquina activas
   al forzar salidas.
-- El toggle de modo (MANUAL/AUTOMATIC) solo está habilitado cuando la máquina
-  está en estado de RESET.
+- El modo manual solo se activa desde Válvulas, con confirmación de RESET y
+  PIN de operario; la máquina arranca en AUTOMÁTICO.
 
 ---
 

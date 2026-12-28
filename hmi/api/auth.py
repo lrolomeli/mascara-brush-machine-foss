@@ -21,6 +21,10 @@ ITERACIONES_PBKDF2 = 260_000
 COOKIE_SESION = "ma1_session"
 ALGORITMO = "pbkdf2_sha256"
 
+# PIN de fabrica hasta que el operario configure otro con --set-pin.
+DEFAULT_OPERATOR_PIN = "0000"
+_default_pin_hash: str | None = None
+
 
 @dataclass(frozen=True)
 class AuthConfig:
@@ -31,17 +35,32 @@ class AuthConfig:
     session_hours: float = 12.0
     max_attempts: int = 5
     lockout_seconds: float = 300.0
+    using_default_pin: bool = False
+
+
+def default_operator_pin_hash() -> str:
+    """Hash del PIN por defecto, generado una vez por proceso."""
+    global _default_pin_hash
+    if _default_pin_hash is None:
+        _default_pin_hash = hash_pin(DEFAULT_OPERATOR_PIN)
+    return _default_pin_hash
 
 
 def auth_from_config(cfg: dict) -> AuthConfig:
-    """Extrae ``AuthConfig`` del ``app_config`` efectivo."""
+    """Extrae ``AuthConfig`` del ``app_config`` efectivo.
+
+    Si no hay PIN guardado se usa el PIN de fabrica ``0000``.
+    """
     auth = cfg.get("auth", {})
+    guardado = auth.get("operator_pin_hash")
+    using_default = not guardado
     return AuthConfig(
-        operator_pin_hash=auth.get("operator_pin_hash"),
+        operator_pin_hash=guardado or default_operator_pin_hash(),
         secret=str(auth.get("secret", "")),
         session_hours=float(auth.get("session_hours", 12)),
         max_attempts=int(auth.get("max_attempts", 5)),
         lockout_seconds=float(auth.get("lockout_seconds", 300)),
+        using_default_pin=using_default,
     )
 
 

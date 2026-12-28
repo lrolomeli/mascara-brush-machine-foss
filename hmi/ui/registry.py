@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from PySide6.QtWidgets import QWidget
 
 from hmi.logic.machine import MachineModel
+from hmi.ui.views.dashboard_view import DashboardView
 from hmi.ui.views.diagnostics_view import DiagnosticsView
-from hmi.ui.views.manual_view import ManualView
 from hmi.ui.views.outputs_debug_view import OutputsDebugView
 from hmi.ui.views.sensors_view import SensorsView
 from hmi.ui.views.servo_test_view import ServoTestView
@@ -44,8 +44,8 @@ def _outputs(ctx: ViewContext) -> QWidget:
     return OutputsDebugView(ctx.machine.output_items, model=ctx.machine)
 
 
-def _manual(ctx: ViewContext) -> QWidget:
-    return ManualView(ctx.machine.subroutines)
+def _dashboard(ctx: ViewContext) -> QWidget:
+    return DashboardView(ctx.machine.subroutines)
 
 
 def _servo(ctx: ViewContext) -> QWidget:
@@ -62,7 +62,7 @@ def _settings(ctx: ViewContext) -> QWidget:
 
 
 TAB_SPECS: list[TabSpec] = [
-    TabSpec("manual", "Marcha", "Marcha", "manual", _manual,
+    TabSpec("dashboard", "Tablero Principal", "Tablero", "dashboard", _dashboard,
             ("steps",)),
     TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
     TabSpec("outputs", "Válvulas", "Válvulas", "outputs", _outputs,

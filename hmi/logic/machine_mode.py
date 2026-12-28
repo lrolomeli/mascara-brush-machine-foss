@@ -34,6 +34,11 @@ class MachineModeController(QObject):
     def current_mode(self) -> str:
         return "MANUAL" if self._manual else "AUTOMATIC"
 
+    @property
+    def in_hold(self) -> bool:
+        """True mientras se ignora el eco del PLC tras pedir un modo."""
+        return self._now() < self._hold_until
+
     def set_connected(self, connected: bool) -> None:
         self._connected = connected
         if connected:
@@ -49,6 +54,9 @@ class MachineModeController(QObject):
             # No arrastrar forzados ni modo paso a paso de una sesion anterior.
             self._commands.clear_outputs()
             self._commands.set_step(False)
+        else:
+            # Al salir de manual tampoco deben quedar forzados activos.
+            self._commands.clear_outputs()
         self._commands.set_mode(self._manual)
         self.mode_changed.emit("MANUAL" if self._manual else "AUTOMATIC")
         self._emit_state(in_reset=True, continuous=False)
