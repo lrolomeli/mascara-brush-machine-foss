@@ -9,31 +9,76 @@
         "diagnostics"
     ],
     "tabs": [
-        "dashboard",
-        "sensors",
+        "work",
+        "debug",
         "outputs",
+        "sensors",
         "servo",
         "diagnostics",
         "settings"
     ],
     "sensors": [
-        { "tag": "ESTOP_BTN", "label": "PARO EMERGENCIA (I0.0, 1=pulsado)" },
-        { "tag": "B1", "label": "Empuje adelante" },
-        { "tag": "B2", "label": "Lengüeta adelante" },
-        { "tag": "B3", "label": "Señal para cizallar" },
-        { "tag": "B4", "label": "Regreso cuchilla dobladora" },
-        { "tag": "B5", "label": "Cuchilla dobladora termina" }
+        {
+            "tag": "ESTOP_BTN",
+            "label": "PARO EMERGENCIA (I0.0, 1=pulsado)"
+        },
+        {
+            "tag": "B1",
+            "label": "Empuje adelante"
+        },
+        {
+            "tag": "B2",
+            "label": "Lengüeta adelante"
+        },
+        {
+            "tag": "B3",
+            "label": "Señal para cizallar"
+        },
+        {
+            "tag": "B4",
+            "label": "Regreso cuchilla dobladora"
+        },
+        {
+            "tag": "B5",
+            "label": "Cuchilla dobladora termina"
+        }
     ],
     "outputs": [
-        { "command": "CMD_Y3", "feedback": "Y3", "label": "V1 · Rasador de cerda" },
-        { "command": "CMD_Y6", "feedback": "Y6", "label": "V2 · Cuchilla dobladora" },
-        { "command": "CMD_Y7", "feedback": "Y7", "label": "V3 · Lengüeta" },
-        { "command": "CMD_Y8", "feedback": "Y8", "label": "V4 · Cizalla alambre" },
-        { "command": "CMD_Y9", "feedback": "Y9", "label": "V5 · Bajar alambre y empujarlo adelante" }
+        {
+            "command": "CMD_Y3",
+            "feedback": "Y3",
+            "label": "V1 · Rasador de cerda"
+        },
+        {
+            "command": "CMD_Y6",
+            "feedback": "Y6",
+            "label": "V2 · Cuchilla dobladora"
+        },
+        {
+            "command": "CMD_Y7",
+            "feedback": "Y7",
+            "label": "V3 · Lengüeta"
+        },
+        {
+            "command": "CMD_Y8",
+            "feedback": "Y8",
+            "label": "V4 · Cizalla alambre"
+        },
+        {
+            "command": "CMD_Y9",
+            "feedback": "Y9",
+            "label": "V5 · Bajar alambre y empujarlo adelante"
+        }
     ],
     "alarms": [
-        { "tag": "SERVO_FAULT", "label": "Fallo Servomotor" },
-        { "tag": "STEP_TIMEOUT", "label": "Timeout de Paso" }
+        {
+            "tag": "SERVO_FAULT",
+            "label": "Fallo Servomotor"
+        },
+        {
+            "tag": "STEP_TIMEOUT",
+            "label": "Timeout de Paso"
+        }
     ],
     "steps": {
         "subroutines": [
@@ -42,12 +87,30 @@
                 "label": "Subrutina 1",
                 "register": "Paso_Alambre",
                 "steps": [
-                    { "value": 100, "label": "Reposo / Fin" },
-                    { "value": 110, "label": "V2 ON" },
-                    { "value": 120, "label": "V4 ON" },
-                    { "value": 130, "label": "V2 y V4 OFF" },
-                    { "value": 140, "label": "V5 ON" },
-                    { "value": 150, "label": "V3 ON" }
+                    {
+                        "value": 100,
+                        "label": "Reposo / Fin"
+                    },
+                    {
+                        "value": 110,
+                        "label": "V2 ON"
+                    },
+                    {
+                        "value": 120,
+                        "label": "V4 ON"
+                    },
+                    {
+                        "value": 130,
+                        "label": "V2 y V4 OFF"
+                    },
+                    {
+                        "value": 140,
+                        "label": "V5 ON"
+                    },
+                    {
+                        "value": 150,
+                        "label": "V3 ON"
+                    }
                 ]
             },
             {
@@ -56,8 +119,14 @@
                 "register": "Paso_Pinza",
                 "pending": true,
                 "steps": [
-                    { "value": 200, "label": "Reposo Sub2" },
-                    { "value": 290, "label": "Fin Sub2" }
+                    {
+                        "value": 200,
+                        "label": "Reposo Sub2"
+                    },
+                    {
+                        "value": 290,
+                        "label": "Fin Sub2"
+                    }
                 ]
             },
             {
@@ -67,9 +136,58 @@
                 "release": 330,
                 "pending": true,
                 "steps": [
-                    { "value": 300, "label": "Reposo Sub3" },
-                    { "value": 330, "label": "Libera Sub1/Sub2" },
-                    { "value": 390, "label": "Fin Sub3" }
+                    {
+                        "value": 300,
+                        "label": "Reposo Sub3"
+                    },
+                    {
+                        "value": 330,
+                        "label": "Libera Sub1/Sub2"
+                    },
+                    {
+                        "value": 390,
+                        "label": "Fin Sub3"
+                    }
+                ]
+            }
+        ],
+        "mini_routines": [
+            {
+                "id": "MR1",
+                "sub": 1,
+                "label": "Doblado del alambre",
+                "entry": 100,
+                "steps": [
+                    100,
+                    110,
+                    120
+                ]
+            },
+            {
+                "id": "MR2",
+                "sub": 1,
+                "label": "Regresa la cuchilla",
+                "entry": 130,
+                "steps": [
+                    130
+                ]
+            },
+            {
+                "id": "MR3",
+                "sub": 1,
+                "label": "Se empuja el alambre hacia la lengüeta",
+                "entry": 140,
+                "steps": [
+                    140
+                ]
+            },
+            {
+                "id": "MR4",
+                "sub": 1,
+                "label": "La lengüeta empuja el alambre hacia la zona de armado",
+                "entry": 150,
+                "steps": [
+                    150
                 ]
             }
         ]

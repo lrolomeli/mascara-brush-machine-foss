@@ -40,10 +40,13 @@ independiente que se puede controlar en cualquier momento.
 - **Alarmas dinámicas** con timestamp en barra superior central.
 - **Lector de diagnóstico Modbus** integrado (VW/VD/Q/I) con presets, AUTO y
   pausa del polling; solo lectura.
-- **Sin selector de modo** en el panel derecho: la máquina arranca en
-  AUTOMÁTICO y el modo manual se entra/sale desde **Válvulas**.
-- **Tablero Principal** con estado, paso actual/siguiente, paso a paso y
-  accesos rápidos a Sensores, Válvulas, Servo, Diagnóstico y Configuración.
+- **Sin modos visibles**: la vista activa define el comportamiento. Panel
+  derecho solo con **PARO** y **RESET**.
+- **Trabajo** (inicial): `CICLO CONTINUO` y `UN SOLO CICLO` (el continuo
+  repite sin pausa al terminar).
+- **Depuración**: ejecuta mini-rutinas completas con `PASO ADELANTE`,
+  `PASO ATRÁS` e `IR AL PASO` (ver `docs/plc/minirrutinas.md`).
+- **Válvulas**: control manual con PIN/reset al entrar; al salir apaga forzados.
 - **Programa IL por etapas** en `plc/ma1_main.il`; programa completo de
   referencia en `plc/referencia/ma1_completo/ma1_main_completo.il` y flujo en
   `docs/ma1_flujo.md`.
@@ -230,9 +233,10 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 
 | Pestaña              | Descripción                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
-| **Tablero Principal** | Pantalla inicial. Estado, paso actual y siguiente, aviso de qué hacer, paso a paso y **accesos rápidos** con resumen de sensores, válvulas y servo. |
+| **Trabajo** | Pantalla inicial. `CICLO CONTINUO` (repite sin pausa) o `UN SOLO CICLO`. Estado breve y paso actual discreto. |
+| **Depuración** | Paso a paso por mini-rutinas completas: `PASO ADELANTE`, `PASO ATRÁS`, `IR AL PASO`. Requiere RESET para entrar. |
+| **Válvulas** | Único acceso al control manual: confirmación de **RESET** + **PIN** (por defecto `0000`), forzado con confirmación, LED real, **APAGAR TODO** y reglas antichoque configurables. |
 | **Sensores** | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
-| **Válvulas** | Único lugar para entrar/salir del modo manual: confirmación de **RESET** + **PIN** (por defecto `0000`), forzado con confirmación, LED real, **APAGAR TODO** y reglas antichoque configurables. |
 | **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
@@ -243,25 +247,19 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 ┌─────────────────────┐
 │     CONTROLES        │
 │  ─────────────────── │
-│  ─────────────────── │
-│  (sin selector)      │  ← el modo se indica en la cabecera
-│  ─────────────────── │
-│       INICIO         │  ← 96px altura, azul con icono (solo AUTOMATIC)
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
-│  ─────────────────── │
-│  (siguiente paso)    │  ← resalta el botón que toca:
-│                      │    RESET, INICIO, PARO o modo válvulas
 └─────────────────────┘
 ```
 
-**Modo manual y controles:**
-- El panel derecho no tiene selector de modo: solo INICIO, PARO, RESET y aviso.
-- La máquina arranca en AUTOMÁTICO; el modo efectivo se muestra en la cabecera.
-- El modo manual se activa desde **Válvulas**: confirma que se hará RESET, pide PIN de operario (por defecto `0000`) y espera confirmación del PLC antes de habilitar válvulas.
-- Para salir, botón **VOLVER A AUTOMÁTICO** en Válvulas; se apagan los forzados.
-- En modo manual se oculta INICIO; PARO y RESET siguen disponibles.
-- El paso a paso se activa desde el **Tablero Principal** (solo en AUTOMÁTICO + RESET).
+**Vistas y controles:**
+- El panel derecho solo tiene **PARO** y **RESET**.
+- La máquina arranca en **Trabajo**. La vista activa determina el comportamiento por debajo; no hay selector de modo.
+- Entrar en **Depuración**, **Válvulas** o **Servo** exige RESET; si no, se avisa y no se cambia de vista.
+- **Sin PLC conectado** se pueden visitar todas las vistas en modo consulta (sin PIN ni RESET), con todos los controles de máquina deshabilitados; Configuración sigue activa para reconectar.
+- **Sensores**, **Diagnóstico** y **Configuración** se abren siempre y no alteran el ciclo.
+- **Válvulas**: confirmación + PIN al entrar; al salir se apagan forzados y se vuelve a automático.
+- **Depuración**: sin checkbox; activa el paso a paso automáticamente y ejecuta mini-rutinas completas.
 
 ### AlarmBar (barra superior central)
 
@@ -384,8 +382,9 @@ Guia completa de pruebas fisicas: [`docs/pruebas_plc_fisico.md`](docs/pruebas_pl
 - El estado de la máquina se reporta al HMI en cada ciclo de polling.
 - Trabajar siempre en modo manual con las protecciones de la máquina activas
   al forzar salidas.
-- El modo manual solo se activa desde Válvulas, con confirmación de RESET y
-  PIN de operario; la máquina arranca en AUTOMÁTICO.
+- No hay modos visibles: la vista activa define el comportamiento. Para
+  Depuración/Válvulas/Servo se exige RESET; el control manual pide confirmación
+  y PIN de operario.
 
 ---
 

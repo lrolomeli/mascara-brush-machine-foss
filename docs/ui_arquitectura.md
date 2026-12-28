@@ -56,9 +56,9 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/main.py` | Arranque: carga config, maquina y perfil, valida, HiDPI, tema, worker y `MainWindow`. | Politica HiDPI, `apply_theme()`, config de PLC/polling, validacion maquina↔perfil. |
 | `hmi/ui/theme/` | Fuente unica de verdad visual. | `tokens.py` (colores/tipografia), `qss.py` (`APP_QSS`), helpers `set_property`/`repolish`. |
 | `hmi/ui/widgets/` | Componentes reutilizables entre vistas. | `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico desde `hmi.ui.widgets`. |
-| `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. Primera pestaña: Tablero Principal. | Al agregar/quitar una pestaña o una capacidad. |
-| `hmi/ui/navigation.py` | Sidebar de navegacion con tiles, scroll y flechas. | Al cambiar el comportamiento de la navegacion. |
-| `hmi/ui/controls_panel.py` | Panel derecho de controles de maquina con aviso de siguiente paso. | Al cambiar INICIO/PARO/RESET o modo. |
+| `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. Primera pestaña: Trabajo. | Al agregar/quitar una pestaña o una capacidad. |
+| `hmi/ui/navigation.py` | Sidebar paginada: 5-6 pestañas visibles según altura, flechas fijas arriba/abajo solo si hay pestañas ocultas y salto de página completo. | Al cambiar el comportamiento de la navegacion. |
+| `hmi/ui/controls_panel.py` | Panel derecho de controles: solo PARO y RESET. | Al cambiar los controles globales. |
 | `hmi/ui/alarm_bar.py` | Barra de alarmas. | Formato y comportamiento de alarmas. |
 | `hmi/ui/main_window.py` | Shell delgado + composition root. | Wiring de señales y configuracion de conexion. |
 | `hmi/logic/tags.py` | Constantes de tags usadas por el codigo. | Al agregar un tag nuevo del PLC. |
@@ -69,8 +69,9 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
 | `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
-| `hmi/ui/views/outputs_debug_view.py` | Válvulas: único acceso al modo manual, PIN, confirmación y reglas antichoque. | `set_access(is_manual, authorized, pending=...)`, botones `ACTIVAR MODO MANUAL` / `VOLVER A AUTOMÁTICO`, `render()`. |
-| `hmi/ui/views/dashboard_view.py` | Tablero Principal: estado, paso a paso y accesos rápidos. | Estado/paso actual, interruptor de depuracion, tarjetas de acceso rápido (`view_requested`) y aviso de PIN por defecto; `render(StepsState)` y `apply_mode(MachineMode)`. |
+| `hmi/ui/views/work_view.py` | Trabajo: ciclos automáticos. | `CICLO CONTINUO` / `UN SOLO CICLO`, estado breve y paso actual; `render(StepsState)` y `apply_mode(MachineMode, pending=...)`. |
+| `hmi/ui/views/debug_view.py` | Depuración: mini-rutinas paso a paso. | `PASO ADELANTE`, `PASO ATRÁS`, `IR AL PASO` (combo de `MachineModel.mini_routines`); `render(StepsState)` y `apply_mode(MachineMode, pending=...)`. |
+| `hmi/ui/views/outputs_debug_view.py` | Válvulas: control manual con PIN y reglas antichoque. | `set_access(is_manual, authorized, pending=...)`, confirmación al activar, `render()`. La entrada/salida del manual se decide en `MainWindow` al navegar. |
 | `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
 | `hmi/ui/views/settings_view.py` | Perfil de PLC, IP/puerto, guardar y reconectar. | `_build_ui()`, `render(connected)`. |
@@ -88,26 +89,33 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 ┌──────────────┬─────────────────────────────────────┬──────────────────┐
 │  SIDEBAR     │  HEADER (titulo + estado PLC)       │  CONTROLES       │
 │  96 px       │  ───────────────────────────────    │  200 px          │
-│              │  ALARM BAR (solo si hay alarmas)    │  modo            │
-│  navegacion  │                                     │  INICIO / PARO   │
-│  (auto-      │  QStackedWidget                     │  RESET           │
-│   exclusive) │    vista activa                     │  + aviso         │
+│              │  ALARM BAR (solo si hay alarmas)    │  PARO            │
+│  navegacion  │                                     │  RESET           │
+│  (auto-      │  QStackedWidget                     │                  │
+│   exclusive) │    vista activa                     │                  │
 └──────────────┴─────────────────────────────────────┴──────────────────┘
 ```
 
 - El **header** muestra el titulo de la pestana activa; se actualiza en
   `MainWindow._on_view_selected()`.
-- La **sidebar** (`hmi/ui/navigation.py`) usa `QToolButton[variant="nav"]` de
-  72x72 px con icono SVG, etiqueta corta y `:checked` para el estado activo.
-- El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px.
-  INICIO/PARO son de 168x96 px y RESET de 168x64 px. **No tiene selector de
-  modo**: solo botones y aviso del siguiente paso.
-- El modo efectivo se muestra en la cabecera (`MODO AUTOMÁTICO` / `MODO MANUAL`).
-- El HMI arranca en **AUTOMÁTICO** y la primera pestaña es **Tablero Principal**.
-  El modo manual se entra desde **Válvulas** con confirmación de RESET y PIN
-  de operario (por defecto `0000`; se cambia con `--set-pin`).
+- La **sidebar** (`hmi/ui/navigation.py`) usa `QToolButton[variant="nav"]` con
+  icono SVG, etiqueta corta y `:checked` para el estado activo. Pagina de 5 a 6
+  pestañas según la altura (altura de tile 60-96 px), mantiene slots fijos para
+  flechas arriba/abajo (visibles solo si hay pestañas ocultas en esa dirección)
+  y al pulsar una flecha salta una página completa, no una pestaña.
+- El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px y solo
+  tiene PARO (168x96) y RESET (168x64). No hay modos visibles ni selector.
+- La primera pestaña es **Trabajo**. **Depuración** y **Válvulas** cambian el
+  comportamiento por debajo al entrar/salir; para entrar en Depuración,
+  Válvulas o Servo se exige RESET (aviso y no se cambia de vista).
+- Entrar en **Válvulas** pide confirmación de RESET + PIN de operario (por
+  defecto `0000`; se cambia con `--set-pin`); salir apaga forzados y vuelve a
+  automático. `Sensores`, `Diagnóstico` y `Configuración` se abren siempre.
+- Sin PLC conectado la navegación es libre (modo consulta) sin PIN ni RESET;
+  `WorkView`, `DebugView`, `OutputsDebugView`, `ServoTestView` y el panel de
+  controles quedan deshabilitados; `Configuración` sigue activa.
 - Si hay mas menus de los que caben, aparecen flechas arriba/abajo y la lista
-  usa `QScrollArea`.
+  salta por páginas completas; nunca se corta una pestaña a medias.
 - `hmi/ui/registry.py` define el orden y las pestanas visibles. Ya no hay
   indices manuales: `MainWindow` cambia de vista con
   `self._stacked.setCurrentWidget(widget)`.
@@ -206,7 +214,7 @@ Reglas:
 |---|---|
 | Boton primario (INICIO/PARO) | 96 px |
 | Boton secundario (RESET/PASO) | 64 px |
-| Nav (tile cuadrado) / segmento de modo | 72 px / 56 px |
+| Nav (tile cuadrado) | 72 px |
 | Tarjeta/toggle de salida | 64 px |
 | Checkbox | 40 px (indicador 22 px) |
 | Slider | 48 px de alto, handle 28 px |

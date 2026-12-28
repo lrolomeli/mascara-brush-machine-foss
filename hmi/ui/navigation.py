@@ -1,12 +1,10 @@
-"""Sidebar de navegacion con scroll y flechas."""
+"""Sidebar de navegacion paginada con flechas fijas arriba/abajo."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
-    QFrame,
     QLabel,
-    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -15,9 +13,17 @@ from PySide6.QtWidgets import (
 from hmi.ui.icons import nav_icon
 from hmi.ui.registry import TabSpec
 
+MAX_VISIBLE_TABS = 6
+MIN_TAB_HEIGHT = 72
+MAX_TAB_HEIGHT = 96
+ARROW_SLOT_HEIGHT = 44
+SPACING = 8
+MARGIN_X = 12
+MARGIN_Y = 16
+
 
 class NavigationSidebar(QWidget):
-    """Sidebar vertical con tiles de navegacion."""
+    """Sidebar vertical con pestañas paginadas y flechas fijas."""
 
     view_selected = Signal(str)
 
@@ -25,43 +31,43 @@ class NavigationSidebar(QWidget):
         super().__init__(parent)
         self.setObjectName("sidebar")
         self.setFixedWidth(96)
-        self._tabs = tabs
+        self._tabs = list(tabs)
         self._buttons: dict[str, QToolButton] = {}
+        self._order: dict[str, int] = {
+            tab.key: index for index, tab in enumerate(self._tabs)}
         self._current = ""
-        self._overflow = False
+        self._page_start = 0
+        self._visible_count = max(1, min(MAX_VISIBLE_TABS, len(self._tabs)))
         self._build_ui()
 
+    # ------------------------------------------------------------------
+    # Construccion
+    # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setSpacing(8)
-        layout.setContentsMargins(12, 20, 12, 16)
+        layout.setSpacing(SPACING)
+        layout.setContentsMargins(MARGIN_X, MARGIN_Y, MARGIN_X, MARGIN_Y)
 
         title = QLabel("MA1")
         title.setProperty("role", "brandSmall")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
-        layout.addSpacing(4)
+        self._title = title
 
-        self._btn_up = self._nav_arrow("chevron_up", "Subir")
-        self._btn_up.clicked.connect(lambda: self._scroll(-80))
-        layout.addWidget(self._btn_up, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        self._scroll_area = QScrollArea()
-        self._scroll_area.setObjectName("navScroll")
-        self._scroll_area.setWidgetResizable(True)
-        self._scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll_area.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._scroll_area.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._scroll_area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_up = self._nav_arrow("chevron_up", "Pestañas anteriores")
+        self._btn_up.clicked.connect(lambda: self._go_page(-1))
+        layout.addWidget(self._arrow_slot(self._btn_up))
 
         self._list = QWidget()
         self._list.setProperty("role", "container")
-        nav_layout = QVBoxLayout(self._list)
-        nav_layout.setContentsMargins(0, 0, 0, 0)
-        nav_layout.setSpacing(8)
-        nav_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self._list_layout = QVBoxLayout(self._list)
+        self._list_layout.setContentsMargins(0, 0, 0, 0)
+        self._list_layout.setSpacing(SPACING)
+        layout.addWidget(self._list, 1)
+
+        self._btn_down = self._nav_arrow("chevron_down", "Pestañas siguientes")
+        self._btn_down.clicked.connect(lambda: self._go_page(1))
+        layout.addWidget(self._arrow_slot(self._btn_down))
 
         for tab in self._tabs:
             btn = QToolButton()
@@ -74,75 +80,132 @@ class NavigationSidebar(QWidget):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setCheckable(True)
             btn.setAutoExclusive(True)
-            btn.setFixedSize(72, 72)
+            btn.setFixedWidth(72)
+            btn.setFixedHeight(MIN_TAB_HEIGHT)
             btn.setObjectName(tab.key)
             btn.toggled.connect(
                 lambda checked, key=tab.key: self._on_toggled(checked, key))
             self._buttons[tab.key] = btn
-            nav_layout.addWidget(btn, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self._render_page()
 
-        self._scroll_area.setWidget(self._list)
-        layout.addWidget(self._scroll_area, 1)
-
-        self._btn_down = self._nav_arrow("chevron_down", "Bajar")
-        self._btn_down.clicked.connect(lambda: self._scroll(80))
-        layout.addWidget(self._btn_down, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        self._btn_up.hide()
-        self._btn_down.hide()
-
-        scroll_bar = self._scroll_area.verticalScrollBar()
-        scroll_bar.valueChanged.connect(self._schedule_arrows)
-        scroll_bar.rangeChanged.connect(self._schedule_arrows)
-        QTimer.singleShot(0, self._update_arrows)
+    def _arrow_slot(self, button: QToolButton) -> QWidget:
+        """Contenedor fijo para que la simetria no cambie al ocultar flechas."""
+        slot = QWidget()
+        slot.setProperty("role", "container")
+        slot.setFixedHeight(ARROW_SLOT_HEIGHT)
+        slot_layout = QVBoxLayout(slot)
+        slot_layout.setContentsMargins(0, 0, 0, 0)
+        slot_layout.setSpacing(0)
+        slot_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignCenter)
+        return slot
 
     def _nav_arrow(self, icon_name: str, tooltip: str) -> QToolButton:
         btn = QToolButton()
         btn.setProperty("variant", "navArrow")
         btn.setIcon(nav_icon(icon_name, size=18))
         btn.setIconSize(QSize(18, 18))
-        btn.setFixedSize(72, 48)
+        btn.setFixedSize(72, ARROW_SLOT_HEIGHT)
         btn.setToolTip(tooltip)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         return btn
 
-    def _schedule_arrows(self, *_args) -> None:
-        QTimer.singleShot(0, self._update_arrows)
+    # ------------------------------------------------------------------
+    # Paginacion
+    # ------------------------------------------------------------------
+    def _available_tabs_height(self) -> float:
+        total = self.height()
+        if total <= 1:
+            total = 720
+        title_h = max(18.0, float(self._title.sizeHint().height()))
+        return max(64.0, total - 2 * MARGIN_Y - title_h
+                   - 2 * ARROW_SLOT_HEIGHT - 3 * SPACING)
+
+    def _page_metrics(self) -> tuple[int, int]:
+        total = len(self._tabs)
+        if total == 0:
+            return 0, MIN_TAB_HEIGHT
+        available = self._available_tabs_height()
+        caben = int((available + SPACING) // (MIN_TAB_HEIGHT + SPACING))
+        visible = max(1, min(MAX_VISIBLE_TABS, total, caben))
+        alto = int((available - SPACING * (visible - 1)) // visible)
+        alto = max(60, min(MAX_TAB_HEIGHT, alto))
+        return visible, alto
+
+    def _render_page(self) -> None:
+        total = len(self._tabs)
+        if total == 0:
+            self._btn_up.hide()
+            self._btn_down.hide()
+            return
+        visible, alto = self._page_metrics()
+        self._visible_count = visible
+        max_start = max(0, total - visible)
+        self._page_start = max(0, min(self._page_start, max_start))
+
+        while self._list_layout.count():
+            item = self._list_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+
+        self._list_layout.addStretch(1)
+        for idx in range(self._page_start,
+                         min(total, self._page_start + visible)):
+            tab = self._tabs[idx]
+            btn = self._buttons[tab.key]
+            btn.setFixedHeight(alto)
+            btn.show()
+            self._list_layout.addWidget(
+                btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._list_layout.addStretch(1)
+
+        self._update_arrows()
 
     def _update_arrows(self) -> None:
-        content_height = self._list.sizeHint().height()
-        viewport_height = self._scroll_area.viewport().height()
-        overflow = content_height > viewport_height
+        total = len(self._tabs)
+        self._btn_up.setVisible(self._page_start > 0)
+        self._btn_down.setVisible(
+            self._page_start + self._visible_count < total)
 
-        if overflow != self._overflow:
-            self._overflow = overflow
-            self._btn_up.setVisible(overflow)
-            self._btn_down.setVisible(overflow)
-
-        if not overflow:
+    def _go_page(self, direction: int) -> None:
+        total = len(self._tabs)
+        max_start = max(0, total - self._visible_count)
+        nuevo = self._page_start + direction * self._visible_count
+        nuevo = max(0, min(nuevo, max_start))
+        if nuevo == self._page_start:
             return
+        self._page_start = nuevo
+        self._render_page()
 
-        bar = self._scroll_area.verticalScrollBar()
-        self._btn_up.setEnabled(bar.value() > bar.minimum())
-        self._btn_down.setEnabled(bar.value() < bar.maximum())
+    def _ensure_visible(self, key: str) -> None:
+        index = self._order.get(key)
+        if index is None:
+            return
+        if index < self._page_start:
+            self._page_start = index
+        elif index >= self._page_start + self._visible_count:
+            self._page_start = index - self._visible_count + 1
+        total = len(self._tabs)
+        self._page_start = max(
+            0, min(self._page_start, max(0, total - self._visible_count)))
+        self._render_page()
 
-    def _scroll(self, delta: int) -> None:
-        bar = self._scroll_area.verticalScrollBar()
-        bar.setValue(bar.value() + delta)
-
+    # ------------------------------------------------------------------
+    # Seleccion
+    # ------------------------------------------------------------------
     def _on_toggled(self, checked: bool, key: str) -> None:
         if not checked:
             return
         self._current = key
         self._update_icons()
+        self._ensure_visible(key)
         self.view_selected.emit(key)
-        btn = self._buttons[key]
-        QTimer.singleShot(
-            0, lambda b=btn: self._scroll_area.ensureWidgetVisible(b, 0, 8))
 
     def _update_icons(self) -> None:
         for key, btn in self._buttons.items():
-            btn.setIcon(nav_icon(key, key == self._current))
+            index = self._order[key]
+            icon_name = self._tabs[index].icon
+            btn.setIcon(nav_icon(icon_name, key == self._current))
 
     def select(self, key: str) -> None:
         """Selecciona una pestana y emite ``view_selected`` una sola vez."""
@@ -151,9 +214,22 @@ class NavigationSidebar(QWidget):
             btn.setChecked(True)
         else:
             self._current = key
+            self._ensure_visible(key)
             self._update_icons()
             self.view_selected.emit(key)
 
+    def set_current(self, key: str) -> None:
+        """Marca una pestana como activa sin emitir ``view_selected``."""
+        if key not in self._buttons:
+            return
+        self._current = key
+        btn = self._buttons[key]
+        btn.blockSignals(True)
+        btn.setChecked(True)
+        btn.blockSignals(False)
+        self._ensure_visible(key)
+        self._update_icons()
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        QTimer.singleShot(0, self._update_arrows)
+        self._render_page()

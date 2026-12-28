@@ -29,7 +29,7 @@ from hmi.logic.alarms import AlarmController
 from hmi.logic.commands import CommandRouter
 from hmi.logic.machine import MachineModel
 from hmi.logic.machine_mode import MachineModeController
-from hmi.logic.view_models import MachineMode
+from hmi.logic.view_models import MachineMode, StepsState
 from hmi.ui.alarm_bar import AlarmBar
 from hmi.ui.controls_panel import ControlsPanel
 from hmi.ui.navigation import NavigationSidebar
@@ -60,13 +60,17 @@ class MainWindow(QMainWindow):
         self._tabs = tabs_for_machine(self._machine)
         self._tabs_by_key = {tab.key: tab for tab in self._tabs}
         self._current_view = self._tabs[0].key if self._tabs else ""
+        # Contexto de operacion que define que hace la maquina por debajo.
+        self._context_view = "work"
+        self._context_pending: str | None = None
+        self._context_token = 0
+        self._context_prev_view = ""
+        self._context_prev_context = "work"
         self._is_manual = False
         self._manual_authorized = False
-        self._manual_pending = False
-        self._manual_pending_token = 0
-        self._last_valves_on = 0
         self._connected = False
         self._mode = MachineMode(is_manual=False, in_reset=True)
+        self._last_steps = StepsState()
         auth_inicial = auth_from_config(self._load_app_config())
         self._manual_default_pin = auth_inicial.using_default_pin
         self._limiter = LoginLimiter(
@@ -78,12 +82,7 @@ class MainWindow(QMainWindow):
         self._connect_signals()
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.set_default_pin(self._manual_default_pin)
-        if self._dashboard_view is not None:
-            self._dashboard_view.set_default_pin_warning(
-                self._manual_default_pin)
-        self._update_outputs_mode()
-        self._refresh_controls()
-        self._update_mode_badge()
+        self._update_views_state()
 
     # ------------------------------------------------------------------
     # Construccion de UI
@@ -117,8 +116,6 @@ class MainWindow(QMainWindow):
         for tab in self._tabs:
             self._stacked.addWidget(self._views[tab.key])
 
-        # Con escalado 150% (1280x720 logicos) el contenido puede no caber:
-        # un scroll evita que las vistas se amontonen o se recorten.
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -130,9 +127,10 @@ class MainWindow(QMainWindow):
         self._controls = ControlsPanel()
         main_layout.addWidget(self._controls)
 
-        self._sensors_view = self._views.get("sensors")
+        self._work_view = self._views.get("work")
+        self._debug_view = self._views.get("debug")
         self._outputs_debug_view = self._views.get("outputs")
-        self._dashboard_view = self._views.get("dashboard")
+        self._sensors_view = self._views.get("sensors")
         self._servo_view = self._views.get("servo")
         self._diagnostics_view = self._views.get("diagnostics")
         self._settings_view = self._views.get("settings")
@@ -150,10 +148,6 @@ class MainWindow(QMainWindow):
         self._page_title.setProperty("role", "title")
         layout.addWidget(self._page_title)
         layout.addStretch()
-
-        self._mode_label = QLabel("MODO AUTOMÁTICO")
-        self._mode_label.setProperty("role", "accent")
-        layout.addWidget(self._mode_label)
 
         self._conn_led = SimpleLED(10)
         layout.addWidget(self._conn_led)
@@ -184,28 +178,22 @@ class MainWindow(QMainWindow):
         self._alarm_ctrl.alarms_changed.connect(self._alarm_bar.update_alarms)
         self._alarm_bar.alarms_cleared.connect(self._on_alarms_cleared)
 
-        self._controls.start_requested.connect(self._commands.start)
-        self._controls.stop_requested.connect(self._commands.cycle_stop)
-        self._controls.reset_requested.connect(self._commands.reset)
+        self._controls.stop_requested.connect(self._on_stop)
+        self._controls.reset_requested.connect(self._on_reset)
 
-        if self._dashboard_view is not None:
-            self._dashboard_view.step_next.connect(self._commands.step)
-            self._dashboard_view.step_jump.connect(self._commands.step_jump)
-            self._dashboard_view.reset_sequence.connect(self._commands.reset)
-            self._dashboard_view.debug_mode_changed.connect(
-                self._commands.set_step)
-            self._dashboard_view.view_requested.connect(
-                self._on_dashboard_view_requested)
+        if self._work_view is not None:
+            self._work_view.continuous_requested.connect(self._on_work_continuous)
+            self._work_view.single_requested.connect(self._on_work_single)
+
+        if self._debug_view is not None:
+            self._debug_view.step_next.connect(self._commands.step)
+            self._debug_view.step_jump.connect(self._commands.step_jump)
 
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.output_command.connect(
                 self._commands.set_output)
             self._outputs_debug_view.clear_outputs_requested.connect(
                 self._commands.clear_outputs)
-            self._outputs_debug_view.manual_requested.connect(
-                self._on_manual_requested)
-            self._outputs_debug_view.automatic_requested.connect(
-                self._on_automatic_requested)
 
         if self._servo_view is not None:
             self._connect_servo()
@@ -229,10 +217,170 @@ class MainWindow(QMainWindow):
         view.disabled_changed.connect(self._commands.set_servo_disabled)
 
     # ------------------------------------------------------------------
-    # Slots
+    # Navegacion y contexto de operacion
     # ------------------------------------------------------------------
+    def _show_reset_needed(self) -> None:
+        QMessageBox.information(
+            self, "Hace falta RESET",
+            "Para cambiar a esa vista la máquina debe estar en RESET.\n"
+            "Pulsa RESET y vuelve a intentarlo.")
+
+    def _can_enter_view(self, key: str) -> bool:
+        if key in ("debug", "outputs", "servo"):
+            if not self._mode.in_reset:
+                self._show_reset_needed()
+                return False
+        elif key == "work":
+            if (self._context_view in ("debug", "outputs", "servo")
+                    and not self._mode.in_reset):
+                self._show_reset_needed()
+                return False
+        return True
+
     @Slot(str)
     def _on_view_selected(self, key: str) -> None:
+        if key not in self._views or key == self._current_view:
+            return
+        if not self._connected:
+            # Sin PLC se permite visitar todas las vistas en modo consulta.
+            self._show_view(key)
+            self._update_views_state()
+            return
+        if not self._can_enter_view(key):
+            self._nav.set_current(self._current_view)
+            return
+        if key in ("work", "debug", "outputs"):
+            self._enter_operating_view(key)
+        elif key == "servo":
+            self._enter_servo_view()
+        else:
+            self._enter_observing_view(key)
+
+    def _enter_observing_view(self, key: str) -> None:
+        if self._context_view == "outputs":
+            self._leave_manual_context()
+        self._show_view(key)
+
+    def _enter_servo_view(self) -> None:
+        if self._context_view == "outputs":
+            self._leave_manual_context()
+        elif self._context_view == "debug":
+            self._context_pending_token()
+            self._commands.clear_outputs()
+            self._commands.set_continuous(False)
+            self._commands.set_step(False)
+            self._mode_ctrl.request_mode("AUTOMATIC")
+        self._context_view = "servo"
+        self._show_view("servo")
+        self._update_views_state()
+
+    def _enter_operating_view(self, key: str) -> None:
+        if key == self._context_view and self._context_pending is None:
+            self._show_view(key)
+            self._update_views_state()
+            return
+        if key == "outputs":
+            self._begin_manual_entry()
+        elif key == "debug":
+            self._begin_context_change("debug")
+        else:
+            self._begin_context_change("work")
+
+    def _begin_manual_entry(self) -> None:
+        if not self._connected:
+            QMessageBox.warning(
+                self, "Sin conexión con el PLC",
+                "No se puede activar el control manual porque no hay conexión "
+                "con el PLC. Revisa el cable o Configuración.")
+            self._nav.set_current(self._current_view)
+            return
+        if not self._confirm_manual_reset():
+            self._nav.set_current(self._current_view)
+            return
+        if not self._authorize_manual():
+            self._nav.set_current(self._current_view)
+            return
+        self._manual_authorized = True
+        self._start_context_change("outputs")
+        self._commands.reset()
+        self._commands.set_continuous(False)
+        self._commands.set_step(False)
+        self._mode_ctrl.request_mode("MANUAL")
+        self._show_view("outputs")
+        self._update_views_state()
+
+    def _begin_context_change(self, target: str) -> None:
+        if not self._connected:
+            QMessageBox.warning(
+                self, "Sin conexión con el PLC",
+                "No hay conexión con el PLC. Revisa el cable o Configuración.")
+            self._nav.set_current(self._current_view)
+            return
+        self._start_context_change(target)
+        if target == "debug":
+            self._commands.clear_outputs()
+            self._commands.set_continuous(False)
+            self._mode_ctrl.request_mode("AUTOMATIC")
+            self._commands.set_step(True)
+        else:
+            self._commands.clear_outputs()
+            self._commands.set_continuous(False)
+            self._commands.set_step(False)
+            self._mode_ctrl.request_mode("AUTOMATIC")
+        self._show_view(target)
+        self._update_views_state()
+
+    def _start_context_change(self, target: str) -> None:
+        self._context_prev_view = self._current_view
+        self._context_prev_context = self._context_view
+        self._context_pending = target
+        self._context_token += 1
+        self._context_view = target
+        QTimer.singleShot(
+            3500, lambda t=self._context_token: self._on_context_timeout(t))
+
+    def _context_pending_token(self) -> None:
+        self._context_pending = None
+        self._context_token += 1
+
+    def _finish_context_change(self) -> None:
+        self._context_pending = None
+        self._context_token += 1
+        self._update_views_state()
+
+    def _on_context_timeout(self, token: int) -> None:
+        if token != self._context_token or self._context_pending is None:
+            return
+        self._fail_context_change(
+            "El PLC no ha confirmado el cambio de vista. Comprueba que está "
+            "en RUN y conectado, y vuelve a intentarlo.")
+
+    def _fail_context_change(self, mensaje: str) -> None:
+        self._context_pending = None
+        self._context_token += 1
+        self._manual_authorized = False
+        prev_view = self._context_prev_view
+        prev_context = self._context_prev_context
+        if prev_view not in self._tabs_by_key:
+            prev_view = "work"
+        if prev_view in ("outputs",):
+            prev_view = "work"
+        self._context_view = prev_context
+        self._nav.set_current(prev_view)
+        self._show_view(prev_view)
+        self._update_views_state()
+        QMessageBox.warning(self, "Cambio de vista no realizado", mensaje)
+
+    def _leave_manual_context(self) -> None:
+        self._manual_authorized = False
+        self._context_pending_token()
+        self._commands.clear_outputs()
+        self._commands.set_continuous(False)
+        self._commands.set_step(False)
+        self._mode_ctrl.request_mode("AUTOMATIC")
+        self._context_view = "work"
+
+    def _show_view(self, key: str) -> None:
         widget = self._views.get(key)
         if widget is None:
             return
@@ -240,64 +388,26 @@ class MainWindow(QMainWindow):
         self._stacked.setCurrentWidget(widget)
         self._page_title.setText(self._tabs_by_key[key].title)
 
-    @Slot(str)
-    def _on_dashboard_view_requested(self, key: str) -> None:
-        if key in self._tabs_by_key:
-            self._nav.select(key)
-
+    # ------------------------------------------------------------------
+    # Datos y modo efectivo del PLC
+    # ------------------------------------------------------------------
     @Slot(dict)
     def _on_data(self, data: dict) -> None:
         steps = presenters.steps_state(data)
         outputs = presenters.outputs_state(data, self._machine.outputs)
         servo = presenters.servo_test_status(data)
         sensors = presenters.sensors_state(data, self._machine.sensor_items)
-        if self._dashboard_view is not None:
-            self._dashboard_view.render(steps)
+        self._last_steps = steps
+        if self._work_view is not None:
+            self._work_view.render(steps)
+        if self._debug_view is not None:
+            self._debug_view.render(steps)
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.render(outputs)
         if self._servo_view is not None:
             self._servo_view.render(servo)
         if self._sensors_view is not None:
             self._sensors_view.render(sensors)
-        self._update_dashboard_summaries(sensors, outputs, servo)
-
-    def _update_dashboard_summaries(self, sensors, outputs, servo) -> None:
-        if self._dashboard_view is None:
-            return
-        activos = sum(1 for item in sensors if item.on)
-        self._dashboard_view.set_quick_summary(
-            "sensors", f"{activos} de {len(sensors)} activos")
-        self._last_valves_on = sum(
-            1 for item in outputs if item.on or item.actual)
-        self._update_valve_summary()
-        if servo.disabled:
-            servo_txt = "Sin servo"
-        elif servo.fault:
-            servo_txt = "Fallo"
-        else:
-            servo_txt = f"Posición {servo.position}"
-        self._dashboard_view.set_quick_summary("servo", servo_txt)
-
-    def _update_valve_summary(self) -> None:
-        if self._dashboard_view is None:
-            return
-        modo = "manual" if self._is_manual else "automático"
-        self._dashboard_view.set_quick_summary(
-            "outputs", f"{self._last_valves_on} activas · {modo}")
-        self._dashboard_view.set_quick_summary(
-            "diagnostics", "Lecturas técnicas")
-        self._dashboard_view.set_quick_summary(
-            "settings", "IP y perfil")
-
-    def _update_mode_badge(self) -> None:
-        if not self._connected:
-            texto, role = "SIN CONEXIÓN", "danger"
-        elif self._is_manual:
-            texto, role = "MODO MANUAL", "warning"
-        else:
-            texto, role = "MODO AUTOMÁTICO", "accent"
-        self._mode_label.setText(texto)
-        set_property(self._mode_label, "role", role)
 
     @Slot(bool)
     def _on_connection(self, connected: bool) -> None:
@@ -305,135 +415,114 @@ class MainWindow(QMainWindow):
         if not connected:
             self._manual_authorized = False
             self._manual_pending = False
-            self._manual_pending_token += 1
+            self._context_pending = None
+            self._context_token += 1
+            self._context_view = "work"
+        elif (self._current_view in ("outputs", "debug")
+              and self._current_view != self._context_view):
+            # La vista se estaba consultando sin PLC: al reconectar no se
+            # activa nada por sorpresa; se vuelve a Trabajo.
+            self._nav.set_current("work")
+            self._show_view("work")
         if self._settings_view is not None:
             self._settings_view.render(connected)
         self._conn_led.set_on(connected)
         self._conn_label.setText("PLC EN LINEA" if connected else "PLC SIN CONEXION")
         set_property(self._conn_label, "role", "success" if connected else "danger")
-        self._refresh_controls()
-        self._update_outputs_mode()
-        self._update_mode_badge()
+        self._update_views_state()
 
     @Slot(object)
     def _on_machine_mode(self, mode) -> None:
         self._mode = mode
         self._is_manual = mode.is_manual
-        if self._manual_pending and not self._mode_ctrl.in_hold:
-            if mode.is_manual and mode.in_reset:
-                self._manual_pending = False
-                self._manual_pending_token += 1
-            elif not mode.is_manual:
-                # El PLC no acepto el cambio: se vuelve a pedir autorizacion.
-                self._manual_pending = False
-                self._manual_authorized = False
-                self._manual_pending_token += 1
-        if not mode.is_manual:
-            self._manual_authorized = False
-        self._refresh_controls()
-        self._update_outputs_mode()
-        self._update_mode_badge()
-        self._update_valve_summary()
-        if self._dashboard_view is not None:
-            self._dashboard_view.apply_mode(mode)
-
-    def _refresh_controls(self) -> None:
-        self._controls.apply_mode(self._mode, connected=self._connected)
-
-    @Slot()
-    def _on_manual_requested(self) -> None:
-        """Pide entrar/desbloquear el modo manual desde la pestana Valvulas."""
-        if not self._connected:
-            QMessageBox.warning(
-                self, "Sin conexión con el PLC",
-                "No se puede activar el modo manual porque no hay conexión "
-                "con el PLC. Revisa el cable o Configuración.")
-            return
-        if self._is_manual:
-            if self._manual_pending:
+        if self._context_pending is not None and not self._mode_ctrl.in_hold:
+            target = self._context_pending
+            if target == "outputs" and mode.is_manual and mode.in_reset:
+                self._finish_context_change()
+            elif target == "debug" and (mode.step_mode
+                                        and not mode.is_manual and mode.in_reset):
+                self._finish_context_change()
+            elif target == "work" and (not mode.step_mode
+                                       and not mode.is_manual and mode.in_reset):
+                self._finish_context_change()
+            elif ((target == "outputs" and not mode.is_manual)
+                  or (target == "debug" and not mode.step_mode
+                      and not mode.is_manual)
+                  or (target == "work" and (mode.is_manual or mode.step_mode))):
+                self._fail_context_change(
+                    "El PLC no ha aceptado el cambio de vista.")
                 return
-            if not self._manual_authorized:
-                if self._authorize_manual():
-                    self._manual_authorized = True
-                    self._update_outputs_mode()
-                    self._refresh_controls()
+        if (not mode.is_manual and self._context_view == "outputs"
+                and self._context_pending is None):
+            # El PLC salio del manual (p.ej. por E-stop/reset externo):
+            # se vuelve a Trabajo para que la vista coincida con el estado.
+            self._manual_authorized = False
+            self._context_view = "work"
+            if self._current_view == "outputs":
+                self._nav.set_current("work")
+                self._show_view("work")
+        self._update_views_state()
+
+    def _update_views_state(self) -> None:
+        pending = self._context_pending
+        self._controls.set_connected(self._connected)
+        if self._work_view is not None:
+            self._work_view.apply_mode(
+                self._mode, pending=(pending == "work"),
+                connected=self._connected)
+        if self._debug_view is not None:
+            self._debug_view.apply_mode(
+                self._mode, pending=(pending == "debug"),
+                connected=self._connected)
+        if self._outputs_debug_view is not None:
+            self._outputs_debug_view.set_connected(self._connected)
+            self._outputs_debug_view.set_access(
+                self._is_manual, self._manual_authorized,
+                pending=(pending == "outputs"))
+        if self._servo_view is not None:
+            self._servo_view.set_connected(self._connected)
+
+    # ------------------------------------------------------------------
+    # Comandos
+    # ------------------------------------------------------------------
+    @Slot()
+    def _on_stop(self) -> None:
+        if not self._connected:
             return
-        if self._manual_pending:
-            return
-        if not self._confirm_manual_reset():
-            return
-        if not self._authorize_manual():
-            return
-        self._manual_authorized = True
-        self._manual_pending = True
-        self._manual_pending_token += 1
-        token = self._manual_pending_token
-        self._commands.reset()
-        self._mode_ctrl.request_mode("MANUAL")
-        self._update_outputs_mode()
-        self._refresh_controls()
-        QTimer.singleShot(
-            3500, lambda t=token: self._on_manual_timeout(t))
+        self._commands.set_continuous(False)
+        self._commands.cycle_stop()
 
     @Slot()
-    def _on_automatic_requested(self) -> None:
-        """Sale del modo manual y vuelve a automatico."""
-        if not self._is_manual and not self._manual_pending:
+    def _on_reset(self) -> None:
+        if not self._connected:
             return
-        if self._is_manual and not self._mode.in_reset:
-            QMessageBox.information(
-                self, "Pulsa RESET",
-                "Para volver a AUTOMÁTICO la secuencia debe estar en RESET. "
-                "Pulsa RESET y vuelve a intentarlo.")
-            return
-        self._manual_pending_token += 1
-        self._manual_pending = False
-        self._manual_authorized = False
-        self._commands.clear_outputs()
-        self._mode_ctrl.request_mode("AUTOMATIC")
-        self._update_outputs_mode()
-        self._refresh_controls()
+        self._commands.set_continuous(False)
+        self._commands.reset()
 
-    def _on_manual_timeout(self, token: int) -> None:
-        if token != self._manual_pending_token or not self._manual_pending:
+    @Slot()
+    def _on_work_continuous(self) -> None:
+        if not self._connected or self._context_view != "work":
             return
-        self._manual_pending = False
-        self._manual_authorized = False
-        self._update_outputs_mode()
-        self._refresh_controls()
-        QMessageBox.warning(
-            self, "Modo manual no activado",
-            "El PLC no ha confirmado el modo manual. Comprueba que está en "
-            "RUN y conectado, y vuelve a intentarlo.")
+        self._commands.set_continuous(True)
+        self._commands.start()
 
-    def _confirm_manual_reset(self) -> bool:
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle("Activar modo manual")
-        box.setText("¿Activar el modo manual?")
-        box.setInformativeText(
-            "Se hará un RESET de la secuencia: la máquina dejará de producir "
-            "hasta que vuelvas a AUTOMÁTICO.")
-        btn_si = box.addButton(
-            "ACTIVAR MANUAL", QMessageBox.ButtonRole.AcceptRole)
-        btn_no = box.addButton("CANCELAR", QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(btn_no)
-        box.exec()
-        return box.clickedButton() is btn_si
+    @Slot()
+    def _on_work_single(self) -> None:
+        if not self._connected or self._context_view != "work":
+            return
+        self._commands.set_continuous(False)
+        self._commands.start()
 
     def _authorize_manual(self) -> bool:
         cfg = self._load_app_config()
         auth = auth_from_config(cfg)
         self._manual_default_pin = auth.using_default_pin
-        if self._dashboard_view is not None:
-            self._dashboard_view.set_default_pin_warning(
-                self._manual_default_pin)
         if self._outputs_debug_view is not None:
             self._outputs_debug_view.set_default_pin(self._manual_default_pin)
         if not auth.operator_pin_hash:
             QMessageBox.information(
                 self, "PIN no configurado",
-                "El modo manual está protegido y todavía no hay PIN.\n\n"
+                "El control manual está protegido y todavía no hay PIN.\n\n"
                 "Ejecuta en una terminal del HMI:\n"
                 "    .venv/bin/python -m hmi.api --set-pin")
             return False
@@ -444,7 +533,7 @@ class MainWindow(QMainWindow):
                 f"Demasiados intentos fallidos. Espera {int(restante) + 1} s.")
             return False
         pin, ok = QInputDialog.getText(
-            self, "Modo manual",
+            self, "Control manual",
             "Introduce el PIN de operario:", QLineEdit.EchoMode.Password)
         if not ok or not pin:
             return False
@@ -454,19 +543,28 @@ class MainWindow(QMainWindow):
         self._limiter.fail("panel")
         QMessageBox.warning(
             self, "PIN incorrecto",
-            "El PIN no es correcto. No se ha activado el modo manual.")
+            "El PIN no es correcto. No se ha activado el control manual.")
         return False
+
+    def _confirm_manual_reset(self) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Control manual de válvulas")
+        box.setText("¿Entrar en Válvulas?")
+        box.setInformativeText(
+            "Se hará un RESET de la secuencia y la máquina dejará de producir. "
+            "Al salir de esta vista se apagarán las válvulas.")
+        btn_si = box.addButton(
+            "ENTRAR EN VÁLVULAS", QMessageBox.ButtonRole.AcceptRole)
+        btn_no = box.addButton("CANCELAR", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_no)
+        box.exec()
+        return box.clickedButton() is btn_si
 
     @Slot()
     def _on_alarms_cleared(self) -> None:
         self._commands.ack_alarms()
         self._alarm_ctrl.dismiss()
-
-    def _update_outputs_mode(self) -> None:
-        if self._outputs_debug_view is not None:
-            self._outputs_debug_view.set_access(
-                self._is_manual, self._manual_authorized,
-                pending=self._manual_pending)
 
     # ------------------------------------------------------------------
     # Configuracion de conexion/perfil

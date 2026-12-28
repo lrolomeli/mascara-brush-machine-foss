@@ -148,40 +148,21 @@ def test_regla_antichoque_deshabilita_y_bloquea():
     assert eventos == [("CMD_Y8", True)]
 
 
-def test_entrada_y_salida_del_modo_manual():
+def test_aviso_pendiente_y_pin_por_defecto():
     global _APP
     if QApplication.instance() is None:
         _APP = QApplication([])
     vista = OutputsDebugView(
         [("CMD_Y9", "V5")], confirm=lambda _tag, _label: True)
-    manual: list[bool] = []
-    automatico: list[bool] = []
-    vista.manual_requested.connect(lambda: manual.append(True))
-    vista.automatic_requested.connect(lambda: automatico.append(True))
 
-    # En automatico no se ven las valvulas, solo la tarjeta de entrada.
-    assert vista._out_frame.isVisible() is False or vista._out_frame.isHidden()
-    assert vista._entry_frame.isHidden() is False
-    assert "RESET" in vista._entry_warning.text()
-    vista._btn_enter.click()
-    assert manual == [True]
+    vista.set_access(False, False, pending=True)
+    assert vista._puede_forzar() is False
+    assert vista._notice_label.isHidden() is False
+    assert "Activando" in vista._notice_label.text()
 
-    # Pidiendo modo manual no se habilitan las valvulas aun.
-    vista.set_access(False, True, pending=True)
-    assert vista._out_frame.isHidden() is True
-    assert vista._btn_enter.isEnabled() is False
-    assert "ACTIVANDO" in vista._btn_enter.text()
-
-    # PLC confirma y hay PIN: se muestran valvulas y boton para volver.
     vista.set_access(True, True, pending=False)
-    assert vista._out_frame.isHidden() is False
-    assert vista._active_frame.isHidden() is False
     assert vista._puede_forzar() is True
-    vista._btn_leave.click()
-    assert automatico == [True]
+    assert vista._notice_label.isHidden() is True
 
-    # Manual activo desde otro cliente pero sin PIN local: bloqueado.
-    vista.set_access(True, False)
-    assert vista._out_frame.isHidden() is True
-    assert vista._btn_enter.isEnabled() is True
-    assert "DESBLOQUEAR" in vista._btn_enter.text()
+    vista.set_default_pin(True)
+    assert "0000" in vista._hint_label.text()

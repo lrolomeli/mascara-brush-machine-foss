@@ -274,9 +274,11 @@ class MachineService:
         self._router.start()
 
     def _stop(self, _params: dict) -> None:
+        self._router.set_continuous(False)
         self._router.cycle_stop()
 
     def _reset(self, _params: dict) -> None:
+        self._router.set_continuous(False)
         self._router.reset()
 
     def _step(self, _params: dict) -> None:

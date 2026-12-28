@@ -72,6 +72,17 @@ class SubroutineDef:
         return tuple(step.value for step in self.steps)
 
 
+@dataclass(frozen=True)
+class MiniRoutineDef:
+    """Mini-rutina funcional: unidad que se ejecuta completa en depuracion."""
+
+    id: str
+    sub_id: int
+    label: str
+    entry: int
+    steps: tuple[int, ...]
+
+
 @dataclass
 class MachineModel:
     id: str
@@ -83,6 +94,7 @@ class MachineModel:
     outputs: list[OutputDef] = field(default_factory=list)
     alarms: list[AlarmDef] = field(default_factory=list)
     subroutines: list[SubroutineDef] = field(default_factory=list)
+    mini_routines: list[MiniRoutineDef] = field(default_factory=list)
     diagnostics_presets: dict[str, str] = field(default_factory=dict)
     interlocks: dict[str, InterlockRule] = field(default_factory=dict)
 
@@ -99,7 +111,11 @@ class MachineModel:
         sensors = cls._parse_sensors(path, raw.get("sensors", []))
         outputs = cls._parse_outputs(path, raw.get("outputs", []))
         alarms = cls._parse_alarms(path, raw.get("alarms", []))
-        subroutines = cls._parse_steps(path, raw.get("steps", {}) or {})
+        raw_steps = raw.get("steps", {}) or {}
+        subroutines = cls._parse_steps(path, raw_steps)
+        mini_routines = cls._parse_mini_routines(
+            path, raw_steps.get("mini_routines", []) if isinstance(raw_steps, dict) else [],
+            subroutines)
         interlocks = cls._parse_interlocks(
             path, raw.get("interlocks", []), outputs)
         diagnostics = raw.get("diagnostics", {}) or {}
@@ -117,6 +133,7 @@ class MachineModel:
             outputs=outputs,
             alarms=alarms,
             subroutines=subroutines,
+            mini_routines=mini_routines,
             diagnostics_presets={str(k): str(v) for k, v in presets.items()},
             interlocks=interlocks,
         )
@@ -211,6 +228,58 @@ class MachineModel:
                 command=command,
                 requires_on=campos["requires_on"],
                 requires_off=campos["requires_off"])
+        return result
+
+    @staticmethod
+    def _parse_mini_routines(path: Path, raw: list,
+                             subroutines: list[SubroutineDef]) -> list[MiniRoutineDef]:
+        """Lee las mini-rutinas de depuracion (``steps.mini_routines``)."""
+        if not raw:
+            return []
+        if not isinstance(raw, list):
+            raise MachineError(f"{path.name}: mini_routines debe ser una lista")
+        subs = {sub.id: sub for sub in subroutines}
+        usados: dict[int, str] = {}
+        ids: set[str] = set()
+        result: list[MiniRoutineDef] = []
+        for item in raw:
+            if not isinstance(item, dict):
+                raise MachineError(f"{path.name}: mini-rutina invalida: {item!r}")
+            mr_id = str(item.get("id", "")).strip()
+            if not mr_id:
+                raise MachineError(f"{path.name}: mini-rutina sin id")
+            if mr_id in ids:
+                raise MachineError(f"{path.name}: mini-rutina duplicada: {mr_id}")
+            ids.add(mr_id)
+            try:
+                sub_id = int(item.get("sub", 1))
+                entry = int(item["entry"])
+                pasos = tuple(int(v) for v in (item.get("steps") or []))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise MachineError(
+                    f"{path.name}: mini-rutina {mr_id} con valores no numericos") from exc
+            sub = subs.get(sub_id)
+            if sub is None:
+                raise MachineError(
+                    f"{path.name}: mini-rutina {mr_id} apunta a sub {sub_id} inexistente")
+            if not pasos:
+                raise MachineError(
+                    f"{path.name}: mini-rutina {mr_id} sin pasos")
+            if entry not in pasos:
+                raise MachineError(
+                    f"{path.name}: entrada {entry} de {mr_id} no esta en sus pasos")
+            for paso in pasos:
+                if paso not in sub.values:
+                    raise MachineError(
+                        f"{path.name}: {mr_id} usa paso {paso} inexistente en sub {sub_id}")
+                if paso in usados:
+                    raise MachineError(
+                        f"{path.name}: paso {paso} repetido en {usados[paso]} y {mr_id}")
+                usados[paso] = mr_id
+            result.append(MiniRoutineDef(
+                id=mr_id, sub_id=sub_id,
+                label=str(item.get("label", mr_id)),
+                entry=entry, steps=pasos))
         return result
 
     @staticmethod
@@ -326,6 +395,16 @@ class MachineModel:
         for sub in self.subroutines:
             if sub.id == sub_id:
                 return sub
+        return None
+
+    def mini_routines_for(self, sub_id: int) -> list[MiniRoutineDef]:
+        return [mr for mr in self.mini_routines if mr.sub_id == sub_id]
+
+    def mini_routine_for_step(self, sub_id: int,
+                              step: int) -> MiniRoutineDef | None:
+        for mr in self.mini_routines:
+            if mr.sub_id == sub_id and step in mr.steps:
+                return mr
         return None
 
     def is_valid_target(self, sub_id: int, step: int) -> bool:

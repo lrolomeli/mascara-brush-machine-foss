@@ -1,82 +1,17 @@
-"""Selectores y toggles de la HMI."""
+"""Toggles de valvula de la HMI."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from hmi.ui.widgets.leds import SimpleLED
-
-
-class ModeToggle(QWidget):
-    """Selector vertical entre MANUAL y AUTOMATIC."""
-
-    mode_changed = Signal(str)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setProperty("role", "container")
-        self._current_mode = "AUTOMATIC"
-        self._build_ui()
-
-    def _build_ui(self) -> None:
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-
-        frame = QFrame()
-        frame.setProperty("role", "segmented")
-        outer.addWidget(frame)
-
-        layout = QVBoxLayout(frame)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
-
-        self._btn_manual = QPushButton("MANUAL")
-        self._btn_auto = QPushButton("AUTOMÁTICO")
-
-        group = QButtonGroup(self)
-        group.setExclusive(True)
-        for button, mode in ((self._btn_manual, "MANUAL"),
-                             (self._btn_auto, "AUTOMATIC")):
-            button.setProperty("variant", "segment")
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setSizePolicy(QSizePolicy.Policy.Expanding,
-                                 QSizePolicy.Policy.Preferred)
-            button.clicked.connect(lambda _checked=False, m=mode: self._on_clicked(m))
-            group.addButton(button)
-            layout.addWidget(button)
-
-        self._btn_auto.setChecked(True)
-
-    def _on_clicked(self, mode: str) -> None:
-        if mode == self._current_mode:
-            return
-        self._current_mode = mode
-        self.mode_changed.emit(mode)
-
-    def set_mode(self, mode: str) -> None:
-        if mode == self._current_mode:
-            return
-        self._current_mode = mode
-        self._btn_manual.blockSignals(True)
-        self._btn_auto.blockSignals(True)
-        self._btn_manual.setChecked(mode == "MANUAL")
-        self._btn_auto.setChecked(mode == "AUTOMATIC")
-        self._btn_manual.blockSignals(False)
-        self._btn_auto.blockSignals(False)
-
-    def current_mode(self) -> str:
-        return self._current_mode
 
 
 class ValveToggle(QWidget):

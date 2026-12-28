@@ -41,3 +41,5 @@ algo se duplica, se elimina o se enlaza desde aqui.
 - [`adr/`](adr/) — decisiones de arquitectura.
 - [`../plc/legacy/`](../plc/legacy/) — programas antiguos conservados solo como
   referencia historica. **No usar en produccion.**
+
+- [`plc/minirrutinas.md`](plc/minirrutinas.md) — Mini-rutinas de depuración y ciclo continuo.

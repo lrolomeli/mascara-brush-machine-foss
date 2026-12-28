@@ -43,6 +43,7 @@ class MachineModeController(QObject):
         self._connected = connected
         if connected:
             # Sincroniza el modo inicial con el PLC al conectar.
+            self._commands.set_continuous(False)
             self._commands.set_step(False)
             self._commands.set_mode(self._manual)
 

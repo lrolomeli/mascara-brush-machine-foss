@@ -58,6 +58,7 @@ class ServoTestView(QWidget):
         super().__init__(parent)
         self._position = 0
         self._disabled = False
+        self._connected = True
         self._disabled_hold_until = 0.0
         self._last_status = ServoTestStatus()
         self._build_ui()
@@ -286,8 +287,18 @@ class ServoTestView(QWidget):
         self._apply_disabled(checked)
         self.disabled_changed.emit(checked)
 
+    def set_connected(self, connected: bool) -> None:
+        self._connected = bool(connected)
+        self._apply_disabled(self._disabled)
+
     def _apply_disabled(self, disabled: bool) -> None:
         self._disabled_banner.setVisible(disabled)
+        if not self._connected:
+            for widget in self._servo_controls:
+                widget.setEnabled(False)
+            self._btn_move.setEnabled(False)
+            self._chk_disabled.setEnabled(False)
+            return
         for widget in self._servo_controls:
             widget.setEnabled(not disabled)
         if disabled:
@@ -356,7 +367,9 @@ class ServoTestView(QWidget):
             self._status_label.setText(
                 f"ESTADO: {names.get(status.status, '?')}")
         self._apply_disabled(disabled)
-        if disabled:
+        if not self._connected:
+            self._chk_disabled.setEnabled(False)
+        elif disabled:
             self._chk_disabled.setEnabled(True)
         else:
             activo = status.enable or status.status in (2, 3, 4)

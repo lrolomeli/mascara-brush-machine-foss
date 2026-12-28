@@ -8,12 +8,13 @@ from dataclasses import dataclass
 from PySide6.QtWidgets import QWidget
 
 from hmi.logic.machine import MachineModel
-from hmi.ui.views.dashboard_view import DashboardView
+from hmi.ui.views.debug_view import DebugView
 from hmi.ui.views.diagnostics_view import DiagnosticsView
 from hmi.ui.views.outputs_debug_view import OutputsDebugView
 from hmi.ui.views.sensors_view import SensorsView
 from hmi.ui.views.servo_test_view import ServoTestView
 from hmi.ui.views.settings_view import SettingsView
+from hmi.ui.views.work_view import WorkView
 
 
 @dataclass(frozen=True)
@@ -44,8 +45,12 @@ def _outputs(ctx: ViewContext) -> QWidget:
     return OutputsDebugView(ctx.machine.output_items, model=ctx.machine)
 
 
-def _dashboard(ctx: ViewContext) -> QWidget:
-    return DashboardView(ctx.machine.subroutines)
+def _work(ctx: ViewContext) -> QWidget:
+    return WorkView(ctx.machine.subroutines)
+
+
+def _debug(ctx: ViewContext) -> QWidget:
+    return DebugView(ctx.machine.mini_routines, ctx.machine.subroutines)
 
 
 def _servo(ctx: ViewContext) -> QWidget:
@@ -62,11 +67,11 @@ def _settings(ctx: ViewContext) -> QWidget:
 
 
 TAB_SPECS: list[TabSpec] = [
-    TabSpec("dashboard", "Tablero Principal", "Tablero", "dashboard", _dashboard,
-            ("steps",)),
-    TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
+    TabSpec("work", "Trabajo", "Trabajo", "work", _work, ("steps",)),
+    TabSpec("debug", "Depuración", "Depur.", "debug", _debug, ("steps",)),
     TabSpec("outputs", "Válvulas", "Válvulas", "outputs", _outputs,
             ("manual_outputs",)),
+    TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
     TabSpec("servo", "Servo", "Servo", "servo", _servo, ("servo",)),
     TabSpec("diagnostics", "Diagnóstico", "Diag", "diagnostics", _diagnostics,
             ("diagnostics",)),

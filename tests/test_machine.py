@@ -34,7 +34,7 @@ def test_detecta_tipo_incorrecto():
 
 def test_registro_filtra_por_capacidades():
     keys = [tab.key for tab in tabs_for_machine(MACHINE)]
-    assert keys == ["dashboard", "sensors", "outputs", "servo",
+    assert keys == ["work", "debug", "outputs", "sensors", "servo",
                     "diagnostics", "settings"]
 
     sin_servo = replace(MACHINE, capabilities=["steps", "manual_outputs",
@@ -54,6 +54,13 @@ def test_catalogo_de_pasos():
     assert MACHINE.subroutine(1).pending is False
     assert MACHINE.subroutine(2).pending is True
     assert MACHINE.subroutine(3).pending is True
+    assert [mr.id for mr in MACHINE.mini_routines] == [
+        "MR1", "MR2", "MR3", "MR4"]
+    assert MACHINE.mini_routines[0].entry == 100
+    assert MACHINE.mini_routines[0].steps == (100, 110, 120)
+    assert MACHINE.mini_routine_for_step(1, 120).id == "MR1"
+    assert [mr.entry for mr in MACHINE.mini_routines_for(1)] == [
+        100, 130, 140, 150]
 
 
 def test_detecta_registro_de_subrutina_inexistente():

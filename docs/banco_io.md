@@ -211,8 +211,13 @@ define `Salidas`; se anota si hay bobina de retorno).
 | 330 | **Libera Sub1/Sub2** | — | ___ | ___ | ___ | — | — | — | `SUB3_RELEASE_STEP` |
 | 390 | Fin Sub3 | — | ___ | ___ | `DONE3` | — | — | — | ___ |
 
-> En **PASO A PASO** los sensores se ignoran: cada pulsación avanza un paso.
-> En **AUTOMÁTICO** mandan los sensores (B3, B5, B4, B1 y B2).
+> **Depuración (mini-rutinas)**: ver `docs/plc/minirrutinas.md`. En la vista
+> Depuración cada pulsación ejecuta una mini-rutina completa con sus sensores
+> internos: MR1 = 100+110+120 (Doblado del alambre); MR2 = 130 (Regresa la
+> cuchilla); MR3 = 140 (Se empuja el alambre hacia la lengüeta); MR4 = 150
+> (La lengüeta empuja el alambre hacia la zona de armado). MR2+MR3+MR4 forman
+> el transporte del alambre hacia la cerda. En automático mandan los sensores
+> B3, B5, B4, B1 y B2; con ciclo continuo B2 en 150 salta directo a 110.
 
 > El paso de liberación es el punto donde Sub3 ya no necesita el recurso
 > compartido. A partir de ahí, Sub1 y Sub2 pueden empezar la unidad siguiente.

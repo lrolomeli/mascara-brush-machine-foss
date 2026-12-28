@@ -10,11 +10,10 @@ from hmi.ui.widgets.buttons import IndustrialButton
 from hmi.ui.widgets.displays import ServoPositionDisplay
 from hmi.ui.widgets.frames import SectionFrame
 from hmi.ui.widgets.leds import SimpleLED, StatusLED
-from hmi.ui.widgets.toggles import ModeToggle, ValveToggle
+from hmi.ui.widgets.toggles import ValveToggle
 
 __all__ = [
     "IndustrialButton",
-    "ModeToggle",
     "SectionFrame",
     "ServoPositionDisplay",
     "SimpleLED",

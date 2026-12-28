@@ -75,11 +75,11 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `hmi/ui/main_window.py` | Ventana principal delgada (shell + composition root). Crea `CommandRouter` y controladores, construye las vistas desde el registro y hace el wiring de señales. |
 | `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec` (key, titulo, icono, fabrica, capacidades) y `build_views()`. Añadir una pestaña = crear la vista y registrar un `TabSpec`. |
 | `hmi/ui/navigation.py` | Sidebar de navegacion (tiles 72x72, scroll y flechas). |
-| `hmi/ui/controls_panel.py` | Panel derecho de controles: INICIO/PARO/RESET y aviso de siguiente paso (sin selector de modo). |
+| `hmi/ui/controls_panel.py` | Panel derecho de controles: solo PARO y RESET. |
 | `hmi/ui/alarm_bar.py` | Barra de alarmas con timestamps y boton Limpiar. |
 | `hmi/ui/icons.py` | Iconos SVG de linea para la navegacion (`nav_icon`); usa `PySide6.QtSvg`, sin dependencias externas. |
 | `hmi/ui/widgets/` | Paquete de componentes reutilizables: `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico: `from hmi.ui.widgets import ...`. Solo declaran propiedades (`variant`, `role`, `state`); el estilo vive en `hmi/ui/theme/`. |
-| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `dashboard_view`, `sensors_view`, `outputs_debug_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
+| `hmi/ui/views/*.py` | Una clase por pestaña (solo presentacion): `work_view`, `debug_view`, `outputs_debug_view`, `sensors_view`, `servo_test_view`, `diagnostics_view`, `settings_view`. Exponen `render(view_model)` y emiten intenciones. |
 | `config/app_config.json` | Plantilla versionada: `machine` activa, IP/puerto/`unit_id`/`timeout_ms`/`reconnect_ms`, `plc.profile`, polling (`interval_ms` critico / `display_ms` visualizacion), `web` (enabled/bind/port), `control` (lease, limites del servo, arranque remoto), `auth` (sin secretos), `telemetry` (recoleccion SQLite) y `diagnostics_log` (texto). |
 | `config/app_config.local.json` | Override por máquina (gitignored): lo escribe `install.sh` con la IP del PLC y la UI al guardar. Tiene prioridad sobre el base. |
 | `config/machines/ma1.json` | **Modelo de maquina**: perfil PLC por defecto, capacidades, pestañas, sensores, salidas, alarmas y presets de diagnostico. Cambiar estos elementos no requiere tocar Python. |
@@ -105,6 +105,7 @@ supervisión desde móvil/tablet, con mando único por PIN.
 | `config/plc_profiles/test_kinco.json` | Perfil minimo **solo para pruebas fisicas** (no produccion). |
 | `docs/pruebas_plc_fisico.md` | Guia paso a paso de pruebas con el K615S-16DT. |
 | `docs/banco_io.md` | **Banco de pruebas**: inventario de sensores/valvulas, reglas antichoque, tablas de pasos, cruce de subrutinas y bitacora. |
+| `docs/plc/minirrutinas.md` | **Mini-rutinas y ciclo continuo**: agrupacion de fases, sensores, armado en depuracion y plantilla para anadir nuevas. |
 | `docs/kinco/memoria-retencion-y-backup.md` | Retencion (RAM/bateria) y backup permanente E²PROM. |
 | `docs/modbus_generic_map.md` | **Mapa completo** de nombres simbólicos ↔ direcciones Modbus + secuencia. |
 | `docs/maquina_referencia.md` | Referencia de diseño/depuración: I/O real, tablas de pasos, forzado manual. |
@@ -159,31 +160,27 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 ┌─────────────────────┐
 │     CONTROLES        │
 │  ─────────────────── │
-│  ─────────────────── │
-│       INICIO         │  ← 96px altura, azul con icono (solo automatico)
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
-│  ─────────────────── │
-│  (siguiente paso)    │  ← resalta el boton que toca
 └─────────────────────┘
 ```
 
-El modo actual se muestra como indicador en la cabecera (`MODO AUTOMATICO` /
-`MODO MANUAL`). No hay selector de modo en el panel derecho: la maquina arranca
-en AUTOMATICO y el modo manual se entra y se sale desde la pestana **Valvulas**.
+No hay modos visibles ni selector: la vista activa define el comportamiento por
+debajo. La cabecera solo muestra titulo, LED y estado del PLC.
 
 ```
-Cabecera: [Titulo]                    [MODO AUTOMATICO] [LED] [PLC EN LINEA]
+Cabecera: [Titulo]                                  [LED] [PLC EN LINEA]
 ```
 
 ### Pestañas de Navegación
 
 | Pestaña | View | Descripción |
 |---------|------|-------------|
-| Tablero Principal | `dashboard_view` | Pantalla inicial: estado, paso actual/siguiente, aviso, paso a paso y accesos rapidos con resumen a Sensores, Valvulas, Servo, Diagnostico y Configuracion |
-| Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
+| Trabajo | `work_view` | Pantalla inicial: `CICLO CONTINUO` (repite sin pausa) o `UN SOLO CICLO`; estado breve y paso actual |
+| Depuración | `debug_view` | Paso a paso por mini-rutinas completas: `PASO ADELANTE`, `PASO ATRÁS`, `IR AL PASO`; entra solo en RESET |
+| Válvulas | `outputs_debug_view` | Unico acceso al control manual: confirmacion de RESET + PIN, forzado con confirmacion, LED real, APAGAR TODO y reglas antichoque; al salir apaga forzados |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
-| Válvulas | `outputs_debug_view` | Unico acceso al modo manual: confirmacion de RESET + PIN, vuelta a automatico, forzado con confirmacion, LED real, APAGAR TODO y reglas antichoque |
+| Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Diagnostico | `diagnostics_view` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling |
 | Configuracion | `settings_view` | Perfil PLC, IP/puerto, guardar y reconectar |
 
@@ -277,17 +274,26 @@ Los comandos del HMI van en **`%V` (holding)**, no en coils: en el K615S el
 > RESET_FAULT, ACK) los limpia el PLC después de aceptarlos. El HMI solo
 > escribe `1`.
 
-### Modo manual y panel de controles
+### Vistas y contexto de operacion
 
-- El panel derecho **no tiene selector de modo**: solo INICIO, PARO, RESET y aviso.
-- El HMI arranca en **AUTOMATICO** y muestra el modo efectivo en la cabecera.
-- El modo manual se activa desde **Valvulas**: confirmacion (hace RESET) -> PIN de
-  operario (por defecto `0000`, cambiable con `--set-pin`) -> espera de
-  confirmacion del PLC antes de habilitar valvulas.
-- Se sale con **VOLVER A AUTOMATICO** en Valvulas; se limpian los forzados.
-- En manual se oculta INICIO; PARO y RESET siguen disponibles.
-- El panel derecho no tiene checkboxes de CONTINUO/DEBUG/PASO A PASO; el paso a
-  paso se activa desde el **Tablero Principal** (solo en AUTOMATICO + RESET).
+- El panel derecho solo tiene **PARO** y **RESET**; no hay modos visibles.
+- La vista activa define el comportamiento por debajo:
+  - **Trabajo** (`work`): automatico normal; botones `CICLO CONTINUO` y
+    `UN SOLO CICLO`.
+  - **Depuración** (`debug`): automatico + paso a paso; ejecuta mini-rutinas
+    completas (ver `docs/plc/minirrutinas.md`).
+  - **Válvulas** (`outputs`): control manual con PIN.
+- Entrar en **Depuración**, **Válvulas** o **Servo** exige RESET; si no, se
+  muestra aviso y no se cambia de vista. Las vistas de observacion
+  (`Sensores`, `Diagnostico`, `Configuracion`) se abren siempre y no alteran el
+  ciclo. Salir de **Valvulas** apaga forzados y vuelve a automatico.
+- Sin PLC conectado se permite navegar por todas las vistas en modo consulta
+  (sin PIN/RESET), con todos los controles de maquina deshabilitados y sin
+  encolar escrituras; Configuracion sigue activa para reconectar.
+- Cambiar entre **Trabajo**, **Depuracion** y **Valvulas** exige RESET.
+- En Depuracion, `PASO ADELANTE` arma una mini-rutina y espera sus sensores
+  internos (B3/B5 en MR1; B4/B1/B2 en MR2/MR3/MR4). `PASO ATRÁS` e `IR AL PASO`
+  trabajan sobre el catalogo `steps.mini_routines` de `ma1.json`.
 
 ---
 
@@ -467,9 +473,10 @@ curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o evento
   `config/machines/ma1.json`, no en `hmi/logic/tags.py`.
 - En el K615S **`%M` no se expone por Modbus TCP**: los comandos del HMI van
   en `%V` (holding). No los pongas en coils.
-- El HMI arranca en AUTOMÁTICO. El modo manual solo se activa desde
-  **Válvulas**, con confirmación de RESET y PIN de operario (por defecto
-  `0000`; se cambia con `python -m hmi.api --set-pin`).
+- Sin modos visibles: la vista activa define el comportamiento. Para entrar en
+  **Depuración**, **Válvulas** o **Servo** la máquina debe estar en RESET.
+  **Válvulas** pide confirmación de RESET y PIN de operario (por defecto `0000`;
+  se cambia con `python -m hmi.api --set-pin`) y al salir apaga los forzados.
 - Al forzar salidas (modo manual) recuerda que se requiere `MODE_MANUAL = 1`
   (holding 104) y que el PLC debe estar en RESET.
 - Las reglas antichoque se declaran en `config/machines/ma1.json` (`interlocks`)

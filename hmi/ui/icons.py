@@ -21,6 +21,16 @@ _SVG_TEMPLATE = (
 )
 
 _ICONS = {
+    "work": (
+        '<rect x="4" y="4" width="16" height="16" rx="2"/>'
+        '<path d="M10 8.5l6 3.5-6 3.5V8.5z"/>'
+    ),
+    "debug": (
+        '<path d="M5 7h9M18 7h1M5 12h4M13 12h6M5 17h11M20 17h-1"/>'
+        '<circle cx="16" cy="7" r="2"/>'
+        '<circle cx="11" cy="12" r="2"/>'
+        '<circle cx="18" cy="17" r="2"/>'
+    ),
     "dashboard": (
         '<rect x="4" y="4" width="6" height="6" rx="1"/>'
         '<rect x="14" y="4" width="6" height="6" rx="1"/>'

@@ -348,6 +348,7 @@ R %M2.5
 R %M2.6
 R %M3.0
 R %M3.4
+R %M25.3
 R %M22.5
 R %M23.0
 R %M23.1
@@ -401,6 +402,7 @@ OR %M3.0
 OR(
 LD %M3.6
 )
+R %M25.3
 MOVE 0, %VW400
 MOVE 0, %VW402
 MOVE 0, %VW406
@@ -465,6 +467,8 @@ ANDN %M0.6
 R %M3.7
 LD %M3.6
 R %M3.7
+LDN %M3.7
+R %M25.3
 
 
 
@@ -564,6 +568,7 @@ LD %V84.0
 MOVE 0, %VW84
 LD %V86.0
 MOVE 0, %VW86
+R %M25.3
 
 (* SUB_ID (%VW408) se fija al saltar y lo mantiene la subrutina activa.      *)
 (* El encadenado automatico Sub1 -> Sub2 -> Sub3 debe escribir 2/3 aqui.     *)
@@ -574,7 +579,8 @@ MOVE 0, %VW86
 (* NETWORK 11: SUBRUTINA 1 - Secuencia (Paso_Alambre = %VW400)            *)
 (* Salidas Auto: V5=%M40.5 V2=%M40.2 V4=%M40.4 V3=%M40.3 (V1 no se toca)  *)
 (* Condiciones: B3=%M35.5 B5=%M35.2 B4=%M35.6 B1=%M35.3 B2=%M35.4        *)
-(* En AUTO se esperan sensores; en PASO A PASO solo BTN_STEP (%M21.2).    *)
+(* En AUTO se esperan sensores; en DEPURACION cada mini-rutina se arma    *)
+(* con BTN_STEP (%M21.2) y espera sus sensores internos. M25.3 = armado.  *)
 (* ===================================================================== *)
 
 (* No ejecutar en manual, alarma o E-stop *)
@@ -622,39 +628,30 @@ OR %M21.2
 MOVE 110, %VW400
 JMP SUB1_END
 
-(* Paso 110: V2 ON; en AUTO espera B3; en PASO solo BTN_STEP *)
+(* Paso 110: V2 ON; espera B3 (transicion interna de MR1) *)
 SUB1_110:
 LD %SM0.0
 S %M40.2
 R %M40.3
 R %M40.4
 R %M40.5
-LD %M3.7
-AND %M21.2
-OR(
-LDN %M3.7
-AND %M35.5
-)
+LD %M35.5
 MOVE 120, %VW400
 JMP SUB1_END
 
-(* Paso 120: V2 + V4 ON; en AUTO espera B5; en PASO solo BTN_STEP *)
+(* Paso 120: V2 + V4 ON; espera B5 (fin de MR1) *)
 SUB1_120:
 LD %SM0.0
 S %M40.2
 S %M40.4
 R %M40.3
 R %M40.5
-LD %M3.7
-AND %M21.2
-OR(
-LDN %M3.7
-AND %M35.2
-)
+LD %M35.2
 MOVE 130, %VW400
 JMP SUB1_END
 
-(* Paso 130: V2 y V4 OFF (todo OFF); en AUTO espera B4; en PASO BTN_STEP *)
+(* Paso 130 (MR2): V2 y V4 OFF; en AUTO espera B4; en DEPURACION se arma *)
+(* con BTN_STEP y espera B4. *)
 SUB1_130:
 LD %SM0.0
 R %M40.2
@@ -663,14 +660,18 @@ R %M40.4
 R %M40.5
 LD %M3.7
 AND %M21.2
-OR(
+S %M25.3
+LD %M35.6
+AND(
 LDN %M3.7
-AND %M35.6
+OR %M25.3
 )
 MOVE 140, %VW400
+R %M25.3
 JMP SUB1_END
 
-(* Paso 140: V5 ON; en AUTO espera B1; en PASO solo BTN_STEP *)
+(* Paso 140 (MR3): V5 ON; en AUTO espera B1; en DEPURACION se arma con *)
+(* BTN_STEP y espera B1. *)
 SUB1_140:
 LD %SM0.0
 S %M40.5
@@ -679,14 +680,18 @@ R %M40.3
 R %M40.4
 LD %M3.7
 AND %M21.2
-OR(
+S %M25.3
+LD %M35.3
+AND(
 LDN %M3.7
-AND %M35.3
+OR %M25.3
 )
 MOVE 150, %VW400
+R %M25.3
 JMP SUB1_END
 
-(* Paso 150: V3 ON y V5 sigue ON; AUTO espera B2 -> 100; PASO BTN_STEP -> 100 *)
+(* Paso 150 (MR4): V3 ON y V5 ON. En DEPURACION se arma con BTN_STEP y *)
+(* espera B2 -> 100. En AUTO B2 -> 110 si CONTINUO, si no -> 100. *)
 SUB1_150:
 LD %SM0.0
 S %M40.3
@@ -695,10 +700,19 @@ R %M40.2
 R %M40.4
 LD %M3.7
 AND %M21.2
-OR(
+S %M25.3
+LD %M3.7
+AND %M25.3
+AND %M35.4
+MOVE 100, %VW400
+R %M25.3
 LDN %M3.7
 AND %M35.4
-)
+AND %M1.0
+MOVE 110, %VW400
+LDN %M3.7
+AND %M35.4
+ANDN %M1.0
 MOVE 100, %VW400
 JMP SUB1_END
 

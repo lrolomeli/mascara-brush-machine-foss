@@ -1,9 +1,7 @@
-"""Vista de Valvulas (modo manual).
+"""Vista de Valvulas: control manual con PIN y reglas antichoque.
 
-Solo presentacion: recibe descriptores y estado del presentador. Emite las
-intenciones de valvula y las de entrar/salir del modo manual. El modo manual
-se activa desde aqui (con confirmacion de RESET y PIN de operario) y no desde
-el panel derecho de controles.
+Entrar en esta vista ya implica pasar por PIN/confirmacion y activar el modo
+manual desde la navegacion; aqui solo se muestran las valvulas y su estado.
 """
 
 from __future__ import annotations
@@ -15,7 +13,6 @@ from dataclasses import replace
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
-    QHBoxLayout,
     QLabel,
     QMessageBox,
     QVBoxLayout,
@@ -31,12 +28,10 @@ COLS = 5
 
 
 class OutputsDebugView(QWidget):
-    """Vista de valvulas con entrada/salida del modo manual y PIN."""
+    """Vista de valvulas con forzado manual protegido."""
 
     output_command = Signal(str, bool)
     clear_outputs_requested = Signal()
-    manual_requested = Signal()
-    automatic_requested = Signal()
 
     PENDING_TIMEOUT_SECONDS = 1.5
 
@@ -55,69 +50,23 @@ class OutputsDebugView(QWidget):
         self._authorized = False
         self._pending_mode = False
         self._default_pin = False
+        self._connected = True
         self._build_ui(items)
         self._apply_state_ui()
 
-    # ------------------------------------------------------------------
-    # Construccion de UI
-    # ------------------------------------------------------------------
     def _build_ui(self, items: list[tuple[str, str]]) -> None:
         root = QVBoxLayout(self)
         root.setSpacing(16)
         root.setContentsMargins(0, 0, 0, 0)
 
-        # --- Entrada / desbloqueo del modo manual ---
-        self._entry_frame = SectionFrame("Trabajo con válvulas (modo manual)")
-        el = self._entry_frame.content_layout
-        self._entry_text = QLabel("")
-        self._entry_text.setProperty("role", "itemTitle")
-        self._entry_text.setWordWrap(True)
-        el.addWidget(self._entry_text)
-
-        self._entry_warning = QLabel("")
-        self._entry_warning.setProperty("role", "banner")
-        self._entry_warning.setWordWrap(True)
-        self._entry_warning.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        el.addWidget(self._entry_warning)
-
-        self._btn_enter = IndustrialButton(
-            "ACTIVAR MODO MANUAL", "warning", 320, 72)
-        self._btn_enter.clicked.connect(self.manual_requested.emit)
-        el.addWidget(self._btn_enter, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        self._entry_pin_note = QLabel("")
-        self._entry_pin_note.setProperty("role", "muted")
-        self._entry_pin_note.setWordWrap(True)
-        self._entry_pin_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        el.addWidget(self._entry_pin_note)
-        root.addWidget(self._entry_frame)
-
-        # --- Barra de modo manual activo ---
-        self._active_frame = SectionFrame("Modo manual activo")
-        al = self._active_frame.content_layout
-        active_row = QHBoxLayout()
-        active_row.setSpacing(12)
-        self._active_label = QLabel(
-            "MODO MANUAL ACTIVO · La secuencia está parada")
-        self._active_label.setProperty("role", "warning")
-        self._active_label.setWordWrap(True)
-        active_row.addWidget(self._active_label, stretch=1)
-        self._btn_leave = IndustrialButton(
-            "VOLVER A AUTOMÁTICO", "neutral", 240, 56)
-        self._btn_leave.clicked.connect(self.automatic_requested.emit)
-        active_row.addWidget(self._btn_leave)
-        al.addLayout(active_row)
-        self._active_note = QLabel(
-            "Las válvulas se manejan desde aquí. Al volver a automático "
-            "se apagarán los forzados.")
-        self._active_note.setProperty("role", "muted")
-        self._active_note.setWordWrap(True)
-        al.addWidget(self._active_note)
-        root.addWidget(self._active_frame)
-
-        # --- Tarjetas de valvulas ---
         self._out_frame = SectionFrame("Válvulas")
         outl = self._out_frame.content_layout
+
+        self._notice_label = QLabel("")
+        self._notice_label.setProperty("role", "banner")
+        self._notice_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._notice_label.setWordWrap(True)
+        outl.addWidget(self._notice_label)
 
         self._btn_clear = IndustrialButton("APAGAR TODO", "stop", 260, 64)
         self._btn_clear.clicked.connect(self._on_clear)
@@ -147,10 +96,14 @@ class OutputsDebugView(QWidget):
         root.addStretch()
 
     # ------------------------------------------------------------------
-    # Acceso y modo
+    # Acceso y estado
     # ------------------------------------------------------------------
     def set_default_pin(self, using_default: bool) -> None:
         self._default_pin = bool(using_default)
+        self._apply_state_ui()
+
+    def set_connected(self, connected: bool) -> None:
+        self._connected = bool(connected)
         self._apply_state_ui()
 
     def set_access(self, is_manual: bool, authorized: bool, *,
@@ -167,45 +120,32 @@ class OutputsDebugView(QWidget):
         self.set_access(is_manual, self._authorized if is_manual else False)
 
     def _puede_forzar(self) -> bool:
-        return (self._is_manual and self._authorized
+        return (self._connected and self._is_manual and self._authorized
                 and not self._pending_mode)
 
     def _apply_state_ui(self) -> None:
         editable = self._puede_forzar()
-        self._entry_frame.setVisible(not editable)
-        self._active_frame.setVisible(editable)
-        self._out_frame.setVisible(editable)
-
-        if self._pending_mode:
-            self._entry_text.setText("Activando modo manual…")
-            self._entry_warning.setText(
-                "Se está haciendo un RESET de la secuencia y esperando la "
-                "confirmación del PLC. No se pueden usar las válvulas todavía.")
-            self._btn_enter.setText("ACTIVANDO MODO MANUAL…")
-            self._btn_enter.setEnabled(False)
-        elif self._is_manual:
-            self._entry_text.setText(
-                "El modo manual está activo, pero este panel está bloqueado.")
-            self._entry_warning.setText(
-                "Introduce el PIN de operario para desbloquear las válvulas.")
-            self._btn_enter.setText("DESBLOQUEAR CON PIN")
-            self._btn_enter.setEnabled(True)
+        if not self._connected:
+            notice = "PLC sin conexión · solo consulta"
+        elif self._pending_mode:
+            notice = "Activando control manual…"
+        elif not self._is_manual:
+            notice = ""
+        elif not self._authorized:
+            notice = "Introduce el PIN de operario para usar las válvulas."
         else:
-            self._entry_text.setText(
-                "Este modo permite activar y apagar válvulas manualmente "
-                "para mantenimiento o pruebas.")
-            self._entry_warning.setText(
-                "Al activar el modo manual se hará un RESET de la secuencia "
-                "y la máquina dejará de producir.")
-            self._btn_enter.setText("ACTIVAR MODO MANUAL")
-            self._btn_enter.setEnabled(True)
+            notice = ""
+        self._notice_label.setText(notice)
+        self._notice_label.setVisible(bool(notice))
 
         if self._default_pin:
-            self._entry_pin_note.setText(
+            self._hint_label.setText(
                 "Aviso: el PIN de operario es el de fábrica (0000). "
                 "Cámbialo con .venv/bin/python -m hmi.api --set-pin")
         else:
-            self._entry_pin_note.setText("Se pedirá el PIN de operario.")
+            self._hint_label.setText(
+                "Comprueba que la zona está libre antes de activar una "
+                "válvula. Si algo no va bien, pulsa APAGAR TODO.")
 
         self._set_toggles_enabled(editable)
         self._btn_clear.setEnabled(editable)
@@ -263,8 +203,6 @@ class OutputsDebugView(QWidget):
         elif not self._puede_forzar():
             widget.set_state(False)
             return
-        # Mantener el estado pedido hasta que el PLC lo confirme; evita el
-        # rebote visual cuando el eco llega en el siguiente ciclo de lectura.
         self._pending[tag] = (
             state, time.monotonic() + self.PENDING_TIMEOUT_SECONDS)
         self.output_command.emit(tag, state)
