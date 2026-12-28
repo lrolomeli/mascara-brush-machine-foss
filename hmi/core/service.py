@@ -26,6 +26,7 @@ from hmi.core.runtime import MachineRuntime
 from hmi.core.state import MODE_AUTOMATIC, MODE_MANUAL, MachineState
 from hmi.logic.commands import CommandRouter
 from hmi.logic.machine import MachineModel
+from hmi.logic.safety import output_block_reason
 
 
 class CommandRejected(Exception):
@@ -344,9 +345,15 @@ class MachineService:
         tag = params.get("tag")
         if tag not in self._model.output_commands:
             raise CommandRejected(f"salida no valida: {tag}", "bad_param")
-        if self._state.snapshot.mode != MODE_MANUAL:
+        estado = self._state.snapshot
+        if estado.mode != MODE_MANUAL:
             raise CommandRejected("el forzado exige modo MANUAL", "wrong_mode")
-        self._router.set_output(tag, self._bool_param(params, "state"))
+        activar = self._bool_param(params, "state")
+        if activar:
+            motivo = output_block_reason(self._model, estado.outputs, tag)
+            if motivo:
+                raise CommandRejected(motivo, "interlock")
+        self._router.set_output(tag, activar)
 
     def _clear_outputs(self, _params: dict) -> None:
         if self._state.snapshot.mode != MODE_MANUAL:

@@ -41,7 +41,7 @@ def _sensors(ctx: ViewContext) -> QWidget:
 
 
 def _outputs(ctx: ViewContext) -> QWidget:
-    return OutputsDebugView(ctx.machine.output_items)
+    return OutputsDebugView(ctx.machine.output_items, model=ctx.machine)
 
 
 def _manual(ctx: ViewContext) -> QWidget:
@@ -62,15 +62,15 @@ def _settings(ctx: ViewContext) -> QWidget:
 
 
 TAB_SPECS: list[TabSpec] = [
-    TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
-    TabSpec("outputs", "Actuadores", "Salidas", "outputs", _outputs,
-            ("manual_outputs",)),
     TabSpec("manual", "Marcha", "Marcha", "manual", _manual,
             ("steps",)),
+    TabSpec("sensors", "Sensores", "Sensores", "sensors", _sensors),
+    TabSpec("outputs", "Válvulas", "Válvulas", "outputs", _outputs,
+            ("manual_outputs",)),
     TabSpec("servo", "Servo", "Servo", "servo", _servo, ("servo",)),
-    TabSpec("diagnostics", "Diagnostico", "Diag", "diagnostics", _diagnostics,
+    TabSpec("diagnostics", "Diagnóstico", "Diag", "diagnostics", _diagnostics,
             ("diagnostics",)),
-    TabSpec("settings", "Configuracion", "Config", "settings", _settings),
+    TabSpec("settings", "Configuración", "Config", "settings", _settings),
 ]
 
 

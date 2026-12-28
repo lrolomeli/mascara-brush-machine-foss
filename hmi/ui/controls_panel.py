@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from hmi.logic.view_models import MachineMode
 from hmi.ui import theme
 from hmi.ui.icons import icon
+from hmi.ui.theme import set_property
 from hmi.ui.widgets import IndustrialButton, ModeToggle
 
 
@@ -62,29 +63,47 @@ class ControlsPanel(QWidget):
         layout.addSpacing(8)
 
         self._hint_label = QLabel("")
-        self._hint_label.setProperty("role", "muted")
+        self._hint_label.setProperty("role", "itemTitle")
         self._hint_label.setWordWrap(True)
         layout.addWidget(self._hint_label)
 
         layout.addStretch()
 
-    def apply_mode(self, mode: MachineMode) -> None:
-        """Ajusta visibilidad/habilitacion segun el estado de la maquina."""
+    def _mark_attention(self, action: str | None) -> None:
+        for name, button in (("start", self._btn_start),
+                             ("stop", self._btn_stop),
+                             ("reset", self._btn_reset)):
+            set_property(button, "attention", name == action)
+
+    def apply_mode(self, mode: MachineMode, *,
+                   connected: bool = True,
+                   manual_authorized: bool = True) -> None:
+        """Ajusta visibilidad/habilitacion y sugiere el siguiente paso."""
         self._mode_toggle.setEnabled(mode.in_reset)
         self._btn_start.setVisible(not mode.is_manual)
-        if not mode.in_reset:
+
+        attention: str | None = None
+        if not connected:
+            texto = "Sin conexión con el PLC. Revisa el cable o Configuración."
+        elif not mode.in_reset:
             if mode.step_mode and not mode.is_manual:
-                texto = "Depuracion activa. Pulsa RESET para salir."
+                texto = "Paso a paso activo. Pulsa RESET para terminar."
+                attention = "reset"
             else:
-                texto = "Pulsa RESET para cambiar de modo."
+                texto = "La máquina está en marcha o a medias. Pulsa RESET para detener y cambiar de modo."
+                attention = "stop"
         elif mode.is_manual:
-            texto = ("MANUAL: forzado de salidas. "
-                     "Cambia a AUTOMATICO para marchar.")
+            if manual_authorized:
+                texto = "Modo válvulas. Abre la pestaña Válvulas y elige una."
+            else:
+                texto = "Modo MANUAL bloqueado: introduce el PIN de operario."
         elif mode.step_mode:
-            texto = "Depuracion paso a paso activa. Usa la pestana Marcha."
+            texto = "Paso a paso activo. Ve a Marcha y pulsa SIGUIENTE PASO."
         else:
-            texto = "AUTOMATICO: pulsa INICIO para marchar."
+            texto = "Todo listo. Pulsa INICIO para arrancar la máquina."
+            attention = "start"
         self._hint_label.setText(texto)
+        self._mark_attention(attention)
 
     def set_mode(self, mode: str) -> None:
         self._mode_toggle.set_mode(mode)

@@ -27,16 +27,18 @@ def main() -> int:
     ctrl.mode_changed.connect(modes.append)
 
     ctrl.set_connected(True)
-    assert (tags.MODE_MANUAL, True) in writes, "al conectar debe sincronizar MANUAL"
-    assert (tags.MODE_AUTO, False) in writes
+    assert (tags.MODE_MANUAL, False) in writes, "al conectar arranca en AUTOMATICO"
+    assert (tags.MODE_AUTO, True) in writes
 
-    ctrl.update_data({tags.MODE_MANUAL: True, tags.PASO_ALAMBRE: 0,
-                      tags.PASO_PINZA: 0})
+    ctrl.update_data({tags.MACHINE_STATE: 4, tags.MODE_MANUAL: True,
+                      tags.PASO_ALAMBRE: 0, tags.PASO_PINZA: 0})
     assert states[-1].is_manual is True
     assert states[-1].in_reset is True
 
-    ctrl.update_data({tags.MODE_MANUAL: False, tags.PASO_ALAMBRE: 10,
-                      tags.PASO_PINZA: 0, tags.S4_CONTINUOUS: True})
+    # MACHINE_STATE=2 manda sobre el holding solicitado: manual no efectivo
+    ctrl.update_data({tags.MACHINE_STATE: 2, tags.MODE_MANUAL: True,
+                      tags.PASO_ALAMBRE: 10, tags.PASO_PINZA: 0,
+                      tags.S4_CONTINUOUS: True})
     assert states[-1].is_manual is False
     assert states[-1].in_reset is False
     assert states[-1].debug_enabled is False
@@ -54,6 +56,7 @@ def main() -> int:
     ctrl.request_mode("MANUAL")
     assert (tags.MODE_MANUAL, True) in writes
     assert states[-1].is_manual is True
+    assert ctrl.current_mode == "MANUAL"
 
     clock[0] = 1.1
     ctrl.update_data({tags.MODE_MANUAL: False, tags.PASO_ALAMBRE: 10,

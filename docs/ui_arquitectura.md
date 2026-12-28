@@ -22,7 +22,8 @@ hmi/ui/ ................... Presentacion
         ▼
 hmi/logic/ ................ Dominio y mapeo
    tags.py          constantes de tags
-   machine.py       MachineModel + validacion
+   machine.py       MachineModel + validacion + reglas antichoque
+   safety.py        Evaluador puro de reglas antichoque
    commands.py      CommandRouter: intencion -> escritura
    view_models.py   dataclasses de estado
    presenters.py    dict crudo -> view models
@@ -57,7 +58,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/ui/widgets/` | Componentes reutilizables entre vistas. | `leds.py`, `buttons.py`, `toggles.py`, `frames.py`, `displays.py`. Import publico desde `hmi.ui.widgets`. |
 | `hmi/ui/registry.py` | **Registro de pestañas**: `TabSpec`, capacidades y fabricas de vistas. | Al agregar/quitar una pestaña o una capacidad. |
 | `hmi/ui/navigation.py` | Sidebar de navegacion con tiles, scroll y flechas. | Al cambiar el comportamiento de la navegacion. |
-| `hmi/ui/controls_panel.py` | Panel derecho de controles de maquina. | Al cambiar INICIO/PARO/RESET, modo o checkboxes. |
+| `hmi/ui/controls_panel.py` | Panel derecho de controles de maquina con aviso de siguiente paso. | Al cambiar INICIO/PARO/RESET o modo. |
 | `hmi/ui/alarm_bar.py` | Barra de alarmas. | Formato y comportamiento de alarmas. |
 | `hmi/ui/main_window.py` | Shell delgado + composition root. | Wiring de señales y configuracion de conexion. |
 | `hmi/logic/tags.py` | Constantes de tags usadas por el codigo. | Al agregar un tag nuevo del PLC. |
@@ -68,7 +69,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
 | `hmi/logic/alarms.py` | Alarmas activas con timestamp estable. | Nueva alarma o regla. |
 | `hmi/logic/view_models.py` | `SensorItem`, `OutputItem`, `ServoStatus`, `MachineMode`. | Al cambiar el estado que consume una vista. |
 | `hmi/ui/views/sensors_view.py` | Sensores en vivo (solo presentacion). | `__init__(items)` + `render(list[SensorItem])` (80). |
-| `hmi/ui/views/outputs_debug_view.py` | Forzado manual de salidas. | `__init__(items)`, `render()` (81), `set_mode()` (74). |
+| `hmi/ui/views/outputs_debug_view.py` | Forzado manual de válvulas con PIN y reglas antichoque. | `__init__(items, model=...)`, `set_access()`, `render()`. Confirmación al activar y motivo en tarjeta si está bloqueada. |
 | `hmi/ui/views/manual_view.py` | Marcha + depuracion paso a paso. | Estado/paso actual, Sub2/Sub3 pendientes e interruptor de depuracion; `render(StepsState)` y `apply_mode(MachineMode)`. |
 | `hmi/ui/views/servo_test_view.py` | Servo (pulsos/dir/enable). | Una pagina; emite intenciones y `render(ServoTestStatus)`. |
 | `hmi/ui/views/diagnostics_view.py` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. | `read_requested`, `pause_requested`, `render_raw(results)`. |
@@ -100,7 +101,10 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
   72x72 px con icono SVG, etiqueta corta y `:checked` para el estado activo.
 - El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px.
   INICIO/PARO son de 168x96 px y RESET de 168x64 px. El selector
-  MANUAL/AUTOMATIC va en dos filas.
+  MANUAL/AUTOMÁTICO va en dos filas y el aviso indica el siguiente paso.
+- El HMI arranca en **AUTOMÁTICO** y la primera pestaña es **Marcha**.
+  Para entrar en **MANUAL** pide el PIN de operario (`auth.operator_pin_hash`);
+  si no hay PIN configurado, el modo manual queda bloqueado.
 - Si hay mas menus de los que caben, aparecen flechas arriba/abajo y la lista
   usa `QScrollArea`.
 - `hmi/ui/registry.py` define el orden y las pestanas visibles. Ya no hay

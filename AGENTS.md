@@ -175,10 +175,10 @@ Ver `docs/ui_arquitectura.md` para el detalle de capas y estilos.
 
 | Pestaña | View | Descripción |
 |---------|------|-------------|
-| Marcha | `manual_view` | Estado y paso actual; interruptor de depuracion paso a paso (AUTOMATICO + RESET) con PASO SIGUIENTE/ATRAS, IR A PASO y RESET; Sub2/Sub3 pendientes |
+| Marcha | `manual_view` | Pantalla inicial: estado, paso actual/siguiente y aviso. Paso a paso (SIGUIENTE/ANTERIOR/IR AL PASO/REINICIAR) solo en AUTOMATICO + RESET; Sub2/Sub3 no pendientes se ocultan |
 | Servo | `servo_test_view` | Estado, ENABLE/STOP/HOME/RESET, pulsos relativos ± dirección y MAXF 5000-30000 |
 | Sensores | `sensors_view` | Sensores en vivo en tarjetas con LED y nombre |
-| Actuadores | `outputs_debug_view` | Forzado de salidas Y*/M* (comando + LED real, boton apagar todas) |
+| Válvulas | `outputs_debug_view` | Forzado manual con PIN, confirmacion al activar, LED real, APAGAR TODO y reglas antichoque configurables |
 | Diagnostico | `diagnostics_view` | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling |
 | Configuracion | `settings_view` | Perfil PLC, IP/puerto, guardar y reconectar |
 
@@ -455,13 +455,18 @@ curl -b cookies.txt "http://localhost:8080/api/v1/export?table=events" -o evento
   `config/machines/ma1.json`, no en `hmi/logic/tags.py`.
 - En el K615S **`%M` no se expone por Modbus TCP**: los comandos del HMI van
   en `%V` (holding). No los pongas en coils.
+- El HMI arranca en AUTOMÁTICO. Para entrar en MANUAL pide el PIN de
+  operario (`python -m hmi.api --set-pin`); sin PIN configurado queda bloqueado.
 - Al forzar salidas (modo manual) recuerda que se requiere `MODE_MANUAL = 1`
   (holding 104) y que el PLC debe estar en RESET.
+- Las reglas antichoque se declaran en `config/machines/ma1.json` (`interlocks`)
+  y se aplican en HMI y `MachineService`; por defecto están vacías. Al
+  confirmarlas, trasladarlas también al PLC.
 - En **MANUAL** las alarmas no bloquean el forzado: solo el E-stop. La rutina
   sigue parada por alarma, pero puedes mover valvulas/motores para diagnosticar.
-- **Actuadores** muestra el comando (`CMD_*`) y un LED **REAL** con la salida
-  fisica (`Y*`/`M*`). Al entrar en manual se limpian los `CMD_*`; el boton
-  **APAGAR SALIDAS** tambien los pone a 0.
+- **Valvulas** muestra el nombre de la valvula, un LED **REAL** con la salida
+  fisica (`Y*`/`M*`) y confirma antes de activar. Al entrar en manual se
+  limpian los `CMD_*`; el boton **APAGAR TODO** tambien los pone a 0.
 - La fórmula de holding es `100 + %VW/2`; no uses el número de `%VW` como
   dirección Modbus (p. ej. `VW400` es holding **300**, no 400).
 - No edites `hmi/comms/plc_adapter/` salvo que cambies el protocolo de

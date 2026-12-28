@@ -46,12 +46,11 @@ def test_ir_a_paso_emite_el_destino_elegido():
     assert vista._sub_combo.count() == 1  # Sub2/Sub3 pendientes no aparecen
 
 
-def test_sub2_y_sub3_se_muestran_pendientes():
+def test_sub2_y_sub3_no_ensucian_la_vista():
     vista = _vista()
     vista.render(StepsState(wire=130, grip=0))
+    assert set(vista._displays) == {1}
     assert vista._displays[1]._value_label.text() == "130"
-    assert vista._displays[2]._value_label.text() == "—"
-    assert vista._displays[3]._value_label.text() == "—"
 
 
 def test_estado_marcha_muestra_paso_y_siguiente():

@@ -65,7 +65,41 @@ def test_ventana_principal_arranca(qapp):
         qapp.processEvents()
         assert window._stacked.count() == len(window._views)
         assert window._stacked.count() > 0
-        assert window._stacked.currentWidget() is window._sensors_view
+        assert window._stacked.currentWidget() is window._manual_view
+    finally:
+        window.close()
+        worker.stop()
+
+
+def test_manual_exige_pin_de_operario(qapp, monkeypatch):
+    profile = PLCProfile.from_json(PROFILES_DIR / "generic_kinco.json")
+    machine = MachineModel.from_json(MACHINE_PATH)
+    worker = ModbusWorker(ModbusTCPAdapter(profile))
+    window = MainWindow(worker, ip="127.0.0.1", port=5020,
+                        profile_name="generic_kinco", machine=machine)
+    try:
+        qapp.processEvents()
+        assert window._is_manual is False
+        assert window._outputs_debug_view._puede_forzar() is False
+
+        # Si se cancela/falla el PIN, no se cambia a MANUAL.
+        monkeypatch.setattr(window, "_authorize_manual", lambda: False)
+        window._on_mode_requested("MANUAL")
+        assert window._mode_ctrl.current_mode == "AUTOMATIC"
+        assert window._manual_authorized is False
+        assert window._outputs_debug_view._puede_forzar() is False
+
+        # Con PIN correcto si entra y desbloquea válvulas.
+        monkeypatch.setattr(window, "_authorize_manual", lambda: True)
+        window._on_mode_requested("MANUAL")
+        assert window._mode_ctrl.current_mode == "MANUAL"
+        assert window._manual_authorized is True
+        assert window._outputs_debug_view._puede_forzar() is True
+
+        # Al volver a AUTOMATICO se revoca la autorización.
+        window._on_mode_requested("AUTOMATIC")
+        assert window._manual_authorized is False
+        assert window._outputs_debug_view._puede_forzar() is False
     finally:
         window.close()
         worker.stop()

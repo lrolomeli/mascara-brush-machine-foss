@@ -25,17 +25,20 @@ class MachineModeController(QObject):
         super().__init__(parent)
         self._commands = commands
         self._now = now
-        self._manual = True
+        # Arranca en AUTOMATICO: el modo manual exige PIN de operario.
+        self._manual = False
         self._hold_until = 0.0
         self._connected = False
+
+    @property
+    def current_mode(self) -> str:
+        return "MANUAL" if self._manual else "AUTOMATIC"
 
     def set_connected(self, connected: bool) -> None:
         self._connected = connected
         if connected:
             # Sincroniza el modo inicial con el PLC al conectar.
-            if self._manual:
-                self._commands.clear_outputs()
-                self._commands.set_step(False)
+            self._commands.set_step(False)
             self._commands.set_mode(self._manual)
 
     def request_mode(self, mode: str) -> None:
@@ -55,11 +58,16 @@ class MachineModeController(QObject):
             self._emit_state(in_reset=True, continuous=False)
             return
 
-        if tags.MODE_MANUAL in data:
+        # El estado del PLC manda: MACHINE_STATE=4 es MANUAL efectivo y
+        # MACHINE_STATE=2 es AUTOMATICO. En alarma/E-stop cae a MODE_MANUAL
+        # para no perder el modo solicitado.
+        state = data.get(tags.MACHINE_STATE)
+        if state in (2, 4):
+            manual = int(state) == 4
+        elif tags.MODE_MANUAL in data:
             manual = bool(data[tags.MODE_MANUAL])
         else:
-            state = data.get(tags.MACHINE_STATE)
-            manual = int(state) == 4 if state is not None else self._manual
+            manual = self._manual
         if manual != self._manual:
             self._manual = manual
             self.mode_changed.emit("MANUAL" if manual else "AUTOMATIC")

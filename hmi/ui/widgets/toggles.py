@@ -25,7 +25,7 @@ class ModeToggle(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setProperty("role", "container")
-        self._current_mode = "MANUAL"
+        self._current_mode = "AUTOMATIC"
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -41,7 +41,7 @@ class ModeToggle(QWidget):
         layout.setSpacing(4)
 
         self._btn_manual = QPushButton("MANUAL")
-        self._btn_auto = QPushButton("AUTOMATIC")
+        self._btn_auto = QPushButton("AUTOMÁTICO")
 
         group = QButtonGroup(self)
         group.setExclusive(True)
@@ -56,7 +56,7 @@ class ModeToggle(QWidget):
             group.addButton(button)
             layout.addWidget(button)
 
-        self._btn_manual.setChecked(True)
+        self._btn_auto.setChecked(True)
 
     def _on_clicked(self, mode: str) -> None:
         if mode == self._current_mode:
@@ -89,13 +89,15 @@ class ValveToggle(QWidget):
         self.setProperty("role", "container")
         self._number = valve_number
         self._active = False
+        self._enabled = True
+        self._blocked = False
 
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.setSpacing(6)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        self._btn = QPushButton("OFF")
+        self._btn = QPushButton("ACTIVAR")
         self._btn.setProperty("variant", "tile")
         self._btn.setMinimumSize(100, 64)
         self._btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -115,15 +117,35 @@ class ValveToggle(QWidget):
         label_row.addWidget(self._lbl)
         layout.addLayout(label_row)
 
+        self._block_label = QLabel("")
+        self._block_label.setProperty("role", "warning")
+        self._block_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._block_label.setWordWrap(True)
+        self._block_label.hide()
+        layout.addWidget(self._block_label)
+
     def set_label_text(self, text: str) -> None:
         self._lbl.setText(text)
 
     def set_button_text(self, text: str) -> None:
         self._btn.setText(text)
 
+    def set_enabled(self, enabled: bool) -> None:
+        self._enabled = bool(enabled)
+        self._refresh_enabled()
+
+    def set_blocked(self, blocked: bool, reason: str = "") -> None:
+        self._blocked = bool(blocked)
+        self._block_label.setText(reason)
+        self._block_label.setVisible(bool(blocked and reason))
+        self._refresh_enabled()
+
+    def _refresh_enabled(self) -> None:
+        self._btn.setEnabled(self._enabled and not self._blocked)
+
     def _on_toggled(self, checked: bool) -> None:
         self._active = checked
-        self._btn.setText("ON" if checked else "OFF")
+        self._btn.setText("APAGAR" if checked else "ACTIVAR")
         self.toggled_signal.emit(self._number, checked)
 
     def set_state(self, active: bool) -> None:
@@ -133,7 +155,7 @@ class ValveToggle(QWidget):
         self._btn.blockSignals(True)
         self._btn.setChecked(active)
         self._btn.blockSignals(False)
-        self._btn.setText("ON" if active else "OFF")
+        self._btn.setText("APAGAR" if active else "ACTIVAR")
 
     def set_actual(self, on: bool) -> None:
         """Estado real de la salida fisica (realimentacion Y*)."""

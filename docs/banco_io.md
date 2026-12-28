@@ -140,6 +140,31 @@ Añadir tantas filas como haga falta.
 > `aviso`: solo se muestra en el HMI; no impide el movimiento.
 > Los actuadores `INDEP` no necesitan fila aquí.
 
+### Reglas configurables en `config/machines/ma1.json`
+
+Las reglas bloqueantes ya tienen soporte en el modelo (`interlocks`) y se
+aplican en el HMI y en `MachineService`. **Por defecto la lista está vacía**
+hasta conocer los choques reales entre válvulas. Formato:
+
+```json
+"interlocks": [
+    {
+        "command": "CMD_Y8",
+        "requires_on": ["CMD_Y6"],
+        "requires_off": ["CMD_Y9", "CMD_Y7"]
+    }
+]
+```
+
+- `command`: salida (comando `CMD_*`) que se quiere activar.
+- `requires_on`: salidas que deben estar activas **y confirmadas** por su
+  realimentación antes de permitirla.
+- `requires_off`: salidas que deben estar apagadas antes de permitirla.
+- Apagar una salida nunca se bloquea. En manual, el HMI muestra el motivo en
+  la tarjeta y `MachineService` rechaza la escritura incompatible.
+- Cuando las reglas se confirmen, hay que trasladarlas también al PLC
+  (`plc/ma1_main.il`, bloque de salidas) para que sean la última barrera.
+
 ## 5. Reparto por subrutina
 
 | Sub | Nombre | Actuadores | Sensores | Cruce | Notas |

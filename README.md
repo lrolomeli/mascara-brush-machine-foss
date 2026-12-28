@@ -227,9 +227,9 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 
 | Pestaña              | Descripción                                                                 |
 |----------------------|-----------------------------------------------------------------------------|
-| **Sensores**         | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
-| **Actuadores**       | Forzado individual de cada salida (Y*/M*), comando + LED real, botón APAGAR SALIDAS. |
-| **Marcha** | Estado de la secuencia, paso actual con nombre y siguiente; la depuracion paso a paso (PASO SIGUIENTE/ATRAS, IR A PASO, RESET) se activa dentro con un interruptor. Sub2/Sub3 se muestran como pendientes. |
+| **Marcha** | Pantalla inicial. Estado, paso actual y siguiente; aviso de qué hacer. El paso a paso (SIGUIENTE PASO / ANTERIOR / IR AL PASO / REINICIAR) se activa dentro, solo en AUTOMÁTICO + RESET. |
+| **Sensores** | Vista en vivo de todos los sensores en tarjetas con LED y nombres completos. |
+| **Válvulas** | Forzado manual con **PIN de operario**, confirmación al activar, LED real y **APAGAR TODO**. Admite reglas antichoque configurables en `ma1.json`. |
 | **Servo**            | Control del servo: estado, ENABLE/STOP/HOME/RESET, movimiento relativo por pulsos (ajuste ±1/±10/±100 y ±1000, dirección) y velocidad MAXF 5000–30000. |
 | **Diagnostico**      | Lector Modbus VW/VD/Q/I, presets, AUTO y pausa del polling. Solo lectura. |
 | **Configuracion**    | Perfil de PLC, IP/puerto y **Guardar y reconectar**.                         |
@@ -241,20 +241,21 @@ lectura. El arranque de ciclo desde web está **desactivado por defecto**
 │     CONTROLES        │
 │  ─────────────────── │
 │  [MANUAL]            │  ← selector en dos filas
-│  [AUTOMATIC]         │
+│  [AUTOMÁTICO]      │  ← MANUAL pide PIN de operario
 │  ─────────────────── │
 │       INICIO         │  ← 96px altura, azul con icono (solo AUTOMATIC)
 │       PARO           │  ← 96px altura, ROJO con icono
 │       RESET          │  ← 64px altura, gris con icono
 │  ─────────────────── │
-│  (aviso de estado)   │  ← "Pulsa RESET para cambiar de modo" /
-│                      │    "AUTOMATICO: pulsa INICIO para marchar"
+│  (siguiente paso)    │  ← resalta el botón que toca:
+│                      │    RESET, INICIO, PARO o modo válvulas
 └─────────────────────┘
 ```
 
 **Lógica del ModeToggle:**
 - Solo habilitable cuando la máquina está en RESET (`Paso_Alambre == 0`, `Paso_Pinza == 0` y `Paso_Sub3 == 0`)
-- En modo AUTOMATIC muestra INICIO, PARO y RESET
+- El HMI arranca en AUTOMÁTICO; entrar en MANUAL pide el PIN de operario (`--set-pin`)
+- En modo AUTOMÁTICO muestra INICIO, PARO y RESET
 - En modo MANUAL muestra PARO y RESET; INICIO oculto
 - No hay checkboxes de CONTINUO/DEBUG/PASO A PASO en el panel: la depuracion paso a paso se activa desde la pestana **Marcha** (solo en AUTOMATIC + RESET)
 

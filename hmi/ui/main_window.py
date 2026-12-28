@@ -9,7 +9,9 @@ from PySide6.QtCore import Slot
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QScrollArea,
@@ -18,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from hmi.api.auth import LoginLimiter, auth_from_config, verify_pin
 from hmi.app_config import CONFIG_DIR, load_app_config, save_app_config
 from hmi.comms.modbus_worker import ModbusWorker
 from hmi.comms.plc_adapter import PLCProfile, ProfileError
@@ -26,6 +29,7 @@ from hmi.logic.alarms import AlarmController
 from hmi.logic.commands import CommandRouter
 from hmi.logic.machine import MachineModel
 from hmi.logic.machine_mode import MachineModeController
+from hmi.logic.view_models import MachineMode
 from hmi.ui.alarm_bar import AlarmBar
 from hmi.ui.controls_panel import ControlsPanel
 from hmi.ui.navigation import NavigationSidebar
@@ -56,13 +60,20 @@ class MainWindow(QMainWindow):
         self._tabs = tabs_for_machine(self._machine)
         self._tabs_by_key = {tab.key: tab for tab in self._tabs}
         self._current_view = self._tabs[0].key if self._tabs else ""
-        self._is_manual = True
+        self._is_manual = False
+        self._manual_authorized = False
+        self._connected = False
+        self._mode = MachineMode(is_manual=False, in_reset=True)
+        auth_inicial = auth_from_config(self._load_app_config())
+        self._limiter = LoginLimiter(
+            auth_inicial.max_attempts, auth_inicial.lockout_seconds)
         self._views: dict[str, QWidget] = {}
         self.setWindowTitle("HMI Industrial - Maquina Ma1")
         self.setMinimumSize(1024, 600)
         self._build_ui()
         self._connect_signals()
         self._update_outputs_mode()
+        self._refresh_controls()
 
     # ------------------------------------------------------------------
     # Construccion de UI
@@ -163,7 +174,7 @@ class MainWindow(QMainWindow):
         self._controls.start_requested.connect(self._commands.start)
         self._controls.stop_requested.connect(self._commands.cycle_stop)
         self._controls.reset_requested.connect(self._commands.reset)
-        self._controls.mode_changed.connect(self._mode_ctrl.request_mode)
+        self._controls.mode_changed.connect(self._on_mode_requested)
 
         if self._manual_view is not None:
             self._manual_view.step_next.connect(self._commands.step)
@@ -226,19 +237,77 @@ class MainWindow(QMainWindow):
 
     @Slot(bool)
     def _on_connection(self, connected: bool) -> None:
+        self._connected = connected
+        if not connected:
+            self._manual_authorized = False
         if self._settings_view is not None:
             self._settings_view.render(connected)
         self._conn_led.set_on(connected)
         self._conn_label.setText("PLC EN LINEA" if connected else "PLC SIN CONEXION")
         set_property(self._conn_label, "role", "success" if connected else "danger")
+        self._refresh_controls()
+        self._update_outputs_mode()
 
     @Slot(object)
     def _on_machine_mode(self, mode) -> None:
+        self._mode = mode
         self._is_manual = mode.is_manual
-        self._controls.apply_mode(mode)
+        if not mode.is_manual:
+            self._manual_authorized = False
+        self._refresh_controls()
         self._update_outputs_mode()
         if self._manual_view is not None:
             self._manual_view.apply_mode(mode)
+
+    def _refresh_controls(self) -> None:
+        self._controls.apply_mode(
+            self._mode, connected=self._connected,
+            manual_authorized=self._manual_authorized)
+
+    @Slot(str)
+    def _on_mode_requested(self, mode: str) -> None:
+        """El operario pidio un modo; MANUAL exige PIN de operario."""
+        if mode == "MANUAL" and not self._manual_authorized:
+            if not self._authorize_manual():
+                # El toggle no debe quedar marcado si se cancela el PIN.
+                self._controls.set_mode(self._mode_ctrl.current_mode)
+                return
+            self._manual_authorized = True
+        elif mode != "MANUAL":
+            self._manual_authorized = False
+        self._mode_ctrl.request_mode(mode)
+        self._refresh_controls()
+        self._update_outputs_mode()
+
+    def _authorize_manual(self) -> bool:
+        cfg = self._load_app_config()
+        auth = auth_from_config(cfg)
+        if not auth.operator_pin_hash:
+            QMessageBox.information(
+                self, "PIN no configurado",
+                "El modo MANUAL está protegido y todavía no hay PIN.\n\n"
+                "Ejecuta en una terminal del HMI:\n"
+                "    .venv/bin/python -m hmi.api --set-pin")
+            return False
+        restante = self._limiter.blocked_for("panel")
+        if restante > 0:
+            QMessageBox.warning(
+                self, "Espera antes de reintentar",
+                f"Demasiados intentos fallidos. Espera {int(restante) + 1} s.")
+            return False
+        pin, ok = QInputDialog.getText(
+            self, "Modo MANUAL",
+            "Introduce el PIN de operario:", QLineEdit.EchoMode.Password)
+        if not ok or not pin:
+            return False
+        if verify_pin(pin, auth.operator_pin_hash):
+            self._limiter.reset("panel")
+            return True
+        self._limiter.fail("panel")
+        QMessageBox.warning(
+            self, "PIN incorrecto",
+            "El PIN no es correcto. No se ha cambiado el modo.")
+        return False
 
     @Slot()
     def _on_alarms_cleared(self) -> None:
@@ -247,7 +316,8 @@ class MainWindow(QMainWindow):
 
     def _update_outputs_mode(self) -> None:
         if self._outputs_debug_view is not None:
-            self._outputs_debug_view.set_mode(self._is_manual)
+            self._outputs_debug_view.set_access(
+                self._is_manual, self._manual_authorized)
 
     # ------------------------------------------------------------------
     # Configuracion de conexion/perfil

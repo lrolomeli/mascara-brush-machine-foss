@@ -385,6 +385,13 @@ QPushButton[variant="tile"]:disabled {{
     border-color: {BORDER};
 }}
 
+QPushButton[attention="true"] {{
+    border: 2px solid {ACCENT};
+}}
+QPushButton[variant="danger"][attention="true"] {{
+    border: 2px solid {WARNING};
+}}
+
 QCheckBox {{
     background: transparent;
     color: {MUTED};

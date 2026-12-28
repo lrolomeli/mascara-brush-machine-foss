@@ -58,11 +58,11 @@ class ManualView(QWidget):
         root.addStretch()
 
     def _build_status_frame(self) -> SectionFrame:
-        frame = SectionFrame("Marcha")
+        frame = SectionFrame("Qué está haciendo la máquina")
         layout = frame.content_layout
         layout.setSpacing(8)
 
-        self._state_label = QLabel("MANUAL · Secuencia detenida")
+        self._state_label = QLabel("LISTO PARA INICIAR")
         self._state_label.setProperty("role", "itemTitle")
         layout.addWidget(self._state_label)
 
@@ -81,27 +81,30 @@ class ManualView(QWidget):
         return frame
 
     def _build_subroutine_frame(self) -> SectionFrame:
-        frame = SectionFrame("Subrutinas")
+        frame = SectionFrame("Subrutina activa")
         row = QHBoxLayout()
         row.setSpacing(16)
         self._displays: dict[int, ServoPositionDisplay] = {}
         for sub in self._subroutines:
-            title = f"{sub.label} · pendiente" if sub.pending else sub.label
-            display = ServoPositionDisplay(title)
+            if sub.pending:
+                continue
+            display = ServoPositionDisplay(sub.label)
             row.addWidget(display, 1)
             self._displays[sub.id] = display
-        if not self._subroutines:
-            row.addWidget(self._label("Sin subrutinas configuradas"))
+        if not self._displays:
+            row.addWidget(self._label("Sin subrutinas activas"))
             row.addStretch()
+        elif any(sub.pending for sub in self._subroutines):
+            row.addWidget(self._label("Otras subrutinas: no disponibles todavía."), 1)
         frame.content_layout.addLayout(row)
         return frame
 
     def _build_debug_frame(self) -> SectionFrame:
-        frame = SectionFrame("Depuracion paso a paso")
+        frame = SectionFrame("Avanzar paso a paso")
         layout = frame.content_layout
         layout.setSpacing(10)
 
-        self._chk_debug = QCheckBox("Activar modo depuracion (paso a paso)")
+        self._chk_debug = QCheckBox("Activar paso a paso (los sensores no actúan)")
         self._chk_debug.toggled.connect(self._on_debug_toggled)
         layout.addWidget(self._chk_debug)
 
@@ -142,7 +145,7 @@ class ManualView(QWidget):
         self._step_combo.setMinimumHeight(44)
         row.addWidget(self._step_combo, 1)
 
-        self._btn_jump = IndustrialButton("IR A PASO", "neutral", 160, 56)
+        self._btn_jump = IndustrialButton("IR AL PASO", "neutral", 160, 56)
         self._btn_jump.clicked.connect(self._on_jump)
         row.addWidget(self._btn_jump)
 
@@ -156,15 +159,15 @@ class ManualView(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(16)
 
-        self._btn_prev = IndustrialButton("PASO ATRAS", "neutral", 220, 64)
+        self._btn_prev = IndustrialButton("PASO ANTERIOR", "neutral", 220, 64)
         self._btn_prev.clicked.connect(self._on_prev)
         row.addWidget(self._btn_prev)
 
-        self._btn_next = IndustrialButton("PASO SIGUIENTE", "primary", 240, 72)
+        self._btn_next = IndustrialButton("SIGUIENTE PASO", "primary", 240, 72)
         self._btn_next.clicked.connect(self.step_next.emit)
         row.addWidget(self._btn_next)
 
-        self._btn_reset = IndustrialButton("RESET SECUENCIA", "reset", 220, 64)
+        self._btn_reset = IndustrialButton("REINICIAR SECUENCIA", "reset", 220, 64)
         self._btn_reset.clicked.connect(self.reset_sequence.emit)
         row.addWidget(self._btn_reset)
         row.addStretch()
@@ -266,16 +269,17 @@ class ManualView(QWidget):
         self._chk_debug.setEnabled(puede_depurar)
 
         if mode.is_manual:
-            hint = ("La depuracion solo aplica en AUTOMATICO. "
-                    "Cambia de modo en el panel derecho.")
+            hint = ("El paso a paso solo funciona en AUTOMÁTICO. "
+                    "Cambia a AUTOMÁTICO en el panel derecho.")
         elif mode.continuous:
-            hint = "Desactiva CONTINUO para usar la depuracion paso a paso."
+            hint = "Desactiva CONTINUO para usar el paso a paso."
         elif not mode.in_reset:
-            hint = "Pulsa RESET para activar o desactivar la depuracion."
+            hint = "Pulsa RESET para poder activar o desactivar el paso a paso."
         elif self._chk_debug.isChecked():
-            hint = "Cada pulsacion avanza un paso sin esperar sensores."
+            hint = ("Pulsa SIGUIENTE PASO para hacer una acción. "
+                    "Los sensores no bloquean.")
         else:
-            hint = "Marca la casilla para activar el paso a paso en RESET."
+            hint = "Marca la casilla para avanzar tú mismo, acción a acción."
         self._debug_hint.setText(hint)
 
         controls_on = self._chk_debug.isChecked() and not mode.is_manual
@@ -333,25 +337,27 @@ class ManualView(QWidget):
         self._next_label.setText(self._sub1_next_text(value))
 
         if mode.is_manual:
-            self._state_label.setText("MANUAL · Secuencia detenida")
+            self._state_label.setText("MODO MANUAL · Secuencia detenida")
             self._hint_label.setText(
-                "Cambia a AUTOMATICO en el panel derecho para marchar "
-                "(pulsa RESET si es necesario).")
+                "Para mover válvulas usa la pestaña Válvulas. "
+                "Para producir, cambia a AUTOMÁTICO en el panel derecho.")
         elif mode.step_mode:
-            self._state_label.setText("DEPURACION PASO A PASO")
+            self._state_label.setText("PASO A PASO · Avanza con el botón")
             self._hint_label.setText(
-                "Pulsa PASO SIGUIENTE para avanzar un paso; "
-                "los sensores no bloquean.")
+                "Pulsa SIGUIENTE PASO para hacer una acción. "
+                "Los sensores no bloquean.")
         elif mode.in_reset or value == 0:
-            self._state_label.setText("AUTOMATICO · LISTO PARA INICIAR")
+            self._state_label.setText("LISTO PARA INICIAR")
             self._hint_label.setText(
-                "Pulsa INICIO en el panel derecho para arrancar.")
+                "Pulsa INICIO en el panel derecho para que la máquina haga el ciclo.")
         elif value == 100:
-            self._state_label.setText("AUTOMATICO · FIN / REPOSO")
+            self._state_label.setText("FIN DE SECUENCIA")
             self._hint_label.setText(
-                "Pulsa INICIO para otra vuelta o RESET para cambiar de modo.")
+                "La secuencia terminó. Pulsa INICIO para otra pieza "
+                "o RESET para cambiar de modo.")
         else:
-            self._state_label.setText("AUTOMATICO · EN MARCHA")
+            self._state_label.setText("EN MARCHA · La máquina avanza sola")
             self._hint_label.setText(
-                "La secuencia avanza con los sensores. "
+                "No hace falta tocar nada: avanzará al activarse el sensor. "
+                "Si se queda parada, revisa la pestaña Sensores. "
                 "Usa PARO o RESET para detener.")

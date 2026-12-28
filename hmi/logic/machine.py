@@ -38,6 +38,21 @@ class AlarmDef:
 
 
 @dataclass(frozen=True)
+class InterlockRule:
+    """Regla de compatibilidad para forzar una salida en MANUAL.
+
+    ``requires_on`` exige que esas salidas esten activas y confirmadas;
+    ``requires_off`` exige que esas salidas esten apagadas. Las reglas se
+    declaran en el modelo de maquina y se pueden dejar vacias hasta definir
+    los choques reales entre valvulas.
+    """
+
+    command: str
+    requires_on: tuple[str, ...] = ()
+    requires_off: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class StepDef:
     value: int
     label: str
@@ -69,6 +84,7 @@ class MachineModel:
     alarms: list[AlarmDef] = field(default_factory=list)
     subroutines: list[SubroutineDef] = field(default_factory=list)
     diagnostics_presets: dict[str, str] = field(default_factory=dict)
+    interlocks: dict[str, InterlockRule] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, path: str | Path) -> MachineModel:
@@ -84,6 +100,8 @@ class MachineModel:
         outputs = cls._parse_outputs(path, raw.get("outputs", []))
         alarms = cls._parse_alarms(path, raw.get("alarms", []))
         subroutines = cls._parse_steps(path, raw.get("steps", {}) or {})
+        interlocks = cls._parse_interlocks(
+            path, raw.get("interlocks", []), outputs)
         diagnostics = raw.get("diagnostics", {}) or {}
         presets = diagnostics.get("presets", {}) if isinstance(diagnostics, dict) else {}
         if not isinstance(presets, dict):
@@ -100,6 +118,7 @@ class MachineModel:
             alarms=alarms,
             subroutines=subroutines,
             diagnostics_presets={str(k): str(v) for k, v in presets.items()},
+            interlocks=interlocks,
         )
 
     @staticmethod
@@ -130,6 +149,68 @@ class MachineModel:
             if not isinstance(item, dict) or not item.get("tag"):
                 raise MachineError(f"{path.name}: alarma invalida: {item!r}")
             result.append(AlarmDef(str(item["tag"]), str(item.get("label", item["tag"]))))
+        return result
+
+    @staticmethod
+    def _parse_interlocks(path: Path, raw: list,
+                          outputs: list[OutputDef]) -> dict[str, InterlockRule]:
+        """Lee las reglas antichoque declaradas en el modelo de maquina.
+
+        Formato::
+
+            "interlocks": [
+                {
+                    "command": "CMD_Y8",
+                    "requires_on": ["CMD_Y6"],
+                    "requires_off": ["CMD_Y9", "CMD_Y7"]
+                }
+            ]
+
+        Por defecto la lista esta vacia: las reglas se anaden cuando se
+        conocen los choques reales entre valvulas.
+        """
+        if not isinstance(raw, list):
+            raise MachineError(f"{path.name}: 'interlocks' debe ser una lista")
+        validos = {item.command for item in outputs}
+        result: dict[str, InterlockRule] = {}
+        for item in raw:
+            if not isinstance(item, dict):
+                raise MachineError(f"{path.name}: regla invalida: {item!r}")
+            command = str(item.get("command", "")).strip()
+            if not command:
+                raise MachineError(
+                    f"{path.name}: regla sin 'command': {item!r}")
+            if command not in validos:
+                raise MachineError(
+                    f"{path.name}: regla para salida desconocida: {command}")
+            if command in result:
+                raise MachineError(
+                    f"{path.name}: regla duplicada para {command}")
+            campos: dict[str, tuple[str, ...]] = {}
+            for campo in ("requires_on", "requires_off"):
+                refs = item.get(campo, []) or []
+                if not isinstance(refs, list):
+                    raise MachineError(
+                        f"{path.name}: {campo} de {command} debe ser lista")
+                normalizadas = tuple(str(ref) for ref in refs)
+                for ref in normalizadas:
+                    if ref == command:
+                        raise MachineError(
+                            f"{path.name}: {command} no puede depender de si misma")
+                    if ref not in validos:
+                        raise MachineError(
+                            f"{path.name}: regla de {command} referencia "
+                            f"salida desconocida: {ref}")
+                campos[campo] = tuple(dict.fromkeys(normalizadas))
+            solapadas = set(campos["requires_on"]) & set(campos["requires_off"])
+            if solapadas:
+                raise MachineError(
+                    f"{path.name}: {command} exige encender y apagar a la vez: "
+                    f"{', '.join(sorted(solapadas))}")
+            result[command] = InterlockRule(
+                command=command,
+                requires_on=campos["requires_on"],
+                requires_off=campos["requires_off"])
         return result
 
     @staticmethod
@@ -231,6 +312,12 @@ class MachineModel:
     @property
     def output_commands(self) -> list[str]:
         return [output.command for output in self.outputs]
+
+    def output_label(self, command: str) -> str:
+        for output in self.outputs:
+            if output.command == command:
+                return output.label
+        return command
 
     # ------------------------------------------------------------------
     # Catalogo de pasos

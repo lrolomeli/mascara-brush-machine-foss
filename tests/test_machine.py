@@ -34,7 +34,7 @@ def test_detecta_tipo_incorrecto():
 
 def test_registro_filtra_por_capacidades():
     keys = [tab.key for tab in tabs_for_machine(MACHINE)]
-    assert keys == ["sensors", "outputs", "manual", "servo",
+    assert keys == ["manual", "sensors", "outputs", "servo",
                     "diagnostics", "settings"]
 
     sin_servo = replace(MACHINE, capabilities=["steps", "manual_outputs",
