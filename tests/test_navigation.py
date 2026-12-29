@@ -45,10 +45,10 @@ def test_paginas_completas_y_flechas_solo_si_hay_mas_tabs():
     assert all(btn.height() >= 60 for btn in sidebar._buttons.values()
                if not btn.isHidden())
 
-    # Salta de pagina completa: ahora se ven los ultimos 5.
+    # Salta de pagina sin solaparse: solo las pestañas nuevas.
     sidebar._btn_down.click()
-    assert sidebar._page_start == 2
-    assert _visibles(sidebar) == ["t2", "t3", "t4", "t5", "t6"]
+    assert sidebar._page_start == 5
+    assert _visibles(sidebar) == ["t5", "t6"]
     assert sidebar._btn_up.isHidden() is False
     assert sidebar._btn_down.isHidden() is True
 
@@ -66,8 +66,10 @@ def test_altura_grande_muestra_seis_y_salta_pagina():
     assert sidebar._visible_count == 6
     assert _visibles(sidebar) == [f"t{i}" for i in range(6)]
     sidebar._btn_down.click()
-    assert sidebar._page_start == 1
-    assert _visibles(sidebar) == [f"t{i}" for i in range(1, 7)]
+    assert sidebar._page_start == 6
+    assert _visibles(sidebar) == ["t6"]
+    assert sidebar._btn_down.isHidden() is True
+    assert sidebar._btn_up.isHidden() is False
 
 
 def test_select_ensure_visible_y_emite_una_vez():
@@ -79,8 +81,9 @@ def test_select_ensure_visible_y_emite_una_vez():
     sidebar.view_selected.connect(eventos.append)
 
     sidebar.select("t6")
-    assert sidebar._page_start == 2
+    assert sidebar._page_start == 5
     assert "t6" in _visibles(sidebar)
+    assert _visibles(sidebar) == ["t5", "t6"]
     assert eventos == ["t6"]
 
     # set_current no emite.

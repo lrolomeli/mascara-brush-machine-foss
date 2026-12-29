@@ -36,6 +36,7 @@ class NavigationSidebar(QWidget):
         self._order: dict[str, int] = {
             tab.key: index for index, tab in enumerate(self._tabs)}
         self._current = ""
+        self._page = 0
         self._page_start = 0
         self._visible_count = max(1, min(MAX_VISIBLE_TABS, len(self._tabs)))
         self._build_ui()
@@ -139,8 +140,12 @@ class NavigationSidebar(QWidget):
             return
         visible, alto = self._page_metrics()
         self._visible_count = visible
-        max_start = max(0, total - visible)
-        self._page_start = max(0, min(self._page_start, max_start))
+        total_pages = max(1, (total + visible - 1) // visible)
+        if self._current in self._order:
+            self._page = self._order[self._current] // visible
+        self._page = max(0, min(self._page, total_pages - 1))
+        # Paginas disjuntas: cada pagina empieza donde termina la anterior.
+        self._page_start = self._page * visible
 
         while self._list_layout.count():
             item = self._list_layout.takeAt(0)
@@ -163,31 +168,25 @@ class NavigationSidebar(QWidget):
 
     def _update_arrows(self) -> None:
         total = len(self._tabs)
-        self._btn_up.setVisible(self._page_start > 0)
+        self._btn_up.setVisible(self._page > 0)
         self._btn_down.setVisible(
-            self._page_start + self._visible_count < total)
+            (self._page + 1) * self._visible_count < total)
 
     def _go_page(self, direction: int) -> None:
         total = len(self._tabs)
-        max_start = max(0, total - self._visible_count)
-        nuevo = self._page_start + direction * self._visible_count
-        nuevo = max(0, min(nuevo, max_start))
-        if nuevo == self._page_start:
+        visible = max(1, self._visible_count)
+        total_pages = max(1, (total + visible - 1) // visible)
+        nueva = max(0, min(self._page + direction, total_pages - 1))
+        if nueva == self._page:
             return
-        self._page_start = nuevo
+        self._page = nueva
         self._render_page()
 
     def _ensure_visible(self, key: str) -> None:
         index = self._order.get(key)
         if index is None:
             return
-        if index < self._page_start:
-            self._page_start = index
-        elif index >= self._page_start + self._visible_count:
-            self._page_start = index - self._visible_count + 1
-        total = len(self._tabs)
-        self._page_start = max(
-            0, min(self._page_start, max(0, total - self._visible_count)))
+        self._page = index // max(1, self._visible_count)
         self._render_page()
 
     # ------------------------------------------------------------------

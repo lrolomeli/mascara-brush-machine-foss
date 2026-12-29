@@ -102,7 +102,7 @@ se agrega un token o una propiedad en `hmi/ui/theme/`.
   icono SVG, etiqueta corta y `:checked` para el estado activo. Pagina de 5 a 6
   pestañas según la altura (altura de tile 60-96 px), mantiene slots fijos para
   flechas arriba/abajo (visibles solo si hay pestañas ocultas en esa dirección)
-  y al pulsar una flecha salta una página completa, no una pestaña.
+  y al pulsar una flecha pasa a la página siguiente/anterior sin solaparse (las pestañas de la página anterior desaparecen).
 - El **panel de controles** (`hmi/ui/controls_panel.py`) mide 200 px y solo
   tiene PARO (168x96) y RESET (168x64). No hay modos visibles ni selector.
 - La primera pestaña es **Trabajo**. **Depuración** y **Válvulas** cambian el
