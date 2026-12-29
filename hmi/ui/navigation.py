@@ -39,6 +39,7 @@ class NavigationSidebar(QWidget):
         self._page = 0
         self._page_start = 0
         self._visible_count = max(1, min(MAX_VISIBLE_TABS, len(self._tabs)))
+        self._last_render: tuple[int, int, int] | None = None
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -70,6 +71,7 @@ class NavigationSidebar(QWidget):
         self._btn_down.clicked.connect(lambda: self._go_page(1))
         layout.addWidget(self._arrow_slot(self._btn_down))
 
+        self._list_layout.addStretch(1)
         for tab in self._tabs:
             btn = QToolButton()
             btn.setProperty("variant", "nav")
@@ -87,6 +89,8 @@ class NavigationSidebar(QWidget):
             btn.toggled.connect(
                 lambda checked, key=tab.key: self._on_toggled(checked, key))
             self._buttons[tab.key] = btn
+            self._list_layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._list_layout.addStretch(1)
         self._render_page()
 
     def _arrow_slot(self, button: QToolButton) -> QWidget:
@@ -139,31 +143,32 @@ class NavigationSidebar(QWidget):
             self._btn_down.hide()
             return
         visible, alto = self._page_metrics()
+        size_changed = visible != self._visible_count
+        if size_changed and self._current in self._order:
+            # Al cambiar el tamano de pagina, mantener visible la actual.
+            self._page = self._order[self._current] // visible
         self._visible_count = visible
         total_pages = max(1, (total + visible - 1) // visible)
-        if self._current in self._order:
-            self._page = self._order[self._current] // visible
         self._page = max(0, min(self._page, total_pages - 1))
         # Paginas disjuntas: cada pagina empieza donde termina la anterior.
         self._page_start = self._page * visible
+        firma = (self._page, visible, alto)
+        if firma == self._last_render:
+            self._update_arrows()
+            return
+        self._last_render = firma
 
-        while self._list_layout.count():
-            item = self._list_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-
-        self._list_layout.addStretch(1)
-        for idx in range(self._page_start,
-                         min(total, self._page_start + visible)):
-            tab = self._tabs[idx]
-            btn = self._buttons[tab.key]
-            btn.setFixedHeight(alto)
-            btn.show()
-            self._list_layout.addWidget(
-                btn, 0, Qt.AlignmentFlag.AlignHCenter)
-        self._list_layout.addStretch(1)
-
+        self._list.setUpdatesEnabled(False)
+        try:
+            fin = min(total, self._page_start + visible)
+            for idx, tab in enumerate(self._tabs):
+                btn = self._buttons[tab.key]
+                visible_btn = self._page_start <= idx < fin
+                if visible_btn:
+                    btn.setFixedHeight(alto)
+                btn.setVisible(visible_btn)
+        finally:
+            self._list.setUpdatesEnabled(True)
         self._update_arrows()
 
     def _update_arrows(self) -> None:
@@ -186,8 +191,10 @@ class NavigationSidebar(QWidget):
         index = self._order.get(key)
         if index is None:
             return
-        self._page = index // max(1, self._visible_count)
-        self._render_page()
+        pagina = index // max(1, self._visible_count)
+        if pagina != self._page:
+            self._page = pagina
+            self._render_page()
 
     # ------------------------------------------------------------------
     # Seleccion

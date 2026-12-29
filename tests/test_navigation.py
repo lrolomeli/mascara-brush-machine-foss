@@ -90,3 +90,49 @@ def test_select_ensure_visible_y_emite_una_vez():
     sidebar.set_current("t0")
     assert eventos == ["t6"]
     assert "t0" in _visibles(sidebar)
+
+
+def test_flecha_abajo_funciona_con_tab_actual_seleccionado():
+    _app()
+    sidebar = NavigationSidebar(_tabs(7))
+    sidebar.resize(96, 600)
+    sidebar._render_page()
+    eventos: list[str] = []
+    sidebar.view_selected.connect(eventos.append)
+
+    sidebar._buttons["t0"].click()
+    assert eventos == ["t0"]
+    assert _visibles(sidebar) == ["t0", "t1", "t2", "t3", "t4"]
+
+    # Con t0 seleccionado, abajo no debe rebotar a la pagina de t0.
+    sidebar._btn_down.click()
+    assert sidebar._page == 1
+    assert _visibles(sidebar) == ["t5", "t6"]
+    assert sidebar._btn_up.isHidden() is False
+    assert sidebar._btn_down.isHidden() is True
+
+    sidebar._btn_up.click()
+    assert sidebar._page == 0
+    assert "t0" in _visibles(sidebar)
+
+
+def test_click_en_tab_visible_no_relayout_el_sidebar(monkeypatch):
+    _app()
+    sidebar = NavigationSidebar(_tabs(7))
+    sidebar.resize(96, 600)
+    sidebar._render_page()
+    llamadas: list[bool] = []
+    original = sidebar._render_page
+
+    def contar():
+        llamadas.append(True)
+        original()
+
+    monkeypatch.setattr(sidebar, "_render_page", contar)
+    sidebar._buttons["t2"].click()
+    assert llamadas == []
+    sidebar._buttons["t3"].click()
+    assert llamadas == []
+    # Cambiar de pagina si llama una vez.
+    sidebar._btn_down.click()
+    assert len(llamadas) == 1
